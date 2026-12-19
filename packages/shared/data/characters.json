@@ -1,0 +1,878 @@
+{
+  "version": "1.1.0",
+  "factions": [
+    {
+      "id": "hunters",
+      "nameFa": "شکارچیان و سیستم",
+      "synergy": {
+        "twoUnits": { "stat": "atk", "bonusPercent": 0.08 },
+        "threeUnits": { "stat": "atk", "bonusPercent": 0.15 }
+      }
+    },
+    {
+      "id": "murim",
+      "nameFa": "موریم",
+      "synergy": {
+        "twoUnits": { "stat": "critRate", "bonusPercent": 0.08 },
+        "threeUnits": { "stat": "critRate", "bonusPercent": 0.15 }
+      }
+    },
+    {
+      "id": "tower_magic",
+      "nameFa": "برج و جادو",
+      "synergy": {
+        "twoUnits": { "stat": "hp", "bonusPercent": 0.08 },
+        "threeUnits": { "stat": "hp", "bonusPercent": 0.15 }
+      }
+    },
+    {
+      "id": "cultivation",
+      "nameFa": "تزکیه‌گران",
+      "synergy": {
+        "twoUnits": { "stat": "def", "bonusPercent": 0.10 },
+        "threeUnits": { "stat": "def", "bonusPercent": 0.18 }
+      }
+    }
+  ],
+  "rarities": {
+    "common": { "nameFa": "معمولی", "startLevel": 1, "maxLevel": 12 },
+    "rare": { "nameFa": "نادر", "startLevel": 3, "maxLevel": 12 },
+    "epic": { "nameFa": "حماسی", "startLevel": 5, "maxLevel": 12 },
+    "legendary": { "nameFa": "افسانه‌ای", "startLevel": 7, "maxLevel": 12 }
+  },
+  "characters": [
+    {
+      "id": "sung_jinwoo",
+      "nameFa": "سونگ جین-وو",
+      "titleFa": "پادشاه سایه‌ها",
+      "sourceWork": "Solo Leveling",
+      "faction": "hunters",
+      "rarity": "legendary",
+      "role": "dps",
+      "baseStats": { "hp": 920, "atk": 148, "def": 28, "speed": 118, "critRate": 0.15 },
+      "skills": {
+        "basic": {
+          "id": "jinwoo_basic",
+          "nameFa": "خنجرهای پادشاه شیاطین",
+          "descriptionFa": "ضربه سریع با خنجرهای دوقلو به یک دشمن؛ اگر جان هدف زیر ۵۰٪ باشد ۲۰٪ دمیج اضافه می‌زند.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0, "bonusVsBelowHpPercent": 0.5, "bonusMultiplier": 0.2 }
+          ]
+        },
+        "tactical": {
+          "id": "jinwoo_tactical",
+          "nameFa": "دست فرمانروا",
+          "descriptionFa": "با نیروی دورجنبی یک دشمن را در هم می‌کوبد و دفاع او را ۲ نوبت کاهش می‌دهد.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.55 },
+            { "type": "apply_status", "status": "def_down", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "jinwoo_ult",
+          "nameFa": "برخیز! (ارتش سایه‌ها)",
+          "descriptionFa": "ارتش سایه‌ها به تمام دشمنان یورش می‌برد. اگر دشمنی با این ضربه حذف شود، ۴۰٪ نوار بیداری جین-وو پر می‌شود.",
+          "ultPanelQuote": "برخیز!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 1.85, "onKillAuraRefund": 40 },
+            { "type": "apply_status", "status": "mark", "value": 0.2, "duration": 2, "chance": 0.7 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kim_dokja",
+      "nameFa": "کیم دوکجا",
+      "titleFa": "پادشاه شیطانی رستگاری",
+      "sourceWork": "Omniscient Reader's Viewpoint",
+      "faction": "hunters",
+      "rarity": "epic",
+      "role": "support",
+      "baseStats": { "hp": 1020, "atk": 106, "def": 38, "speed": 112, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "dokja_basic",
+          "nameFa": "ایمان نشکستنی",
+          "descriptionFa": "ضربه با شمشیر ایمان نشکستنی به یک دشمن با احتمال حذف یک باف مثبت از او.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.95 },
+            { "type": "dispel", "count": 1, "chance": 0.6 }
+          ]
+        },
+        "tactical": {
+          "id": "dokja_tactical",
+          "nameFa": "دیوار چهارم",
+          "descriptionFa": "به یک یار سپر محافظتی می‌دهد و حمله او را برای ۲ نوبت ۲۰٪ بالا می‌برد.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_ally",
+          "effects": [
+            { "type": "shield", "scaleStat": "atk", "multiplier": 1.8, "duration": 2 },
+            { "type": "apply_status", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "dokja_ult",
+          "nameFa": "سناریوی رستگاری",
+          "descriptionFa": "با فداکاری خود افکت «بقا از مرگ» را به کل تیم می‌دهد، همه را درمان کرده و ۱ انرژی به تیم اضافه می‌کند.",
+          "ultPanelQuote": "من تنها خواننده این داستانم؛ پایانش رو خودم می‌نویسم!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_allies",
+          "effects": [
+            { "type": "apply_status", "status": "cheat_death", "value": 1, "duration": 2, "chance": 1.0 },
+            { "type": "modify_energy", "amount": 1 },
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.1 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kim_gongja",
+      "nameFa": "کیم گونگ-جا",
+      "titleFa": "پادشاه مرگ",
+      "sourceWork": "SSS-Class Suicide Hunter",
+      "faction": "hunters",
+      "rarity": "rare",
+      "role": "dps",
+      "baseStats": { "hp": 890, "atk": 142, "def": 26, "speed": 120, "critRate": 0.20 },
+      "skills": {
+        "basic": {
+          "id": "gongja_basic",
+          "nameFa": "برش شمشیر هاله",
+          "descriptionFa": "ضربه دقیق با شمشیر هاله که ۲۰٪ شانس کریتیکال اضافی دارد.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0, "bonusCritRate": 0.2 }
+          ]
+        },
+        "tactical": {
+          "id": "gongja_tactical",
+          "nameFa": "شعله‌های دوزخ",
+          "descriptionFa": "۲ ضربه پیاپی با شعله‌های امپراتور آتش به دشمن می‌زند و شانس کریتیکال خودش را ۲ نوبت بالا می‌برد.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.85, "hits": 2 },
+            { "type": "apply_status", "targetOverride": "self", "status": "crit_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "gongja_ult",
+          "nameFa": "صد شبح: شمشیر امپراتور",
+          "descriptionFa": "ضربه سهمگین با تکنیک امپراتور شمشیر که ۳۰٪ دفاع هدف را نادیده می‌گیرد.",
+          "ultPanelQuote": "حتی اگه هزار بار بمیرم، آخرش این طبقه رو پاکسازی می‌کنم!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 2.55, "ignoreDefPercent": 0.3 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "han_yoojin",
+      "nameFa": "هان یو-جین",
+      "titleFa": "مربی کلاس Sها",
+      "sourceWork": "The S-Classes That I Raised",
+      "faction": "hunters",
+      "rarity": "common",
+      "role": "healer",
+      "baseStats": { "hp": 990, "atk": 96, "def": 34, "speed": 100, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "yoojin_basic",
+          "nameFa": "شعله کوچک پیس",
+          "descriptionFa": "پیس (شیر آتشین) به یک دشمن حمله می‌کند و هاله مربی کم‌جان‌ترین یار را کمی درمان می‌کند.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.8 },
+            { "type": "heal", "targetOverride": "lowest_hp_ally", "scaleStat": "atk", "multiplier": 0.6 }
+          ]
+        },
+        "tactical": {
+          "id": "yoojin_tactical",
+          "nameFa": "کلمات دلگرم‌کننده مربی",
+          "descriptionFa": "با مهارت مربیگری یک یار را درمان کرده و با انتقال مقاومت، ۱ افکت منفی را از او پاک می‌کند.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_ally",
+          "effects": [
+            { "type": "heal", "scaleStat": "atk", "multiplier": 2.3 },
+            { "type": "cleanse", "count": 1 }
+          ]
+        },
+        "ultimate": {
+          "id": "yoojin_ult",
+          "nameFa": "پیمان مربی کلاس S",
+          "descriptionFa": "کل تیم را درمان می‌کند و برای ۲ نوبت افکت بازسازی جان (Regen) روی همه می‌گذارد.",
+          "ultPanelQuote": "تا وقتی زیر بال و پر منید، هیچ‌کدومتون آسیب نمی‌بینه!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_allies",
+          "effects": [
+            { "type": "heal", "scaleStat": "atk", "multiplier": 2.0 },
+            { "type": "apply_status", "status": "regen", "value": 0.08, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chung_myung",
+      "nameFa": "چونگ میونگ",
+      "titleFa": "قدیس شمشیر شکوفه آلو",
+      "sourceWork": "Return of the Mount Hua Sect",
+      "faction": "murim",
+      "rarity": "legendary",
+      "role": "dps",
+      "baseStats": { "hp": 940, "atk": 146, "def": 30, "speed": 116, "critRate": 0.18 },
+      "skills": {
+        "basic": {
+          "id": "chungmyung_basic",
+          "nameFa": "شمشیر شش تعادل",
+          "descriptionFa": "تکنیک پایه و بی‌نقص کوه هوا با احتمال ۵۰٪ ایجاد خونریزی روی هدف.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0 },
+            { "type": "apply_status", "status": "bleed", "value": 0.25, "duration": 2, "chance": 0.5 }
+          ]
+        },
+        "tactical": {
+          "id": "chungmyung_tactical",
+          "nameFa": "هفت شمشیر شکوفه آلو",
+          "descriptionFa": "۳ ضربه برق‌آسا به دشمنان تصادفی می‌زند و روی آن‌ها خونریزی ایجاد می‌کند.",
+          "energyCost": 3,
+          "cooldown": 2,
+          "auraGain": 40,
+          "target": "random_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 0.72, "hits": 3 },
+            { "type": "apply_status", "status": "bleed", "value": 0.3, "duration": 2, "chance": 0.75 }
+          ]
+        },
+        "ultimate": {
+          "id": "chungmyung_ult",
+          "nameFa": "شمشیر بیست‌وچهار شکوفه آلو",
+          "descriptionFa": "اوج هنر شمشیرزنی کوه هوا روی تمام دشمنان؛ اگر دشمن خونریزی داشته باشد ۲۵٪ دمیج اضافه می‌خورد.",
+          "ultPanelQuote": "شکوفه‌های کوه هوا هیچ‌وقت پژمرده نمی‌شن!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 1.85, "bonusVsStatus": "bleed", "bonusMultiplier": 0.25 },
+            { "type": "apply_status", "targetOverride": "self", "status": "crit_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cheon_yeowoon",
+      "nameFa": "چئون یئو-وون",
+      "titleFa": "شیطان آسمانی نانو",
+      "sourceWork": "Nano Machine",
+      "faction": "murim",
+      "rarity": "epic",
+      "role": "bruiser",
+      "baseStats": { "hp": 1120, "atk": 126, "def": 46, "speed": 106, "critRate": 0.12 },
+      "skills": {
+        "basic": {
+          "id": "yeowoon_basic",
+          "nameFa": "نیروی شمشیر شیطانی",
+          "descriptionFa": "برش با انرژی شمشیر که ۲۵٪ آسیب واردشده را به جان خودش برمی‌گرداند.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "lifesteal_damage", "multiplier": 1.0, "lifestealPercent": 0.25 }
+          ]
+        },
+        "tactical": {
+          "id": "yeowoon_tactical",
+          "nameFa": "بازسازی نانو",
+          "descriptionFa": "نانو ماشین سموم و دی‌باف‌ها را پاک می‌کند، بدن او را ترمیم کرده و دفاعش را ۲ نوبت بالا می‌برد.",
+          "energyCost": 2,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "self",
+          "effects": [
+            { "type": "cleanse", "count": 2 },
+            { "type": "heal", "scaleStat": "maxHp", "multiplier": 0.2 },
+            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "yeowoon_ult",
+          "nameFa": "شمشیر شیطان آسمانی",
+          "descriptionFa": "حمله ویرانگر با ۲۴ فرم شیطان آسمانی؛ باف‌های دشمن را می‌شکند و درمان او را مختل می‌کند.",
+          "ultPanelQuote": "نانو، حداکثر خروجی! دستت رو جدا می‌کنم.",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "dispel", "count": 2, "chance": 1.0 },
+            { "type": "damage", "multiplier": 2.4 },
+            { "type": "apply_status", "status": "heal_block", "value": 0.5, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "jin_muwon",
+      "nameFa": "جین مو-وون",
+      "titleFa": "تیغه شمالی",
+      "sourceWork": "Legend of the Northern Blade",
+      "faction": "murim",
+      "rarity": "rare",
+      "role": "dps",
+      "baseStats": { "hp": 980, "atk": 136, "def": 34, "speed": 114, "critRate": 0.15 },
+      "skills": {
+        "basic": {
+          "id": "muwon_basic",
+          "nameFa": "تیغه گل برفی",
+          "descriptionFa": "برش عمیق با شمشیر گل برفی (Snow Flower) که روی دشمن خونریزی ایجاد می‌کند.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.95 },
+            { "type": "apply_status", "status": "bleed", "value": 0.3, "duration": 2, "chance": 0.65 }
+          ]
+        },
+        "tactical": {
+          "id": "muwon_tactical",
+          "nameFa": "موضع فرقه آسمانی شمالی",
+          "descriptionFa": "به یک دشمن آسیب می‌زند و برای ۲ نوبت حالت «ضدحمله» فعال می‌کند.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.35 },
+            { "type": "apply_status", "targetOverride": "self", "status": "counter", "value": 0.75, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "muwon_ult",
+          "nameFa": "گردهمایی ده هزار سایه",
+          "descriptionFa": "ضربه مرگبار با هنر پنهان فرقه شمالی و ایجاد خونریزی سنگین برای ۳ نوبت.",
+          "ultPanelQuote": "فرقه آسمانی شمالی هنوز زنده است!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 2.35 },
+            { "type": "apply_status", "status": "bleed", "value": 0.45, "duration": 3, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "jin_taekyung",
+      "nameFa": "جین ته-کیونگ",
+      "titleFa": "اژدهای خفته شانشی",
+      "sourceWork": "Murim Login",
+      "faction": "murim",
+      "rarity": "common",
+      "role": "tank",
+      "baseStats": { "hp": 1260, "atk": 98, "def": 56, "speed": 94, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "taekyung_basic",
+          "nameFa": "نیزه‌زنی خانواده جین",
+          "descriptionFa": "ضربه سریع با نیزه به یک دشمن و کاهش ۱۰٪ نوار بیداری او.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0 },
+            { "type": "modify_aura", "amount": -10 }
+          ]
+        },
+        "tactical": {
+          "id": "taekyung_tactical",
+          "nameFa": "چیِ سوزان یانگ",
+          "descriptionFa": "با انرژی پادشاه آتش سپر می‌گیرد و برای ۲ نوبت تمام حملات تکی را به سمت خودش می‌کشد (Taunt).",
+          "energyCost": 2,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "self",
+          "effects": [
+            { "type": "apply_status", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 },
+            { "type": "shield", "scaleStat": "maxHp", "multiplier": 0.18, "duration": 2 }
+          ]
+        },
+        "ultimate": {
+          "id": "taekyung_ult",
+          "nameFa": "نیزه اژدهای شعله‌ور",
+          "descriptionFa": "فوران شعله‌های پادشاه آتش به تمام دشمنان و کاهش قدرت حمله آن‌ها برای ۲ نوبت.",
+          "ultPanelQuote": "بذار طعم نیزه اژدهای خفته شانشی رو بچشی!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 1.6 },
+            { "type": "apply_status", "status": "atk_down", "value": 0.2, "duration": 2, "chance": 0.85 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "arthur_leywin",
+      "nameFa": "آرتور لیوین",
+      "titleFa": "جادوگر چهار عنصر",
+      "sourceWork": "The Beginning After The End",
+      "faction": "tower_magic",
+      "rarity": "epic",
+      "role": "control",
+      "baseStats": { "hp": 960, "atk": 134, "def": 34, "speed": 115, "critRate": 0.14 },
+      "skills": {
+        "basic": {
+          "id": "arthur_basic",
+          "nameFa": "تیغه صاعقه",
+          "descriptionFa": "ضربه با جادوی انحرافی صاعقه به یک دشمن و شارژ سریع‌تر نوار بیداری.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 30,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0 }
+          ]
+        },
+        "tactical": {
+          "id": "arthur_tactical",
+          "nameFa": "صفر مطلق",
+          "descriptionFa": "با جادوی انحرافی یخ به یک دشمن آسیب می‌زند و با احتمال ۷۰٪ او را ۱ نوبت منجمد (Freeze) می‌کند.",
+          "energyCost": 3,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.5 },
+            { "type": "apply_status", "status": "freeze", "value": 1, "duration": 1, "chance": 0.7 }
+          ]
+        },
+        "ultimate": {
+          "id": "arthur_ult",
+          "nameFa": "قلب قلمرو (Realmheart)",
+          "descriptionFa": "آزادسازی اراده اژدها؛ آسیب گروهی به تمام دشمنان، کاهش دفاع آن‌ها و افزایش حمله آرتور.",
+          "ultPanelQuote": "قوانین مانا اینجا به دستور من عمل می‌کنن!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 1.8 },
+            { "type": "apply_status", "status": "def_down", "value": 0.25, "duration": 2, "chance": 0.8 },
+            { "type": "apply_status", "targetOverride": "self", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "khun_aguero",
+      "nameFa": "خون آگرو آگنیس",
+      "titleFa": "فانوس‌دار خاندان خون",
+      "sourceWork": "Tower of God",
+      "faction": "tower_magic",
+      "rarity": "rare",
+      "role": "support",
+      "baseStats": { "hp": 1010, "atk": 104, "def": 36, "speed": 110, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "khun_basic",
+          "nameFa": "نیزه یخی خون",
+          "descriptionFa": "پرتاب نیزه شینسوی یخی به یک دشمن با احتمال ۳۰٪ منجمد کردن او.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.9 },
+            { "type": "apply_status", "status": "freeze", "value": 1, "duration": 1, "chance": 0.3 }
+          ]
+        },
+        "tactical": {
+          "id": "khun_tactical",
+          "nameFa": "شعله ماهی آتشین",
+          "descriptionFa": "با قدرت ماهی آتشین خاندان یئون یک یار را درمان کرده و +۲۰ نوار بیداری به او می‌دهد.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_ally",
+          "effects": [
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.75 },
+            { "type": "modify_aura", "amount": 20 }
+          ]
+        },
+        "ultimate": {
+          "id": "khun_ult",
+          "nameFa": "هسته اِنا (Enna Core)",
+          "descriptionFa": "ترکیب فانوس‌ها برای ساخت سپر قدرتمند روی کل تیم و افزایش ۲۰٪ حمله همه یاران.",
+          "ultPanelQuote": "همه‌چیز دقیقاً طبق نقشه من پیش می‌ره!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_allies",
+          "effects": [
+            { "type": "shield", "scaleStat": "atk", "multiplier": 1.7, "duration": 2 },
+            { "type": "apply_status", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lloyd_frontera",
+      "nameFa": "لوید فرونترا",
+      "titleFa": "مهندس ارشد املاک",
+      "sourceWork": "The Greatest Estate Developer",
+      "faction": "tower_magic",
+      "rarity": "rare",
+      "role": "tank",
+      "baseStats": { "hp": 1280, "atk": 94, "def": 58, "speed": 98, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "lloyd_basic",
+          "nameFa": "ضربه بیل مهندسی",
+          "descriptionFa": "کوبیدن بیل آغشته به مانا به سر حریف با احتمال ۴۰٪ کاهش حمله او.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0 },
+            { "type": "apply_status", "status": "atk_down", "value": 0.2, "duration": 1, "chance": 0.4 }
+          ]
+        },
+        "tactical": {
+          "id": "lloyd_tactical",
+          "nameFa": "لبخند وحشتناک لوید",
+          "descriptionFa": "با چهره شیطانی همه دشمنان را وحشت‌زده می‌کند (کاهش حمله) و تمام حملات را به سمت خودش می‌کشد.",
+          "energyCost": 2,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "apply_status", "status": "atk_down", "value": 0.2, "duration": 2, "chance": 0.85 },
+            { "type": "apply_status", "targetOverride": "self", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "lloyd_ult",
+          "nameFa": "قرارداد بردگی مادام‌العمر",
+          "descriptionFa": "به یک دشمن آسیب می‌زند، او را ۱ نوبت استان (Stun) می‌کند و به کل تیم سپر می‌دهد.",
+          "ultPanelQuote": "آب خوبه، لوید آبه... پس همین الان امضا کن!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.75 },
+            { "type": "apply_status", "status": "stun", "value": 1, "duration": 1, "chance": 1.0 },
+            { "type": "shield", "targetOverride": "all_allies", "scaleStat": "maxHp", "multiplier": 0.14, "duration": 2 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ryu_hanbin",
+      "nameFa": "ریو هان‌بین",
+      "titleFa": "پادشاه شمشیرِ لول ۵",
+      "sourceWork": "Survival Story of a Sword King in a Fantasy World",
+      "faction": "tower_magic",
+      "rarity": "common",
+      "role": "tank",
+      "baseStats": { "hp": 1320, "atk": 96, "def": 62, "speed": 90, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "hanbin_basic",
+          "nameFa": "ضربه شمشیر عظیم",
+          "descriptionFa": "کوبیدن شمشیر غول‌پیکر به یک دشمن با احتمال ۵۰٪ افزایش دفاع خودش برای ۱ نوبت.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0 },
+            { "type": "apply_status", "targetOverride": "self", "status": "def_up", "value": 0.25, "duration": 1, "chance": 0.5 }
+          ]
+        },
+        "tactical": {
+          "id": "hanbin_tactical",
+          "nameFa": "روحیه مبارزه والترا",
+          "descriptionFa": "با مقاومت افسانه‌ای والترا، دفاعش را بالا برده و تمام ضربات تکی را ۲ نوبت جذب می‌کند (Taunt).",
+          "energyCost": 2,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "self",
+          "effects": [
+            { "type": "apply_status", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 },
+            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "hanbin_ult",
+          "nameFa": "برش متقاطع (Cross Impact)",
+          "descriptionFa": "ضربه هاله‌ای سهمگین به سبک بارولت با احتمال ۸۰٪ استان کردن و علامت‌گذاری هدف.",
+          "ultPanelQuote": "لول ۵ بودن مهم نیست... همین شمشیر برای خرد کردنت کافیه!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 2.15 },
+            { "type": "apply_status", "status": "stun", "value": 1, "duration": 1, "chance": 0.8 },
+            { "type": "apply_status", "status": "mark", "value": 0.2, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "zhuo_fan",
+      "nameFa": "ژو فان",
+      "titleFa": "امپراتور شیطانی",
+      "sourceWork": "Magic Emperor",
+      "faction": "cultivation",
+      "rarity": "epic",
+      "role": "control",
+      "baseStats": { "hp": 1000, "atk": 130, "def": 38, "speed": 108, "critRate": 0.12 },
+      "skills": {
+        "basic": {
+          "id": "zhuofan_basic",
+          "nameFa": "تکنیک دگرگونی شیطانی",
+          "descriptionFa": "انرژی دشمن را می‌مکد و ۳۰٪ از آسیب واردشده را به جان خودش برمی‌گرداند.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "lifesteal_damage", "multiplier": 0.95, "lifestealPercent": 0.3 }
+          ]
+        },
+        "tactical": {
+          "id": "zhuofan_tactical",
+          "nameFa": "شعله لاجوردی روح‌سوز",
+          "descriptionFa": "روح دشمن را می‌سوزاند، درمان او را مختل کرده (Heal Block) و ۱۵٪ نوار بیداری او را کم می‌کند.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.45 },
+            { "type": "apply_status", "status": "heal_block", "value": 0.5, "duration": 2, "chance": 1.0 },
+            { "type": "modify_aura", "amount": -15 }
+          ]
+        },
+        "ultimate": {
+          "id": "zhuofan_ult",
+          "nameFa": "روح اژدهای آسمانی",
+          "descriptionFa": "آزادسازی روح اژدهای آسمانی روی همه دشمنان با دزدی ۴۰٪ جان و کاهش دفاع آن‌ها.",
+          "ultPanelQuote": "در برابر امپراتور شیطانی، رحم معنایی نداره!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "lifesteal_damage", "multiplier": 1.75, "lifestealPercent": 0.4 },
+            { "type": "apply_status", "status": "def_down", "value": 0.25, "duration": 2, "chance": 0.85 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bai_xiaochun",
+      "nameFa": "بای شیائوچون",
+      "titleFa": "کیمیاگر جاودانه‌طلب",
+      "sourceWork": "A Will Eternal",
+      "faction": "cultivation",
+      "rarity": "rare",
+      "role": "healer",
+      "baseStats": { "hp": 1060, "atk": 98, "def": 40, "speed": 102, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "xiaochun_basic",
+          "nameFa": "قرص انفجاری کیمیاگری",
+          "descriptionFa": "پرتاب قرص آزمایشی و ناپایدار به یک دشمن با احتمال ۵۰٪ مسموم کردن او.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.9 },
+            { "type": "apply_status", "status": "poison", "value": 0.05, "duration": 2, "chance": 0.5 }
+          ]
+        },
+        "tactical": {
+          "id": "xiaochun_tactical",
+          "nameFa": "اکسیر طول عمر",
+          "descriptionFa": "به یک یار هم‌زمان درمان و سپر دفاعی می‌دهد.",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_ally",
+          "effects": [
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.65 },
+            { "type": "shield", "scaleStat": "atk", "multiplier": 1.2, "duration": 2 }
+          ]
+        },
+        "ultimate": {
+          "id": "xiaochun_ult",
+          "nameFa": "کدکس زندگی جاودان",
+          "descriptionFa": "افکت‌های منفی کل تیم را پاک می‌کند، همه را درمان کرده و دفاع تیم را ۲ نوبت بالا می‌برد.",
+          "ultPanelQuote": "من نمی‌خوام بمیرم! پس شما هم حق ندارید بمیرید!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_allies",
+          "effects": [
+            { "type": "cleanse", "count": 2 },
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.85 },
+            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "yang_kai",
+      "nameFa": "یانگ کای",
+      "titleFa": "قله هنرهای رزمی",
+      "sourceWork": "Martial Peak",
+      "faction": "cultivation",
+      "rarity": "common",
+      "role": "bruiser",
+      "baseStats": { "hp": 1100, "atk": 124, "def": 44, "speed": 104, "critRate": 0.12 },
+      "skills": {
+        "basic": {
+          "id": "yangkai_basic",
+          "nameFa": "تیغه ماه فضایی",
+          "descriptionFa": "تکنیک Space Dao (Moon Blade) که ۱۵٪ دفاع دشمن را نادیده می‌گیرد.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.0, "ignoreDefPercent": 0.15 }
+          ]
+        },
+        "tactical": {
+          "id": "yangkai_tactical",
+          "nameFa": "منبع اژدهای طلایی",
+          "descriptionFa": "حمله قدرتمند به یک دشمن و فعال‌سازی قدرت اژدهای طلایی (افزایش حمله برای ۲ نوبت).",
+          "energyCost": 2,
+          "cooldown": 2,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.45 },
+            { "type": "apply_status", "targetOverride": "self", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
+          ]
+        },
+        "ultimate": {
+          "id": "yangkai_ult",
+          "nameFa": "تبدیل اژدهای باستانی",
+          "descriptionFa": "ضربه کوبنده با قدرت اژدهای باستانی به یک دشمن + بازیابی ۱۵٪ از کل جان خودش.",
+          "ultPanelQuote": "در مسیر قله هنرهای رزمی، هیچ مانعی باقی نمی‌مونه!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 2.35 },
+            { "type": "heal", "targetOverride": "self", "scaleStat": "maxHp", "multiplier": 0.15 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tang_san",
+      "nameFa": "تانگ سان",
+      "titleFa": "استاد علف نقره‌ای و هائوتیان",
+      "sourceWork": "Soul Land",
+      "faction": "cultivation",
+      "rarity": "common",
+      "role": "control",
+      "baseStats": { "hp": 980, "atk": 112, "def": 36, "speed": 105, "critRate": 0.10 },
+      "skills": {
+        "basic": {
+          "id": "tangsan_basic",
+          "nameFa": "سلاح پنهان فرقه تانگ",
+          "descriptionFa": "پرتاب سوزن‌های سمی فرقه تانگ که روی دشمن افکت سم (Poison) می‌گذارد.",
+          "energyCost": 1,
+          "cooldown": 0,
+          "auraGain": 25,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 0.9 },
+            { "type": "apply_status", "status": "poison", "value": 0.06, "duration": 2, "chance": 0.7 }
+          ]
+        },
+        "tactical": {
+          "id": "tangsan_tactical",
+          "nameFa": "قفس علف نقره‌ای آبی",
+          "descriptionFa": "دشمن را در علف‌های نقره‌ای به دام می‌اندازد و با احتمال ۶۵٪ او را ۱ نوبت استان (Stun) می‌کند.",
+          "energyCost": 3,
+          "cooldown": 3,
+          "auraGain": 35,
+          "target": "single_enemy",
+          "effects": [
+            { "type": "damage", "multiplier": 1.35 },
+            { "type": "apply_status", "status": "stun", "value": 1, "duration": 1, "chance": 0.65 }
+          ]
+        },
+        "ultimate": {
+          "id": "tangsan_ult",
+          "nameFa": "چکش آسمان پاک (هائوتیان)",
+          "descriptionFa": "فرود چکش سنگین هائوتیان روی تمام دشمنان و شکستن دفاع آن‌ها برای ۲ نوبت.",
+          "ultPanelQuote": "کسی که به عزیزانم آسیب بزنه، طعم چکش هائوتیان رو می‌چشه!",
+          "energyCost": 0,
+          "auraCost": 100,
+          "cooldown": 0,
+          "target": "all_enemies",
+          "effects": [
+            { "type": "damage", "multiplier": 1.8 },
+            { "type": "apply_status", "status": "def_down", "value": 0.25, "duration": 2, "chance": 0.9 }
+          ]
+        }
+      }
+    }
+  ]
+}

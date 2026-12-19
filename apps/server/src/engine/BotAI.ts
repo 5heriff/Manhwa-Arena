@@ -1,0 +1,313 @@
+import {
+  BattleState,
+  BattleUnit,
+  CharacterDef,
+  CombatActionInput,
+  PlayerSide,
+  SkillDef,
+  SkillSlot,
+  StatusId,
+} from '@manhwa-arena/shared';
+
+export interface BotTurnRunnerOptions {
+  botSide: PlayerSide;
+  getState: () => BattleState | undefined;
+  executeAction: (action: CombatActionInput) => boolean;
+  endTurn: () => void;
+  isCancelled?: () => boolean;
+  minDelayMs?: number;
+  maxDelayMs?: number;
+}
+
+interface CandidateAction {
+  action: CombatActionInput;
+  score: number;
+}
+
+const DEFAULT_MIN_DELAY_MS = 1500;
+const DEFAULT_MAX_DELAY_MS = 3000;
+const MAX_ACTIONS_PER_TURN = 12;
+
+export class BotAI {
+  private readonly catalog: ReadonlyMap<string, CharacterDef>;
+
+  constructor(characters: ReadonlyMap<string, CharacterDef> | readonly CharacterDef[]) {
+    if (Array.isArray(characters)) {
+      this.catalog = new Map(characters.map((c: CharacterDef) => [c.id, c]));
+    } else {
+      this.catalog = characters as ReadonlyMap<string, CharacterDef>;
+    }
+  }
+
+  /**
+   * تصمیم‌گیری هوشمندانه برای اکشن بعدی ربات در نوبت فعلی.
+   * اگر اکشن منطقی یا قابل پرداختی باقی نمانده باشد، null برمی‌گرداند تا نوبت پایان یابد.
+   */
+  public decideNextAction(state: BattleState, botSide: PlayerSide): CombatActionInput | null {
+    if (state.winner || state.activeSide !== botSide) return null;
+
+    const botPlayer = state.players[botSide];
+    const enemySide: PlayerSide = botSide === 'p1' ? 'p2' : 'p1';
+    const enemyPlayer = state.players[enemySide];
+
+    const aliveEnemies = enemyPlayer.units.filter((u) => u.alive);
+    const aliveAllies = botPlayer.units.filter((u) => u.alive);
+
+    if (aliveEnemies.length === 0 || aliveAllies.length === 0) return null;
+
+    const readyCasters = aliveAllies.filter(
+      (u) => !this.hasStatus(u, 'stun') && !this.hasStatus(u, 'freeze'),
+    );
+    if (readyCasters.length === 0) return null;
+
+    const taunters = aliveEnemies.filter((u) => this.hasStatus(u, 'taunt'));
+    const candidates: CandidateAction[] = [];
+
+    const slots: SkillSlot[] = ['ultimate', 'tactical', 'basic'];
+
+    for (const caster of readyCasters) {
+      const charDef = this.catalog.get(caster.characterId);
+      if (!charDef) continue;
+
+      for (const slot of slots) {
+        const skill = charDef.skills[slot];
+        if (!this.canCastSkill(botPlayer.energy, caster, slot, skill)) continue;
+
+        const targetId = this.pickTargetId(skill, caster, aliveAllies, aliveEnemies, taunters);
+        if (skill.target === 'single_enemy' && !targetId) continue;
+
+        const score = this.scoreAction(
+          slot,
+          skill,
+          caster,
+          botPlayer.energy,
+          aliveAllies,
+          aliveEnemies,
+          targetId,
+        );
+
+        candidates.push({
+          action: {
+            side: botSide,
+            casterId: caster.instanceId,
+            skillSlot: slot,
+            ...(targetId ? { targetId } : {}),
+          },
+          score,
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0]?.action ?? null;
+  }
+
+  /**
+   * اجرای کامل نوبت ربات با تاخیر طبیعی بین ۱.۵ تا ۳ ثانیه برای هر حرکت
+   * و فراخوانی endTurn در پایان نوبت.
+   */
+  public async runTurn(options: BotTurnRunnerOptions): Promise<void> {
+    const minDelay = options.minDelayMs ?? DEFAULT_MIN_DELAY_MS;
+    const maxDelay = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
+    const isCancelled = options.isCancelled ?? (() => false);
+
+    let actionsTaken = 0;
+
+    while (actionsTaken < MAX_ACTIONS_PER_TURN) {
+      await this.delay(this.randomDelay(minDelay, maxDelay));
+      if (isCancelled()) return;
+
+      const state = options.getState();
+      if (!state || state.winner || state.activeSide !== options.botSide) return;
+
+      const action = this.decideNextAction(state, options.botSide);
+      if (!action) break;
+
+      const ok = options.executeAction(action);
+      if (!ok) break;
+
+      actionsTaken += 1;
+
+      const afterState = options.getState();
+      if (!afterState || afterState.winner || afterState.activeSide !== options.botSide) {
+        return;
+      }
+    }
+
+    if (isCancelled()) return;
+    const finalState = options.getState();
+    if (finalState && !finalState.winner && finalState.activeSide === options.botSide) {
+      await this.delay(500);
+      if (isCancelled()) return;
+      const checkAgain = options.getState();
+      if (checkAgain && !checkAgain.winner && checkAgain.activeSide === options.botSide) {
+        options.endTurn();
+      }
+    }
+  }
+
+  private canCastSkill(
+    teamEnergy: number,
+    caster: BattleUnit,
+    slot: SkillSlot,
+    skill: SkillDef,
+  ): boolean {
+    if (caster.cooldowns[slot] > 0) return false;
+    if (teamEnergy < skill.energyCost) return false;
+    const auraCost = skill.auraCost ?? 0;
+    if (caster.aura < auraCost) return false;
+    return true;
+  }
+
+  private pickTargetId(
+    skill: SkillDef,
+    caster: BattleUnit,
+    aliveAllies: BattleUnit[],
+    aliveEnemies: BattleUnit[],
+    taunters: BattleUnit[],
+  ): string | undefined {
+    if (skill.target === 'single_enemy') {
+      // قانون Taunt: اگر دشمنی Taunt دارد، فقط از بین Tauntها انتخاب کن
+      const pool = taunters.length > 0 ? taunters : aliveEnemies;
+      const sorted = [...pool].sort((a, b) => {
+        const aHpRatio = a.hp / a.maxHp;
+        const bHpRatio = b.hp / b.maxHp;
+        // اولویت به دشمن کم‌جان‌تر (با کمی برتری برای دشمن دارای mark یا def_down)
+        const aScore =
+          aHpRatio -
+          (this.hasStatus(a, 'mark') ? 0.12 : 0) -
+          (this.hasStatus(a, 'def_down') ? 0.08 : 0);
+        const bScore =
+          bHpRatio -
+          (this.hasStatus(b, 'mark') ? 0.12 : 0) -
+          (this.hasStatus(b, 'def_down') ? 0.08 : 0);
+        if (Math.abs(aScore - bScore) > 0.01) return aScore - bScore;
+        return a.hp - b.hp;
+      });
+      return sorted[0]?.instanceId;
+    }
+
+    if (skill.target === 'single_ally') {
+      const hasHealOrShield = skill.effects.some(
+        (e) => e.type === 'heal' || e.type === 'shield' || e.type === 'cleanse',
+      );
+      if (hasHealOrShield) {
+        const injured = [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+        return injured[0]?.instanceId ?? caster.instanceId;
+      }
+      // اگر مهارت باف هجومی است، به قوی‌ترین هم‌تیمی بده
+      const strongest = [...aliveAllies].sort((a, b) => b.atk - a.atk);
+      return strongest[0]?.instanceId ?? caster.instanceId;
+    }
+
+    return undefined;
+  }
+
+  private scoreAction(
+    slot: SkillSlot,
+    skill: SkillDef,
+    caster: BattleUnit,
+    teamEnergy: number,
+    aliveAllies: BattleUnit[],
+    aliveEnemies: BattleUnit[],
+    targetId?: string,
+  ): number {
+    let score = 0;
+
+    // ۱. اولویت مطلق با اولتیمیت
+    if (slot === 'ultimate') {
+      score += 1000;
+    } else if (slot === 'tactical') {
+      score += 240;
+    } else {
+      score += 100;
+    }
+
+    const lowestAllyRatio = Math.min(...aliveAllies.map((a) => a.hp / a.maxHp));
+    const hasHeal = skill.effects.some((e) => e.type === 'heal');
+    const hasShield = skill.effects.some((e) => e.type === 'shield');
+    const hasDamage = skill.effects.some(
+      (e) => e.type === 'damage' || e.type === 'lifesteal_damage',
+    );
+    const hasControl = skill.effects.some(
+      (e) => e.type === 'apply_status' && (e.status === 'stun' || e.status === 'freeze'),
+    );
+    const hasTaunt = skill.effects.some(
+      (e) => e.type === 'apply_status' && e.status === 'taunt',
+    );
+
+    // ۲. مدیریت هوشمند هیل و سپر
+    if (hasHeal && !hasDamage) {
+      if (lowestAllyRatio < 0.5) {
+        score += 350;
+      } else if (lowestAllyRatio < 0.75) {
+        score += 120;
+      } else {
+        // تیم تقریباً پر است، انرژی را برای هیل هدر نده
+        score -= 220;
+      }
+    }
+
+    if (hasShield && !hasDamage) {
+      const casterShield = caster.shields.reduce((sum, s) => sum + s.amount, 0);
+      if (lowestAllyRatio < 0.65 || casterShield === 0) {
+        score += 110;
+      } else {
+        score -= 100;
+      }
+    }
+
+    // ۳. ارزش کنترل دشمن (Stun / Freeze) و Taunt
+    if (hasControl) score += 90;
+    if (hasTaunt && !this.hasStatus(caster, 'taunt')) score += 80;
+
+    // ۴. ارزش هدف‌گیری دشمن کم‌جان و AoE
+    if (hasDamage) {
+      if (skill.target === 'all_enemies') {
+        score += aliveEnemies.length * 40;
+      } else if (targetId) {
+        const target = aliveEnemies.find((e) => e.instanceId === targetId);
+        if (target) {
+          const hpRatio = target.hp / target.maxHp;
+          if (hpRatio <= 0.35) {
+            score += 160; // اولویت حذف دشمن کم‌جان
+          } else if (hpRatio <= 0.6) {
+            score += 70;
+          }
+        }
+      }
+      // کاراکترهای با ATK بالاتر برای ضربه زدن کمی ارجحیت دارند
+      score += Math.round(caster.atk * 0.2);
+    }
+
+    // ۵. مدیریت انرژی و شارژ Aura
+    if (skill.auraGain) {
+      const distanceToUlt = 100 - caster.aura;
+      if (distanceToUlt > 0 && distanceToUlt <= skill.auraGain) {
+        score += 95; // این حرکت اولتیمیت کاراکتر را پر می‌کند!
+      }
+    }
+
+    // اگر انرژی کم است، مهارت‌های کم‌مصرف‌تر برای حفظ ریتم بهترند
+    if (teamEnergy <= 2 && skill.energyCost <= 1) {
+      score += 20;
+    }
+
+    return score;
+  }
+
+  private hasStatus(unit: BattleUnit, id: StatusId): boolean {
+    return unit.statuses.some((s) => s.id === id);
+  }
+
+  private randomDelay(minMs: number, maxMs: number): number {
+    if (maxMs <= minMs) return minMs;
+    return Math.floor(minMs + Math.random() * (maxMs - minMs));
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+}

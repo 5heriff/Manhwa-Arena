@@ -1,0 +1,29 @@
+{
+  "name": "@manhwa-arena/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./types/combat": {
+      "types": "./src/types/combat.ts",
+      "default": "./src/types/combat.ts"
+    },
+    "./types/socket": {
+      "types": "./src/types/socket.ts",
+      "default": "./src/types/socket.ts"
+    },
+    "./data/characters.json": "./data/characters.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  externalId         String   @unique
+  username           String
+  trophies           Int      @default(0)
+  gold               Int      @default(500)
+  crystals           Int      @default(100)
+  chestCycleIndex    Int      @default(0)
+  totalMatchesPlayed Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  characters   UserCharacter[]
+  deck         UserDeck[]
+  chests       UserChest[]
+  transactions Transaction[]
+  matchesAsP1  MatchLog[]      @relation("MatchPlayer1")
+  matchesAsP2  MatchLog[]      @relation("MatchPlayer2")
+
+  @@index([trophies])
+}
+
+model UserCharacter {
+  id          String   @id @default(cuid())
+  userId      String
+  characterId String
+  level       Int      @default(1)
+  cardsCount  Int      @default(0)
+  unlockedAt  DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, characterId])
+  @@index([userId])
+}
+
+model UserDeck {
+  id          String   @id @default(cuid())
+  userId      String
+  slotIndex   Int // 0, 1, 2
+  characterId String
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slotIndex])
+  @@unique([userId, characterId])
+  @@index([userId])
+}
+
+model UserChest {
+  id            String    @id @default(cuid())
+  userId        String
+  slotIndex     Int // 0..3 (حداکثر ۴ جایگاه)
+  chestType     String // silver | gold | epic | legendary
+  status        String    @default("locked") // locked | unlocking | ready
+  unlockStartAt DateTime?
+  durationSec   Int
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slotIndex])
+  @@index([userId])
+}
+
+model MatchLog {
+  id               String   @id @default(cuid())
+  matchId          String   @unique
+  mode             String // pvp | bot | practice
+  player1Id        String?
+  player2Id        String?
+  player1Name      String
+  player2Name      String
+  winnerSide       String // p1 | p2
+  turns            Int
+  p1TrophyDelta    Int      @default(0)
+  p2TrophyDelta    Int      @default(0)
+  p1GoldEarned     Int      @default(0)
+  p2GoldEarned     Int      @default(0)
+  chestTypeAwarded String?
+  createdAt        DateTime @default(now())
+
+  player1 User? @relation("MatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
+  player2 User? @relation("MatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
+
+  @@index([player1Id])
+  @@index([player2Id])
+  @@index([createdAt])
+}
+
+model Transaction {
+  id             String   @id @default(cuid())
+  userId         String
+  idempotencyKey String   @unique
+  type           String // debit | credit
+  currency       String // gold | crystals | toman_mock
+  amount         Int
+  balanceAfter   Int
+  reason         String
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}

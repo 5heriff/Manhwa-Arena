@@ -1,0 +1,912 @@
+import {
+  CHARACTERS,
+  CHARACTERS_CATALOG,
+  CHARACTER_BY_ID,
+  CHEST_CYCLE_LENGTH,
+  CHEST_DURATIONS_SEC,
+  DEFAULT_USER_STARTING_CRYSTALS,
+  DEFAULT_USER_STARTING_GOLD,
+  FACTION_BY_ID,
+  MATCH_REWARDS,
+  MAX_CHEST_SLOTS,
+  TEAM_SIZE,
+  computeTeamSynergy,
+  type ChestCardDropDTO,
+  type ChestRewardDTO,
+  type ChestStatus,
+  type ChestType,
+  type MatchMode,
+  type MatchRewardDTO,
+  type RarityId,
+  type ShopItemDTO,
+  type UserCharacterDTO,
+  type UserChestDTO,
+  type UserProfileDTO,
+} from '@manhwa-arena/shared';
+import type { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import type { IWalletProvider } from '../adapters/wallet/IWalletProvider.js';
+
+/**
+ * چرخه قطعی ۵۰ تایی صندوقچه:
+ * - ایندکس ۴۹ (برد ۵۰ام) تضمینی افسانه‌ای (legendary) است.
+ * - ترکیبی متعادل از نقره‌ای (۲ ساعت)، طلایی (۶ ساعت) و حماسی (۱۲ ساعت).
+ */
+export const CHEST_CYCLE: readonly ChestType[] = Array.from({ length: CHEST_CYCLE_LENGTH }, (_, i) => {
+  if (i === 49) return 'legendary';
+  if (i === 11 || i === 24 || i === 37) return 'epic';
+  if (i % 4 === 2) return 'gold';
+  return 'silver';
+});
+
+export function getChestTypeForCycleIndex(cycleIndex: number): ChestType {
+  const safeIndex = ((Math.floor(cycleIndex) % CHEST_CYCLE_LENGTH) + CHEST_CYCLE_LENGTH) % CHEST_CYCLE_LENGTH;
+  return CHEST_CYCLE[safeIndex] ?? 'silver';
+}
+
+export function getChestDurationSec(chestType: ChestType): number {
+  return CHEST_DURATIONS_SEC[chestType];
+}
+
+export function calculateInstantOpenCrystalCost(chestType: ChestType, remainingSec: number): number {
+  if (remainingSec <= 0) return 0;
+  // هر ۱۰ دقیقه تقریباً ۱ کریستال (با حداقل ۱ و ضریب منطقی برای تست سریع)
+  const baseByTime = Math.ceil(remainingSec / 600);
+  const capByType: Record<ChestType, number> = {
+    silver: 12,
+    gold: 30,
+    epic: 55,
+    legendary: 90,
+  };
+  return Math.max(1, Math.min(capByType[chestType], baseByTime));
+}
+
+export interface UpgradeRequirement {
+  gold: number;
+  cards: number;
+}
+
+export function getUpgradeRequirement(rarity: RarityId, currentLevel: number): UpgradeRequirement | null {
+  const rarityDef = CHARACTERS_CATALOG.rarities[rarity];
+  if (currentLevel >= rarityDef.maxLevel) return null;
+
+  const stepsFromStart = Math.max(0, currentLevel - rarityDef.startLevel);
+  const baseCards: Record<RarityId, number> = {
+    common: 2,
+    rare: 2,
+    epic: 1,
+    legendary: 1,
+  };
+  const baseGold: Record<RarityId, number> = {
+    common: 100,
+    rare: 250,
+    epic: 450,
+    legendary: 800,
+  };
+
+  return {
+    cards: baseCards[rarity] + stepsFromStart * 2,
+    gold: Math.round(baseGold[rarity] * Math.pow(1.45, stepsFromStart)),
+  };
+}
+
+export function computeChestRemainingSec(
+  status: string,
+  unlockStartAt: Date | null,
+  durationSec: number,
+  now = Date.now(),
+): { status: ChestStatus; remainingSec: number } {
+  if (status === 'ready') {
+    return { status: 'ready', remainingSec: 0 };
+  }
+  if (status === 'unlocking' && unlockStartAt) {
+    const elapsedSec = Math.max(0, Math.floor((now - unlockStartAt.getTime()) / 1000));
+    const remainingSec = Math.max(0, durationSec - elapsedSec);
+    return {
+      status: remainingSec === 0 ? 'ready' : 'unlocking',
+      remainingSec,
+    };
+  }
+  return { status: 'locked', remainingSec: durationSec };
+}
+
+export const SHOP_ITEMS: readonly ShopItemDTO[] = [
+  {
+    id: 'crystals_small',
+    category: 'crystals',
+    titleFa: 'کیسه کوچک کریستال',
+    descriptionFa: '۸۰ کریستال تستی (پرداخت شبیه‌سازی‌شده کرونکو)',
+    icon: '💎',
+    costCurrency: 'toman_mock',
+    costAmount: 29_000,
+    rewardCrystals: 80,
+    badgeFa: 'تستی',
+  },
+  {
+    id: 'crystals_large',
+    category: 'crystals',
+    titleFa: 'صندوق بزرگ کریستال',
+    descriptionFa: '۳۵۰ کریستال تستی برای باز کردن صندوقچه و خرید',
+    icon: '💠',
+    costCurrency: 'toman_mock',
+    costAmount: 99_000,
+    rewardCrystals: 350,
+    badgeFa: 'محبوب',
+  },
+  {
+    id: 'gold_pack_small',
+    category: 'gold',
+    titleFa: 'مشت سکه طلا',
+    descriptionFa: '۵۰۰ سکه برای ارتقای قهرمانان',
+    icon: '🪙',
+    costCurrency: 'crystals',
+    costAmount: 20,
+    rewardGold: 500,
+  },
+  {
+    id: 'gold_pack_large',
+    category: 'gold',
+    titleFa: 'خزانه سکه طلا',
+    descriptionFa: '۲۰۰۰ سکه با ارزش بیشتر',
+    icon: '💰',
+    costCurrency: 'crystals',
+    costAmount: 65,
+    rewardGold: 2000,
+    badgeFa: 'به‌صرفه',
+  },
+  {
+    id: 'chest_silver',
+    category: 'chest',
+    titleFa: 'صندوقچه نقره‌ای فوری',
+    descriptionFa: 'باز شدن فوری — کارت معمولی و شانس نادر',
+    icon: '🥈',
+    costCurrency: 'crystals',
+    costAmount: 15,
+    rewardChestType: 'silver',
+  },
+  {
+    id: 'chest_gold',
+    category: 'chest',
+    titleFa: 'صندوقچه طلایی فوری',
+    descriptionFa: 'باز شدن فوری — کارت نادر تضمینی و شانس حماسی',
+    icon: '🥇',
+    costCurrency: 'crystals',
+    costAmount: 35,
+    rewardChestType: 'gold',
+  },
+  {
+    id: 'chest_epic',
+    category: 'chest',
+    titleFa: 'صندوقچه حماسی فوری',
+    descriptionFa: 'باز شدن فوری — کارت حماسی تضمینی و شانس افسانه‌ای',
+    icon: '🔮',
+    costCurrency: 'crystals',
+    costAmount: 60,
+    rewardChestType: 'epic',
+    badgeFa: 'ویژه',
+  },
+  {
+    id: 'chest_legendary',
+    category: 'chest',
+    titleFa: 'صندوقچه افسانه‌ای فوری',
+    descriptionFa: 'باز شدن فوری — قهرمان افسانه‌ای تضمینی!',
+    icon: '👑',
+    costCurrency: 'crystals',
+    costAmount: 100,
+    rewardChestType: 'legendary',
+    badgeFa: 'تضمینی',
+  },
+];
+
+interface ChestLootConfig {
+  goldMin: number;
+  goldMax: number;
+  slots: Array<{ rarity: RarityId; count: number; chance?: number }>;
+}
+
+const CHEST_LOOT_CONFIG: Record<ChestType, ChestLootConfig> = {
+  silver: {
+    goldMin: 80,
+    goldMax: 130,
+    slots: [
+      { rarity: 'common', count: 4 },
+      { rarity: 'common', count: 2 },
+      { rarity: 'rare', count: 1, chance: 0.45 },
+    ],
+  },
+  gold: {
+    goldMin: 180,
+    goldMax: 260,
+    slots: [
+      { rarity: 'common', count: 5 },
+      { rarity: 'rare', count: 2 },
+      { rarity: 'epic', count: 1, chance: 0.35 },
+    ],
+  },
+  epic: {
+    goldMin: 350,
+    goldMax: 500,
+    slots: [
+      { rarity: 'common', count: 6 },
+      { rarity: 'rare', count: 3 },
+      { rarity: 'epic', count: 2 },
+      { rarity: 'legendary', count: 1, chance: 0.2 },
+    ],
+  },
+  legendary: {
+    goldMin: 750,
+    goldMax: 1100,
+    slots: [
+      { rarity: 'rare', count: 4 },
+      { rarity: 'epic', count: 2 },
+      { rarity: 'legendary', count: 1 },
+    ],
+  },
+};
+
+export interface GeneratedChestLoot {
+  gold: number;
+  drops: Array<{ characterId: string; rarity: RarityId; cards: number }>;
+}
+
+/** تولید جوایز صندوقچه کاملاً از کاتالوگ characters.json */
+export function generateChestLoot(chestType: ChestType, rng: () => number = Math.random): GeneratedChestLoot {
+  const config = CHEST_LOOT_CONFIG[chestType];
+  const gold =
+    config.goldMin + Math.floor(rng() * (config.goldMax - config.goldMin + 1));
+
+  const byRarity: Record<RarityId, string[]> = {
+    common: [],
+    rare: [],
+    epic: [],
+    legendary: [],
+  };
+  for (const ch of CHARACTERS) {
+    byRarity[ch.rarity].push(ch.id);
+  }
+
+  const merged = new Map<string, { rarity: RarityId; cards: number }>();
+
+  for (const slot of config.slots) {
+    if (slot.chance !== undefined && rng() > slot.chance) continue;
+    const pool = byRarity[slot.rarity];
+    if (pool.length === 0) continue;
+    const pickedId = pool[Math.floor(rng() * pool.length)]!;
+    const existing = merged.get(pickedId);
+    if (existing) {
+      existing.cards += slot.count;
+    } else {
+      merged.set(pickedId, { rarity: slot.rarity, cards: slot.count });
+    }
+  }
+
+  return {
+    gold,
+    drops: Array.from(merged.entries()).map(([characterId, data]) => ({
+      characterId,
+      rarity: data.rarity,
+      cards: data.cards,
+    })),
+  };
+}
+
+export class EconomyService {
+  private readonly prisma: PrismaClient;
+  private readonly wallet: IWalletProvider;
+
+  constructor(prisma: PrismaClient, wallet: IWalletProvider) {
+    this.prisma = prisma;
+    this.wallet = wallet;
+  }
+
+  /** ساخت کاربر جدید با ۵ کاراکتر معمولی لول ۱ و قرار دادن ۳ نفر اول در دک */
+  public async ensureUserWithStarterRoster(
+    externalId: string,
+    username: string,
+  ): Promise<UserProfileDTO> {
+    const existing = await this.prisma.user.findUnique({
+      where: { externalId },
+    });
+
+    if (existing) {
+      if (existing.username !== username) {
+        await this.prisma.user.update({
+          where: { id: existing.id },
+          data: { username },
+        });
+      }
+      return this.getUserProfile(existing.id);
+    }
+
+    const commonChars = CHARACTERS.filter((c) => c.rarity === 'common').slice(0, 5);
+    const starterLevel = CHARACTERS_CATALOG.rarities.common.startLevel;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          externalId,
+          username,
+          trophies: 0,
+          gold: DEFAULT_USER_STARTING_GOLD,
+          crystals: DEFAULT_USER_STARTING_CRYSTALS,
+          chestCycleIndex: 0,
+          totalMatchesPlayed: 0,
+        },
+      });
+
+      await tx.userCharacter.createMany({
+        data: commonChars.map((ch) => ({
+          userId: user.id,
+          characterId: ch.id,
+          level: starterLevel,
+          cardsCount: 0,
+        })),
+      });
+
+      const starterDeck = commonChars.slice(0, TEAM_SIZE);
+      await tx.userDeck.createMany({
+        data: starterDeck.map((ch, index) => ({
+          userId: user.id,
+          slotIndex: index,
+          characterId: ch.id,
+        })),
+      });
+
+      return user;
+    });
+
+    return this.getUserProfile(created.id);
+  }
+
+  public async getUserProfile(userId: string): Promise<UserProfileDTO> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        characters: true,
+        deck: { orderBy: { slotIndex: 'asc' } },
+        chests: { orderBy: { slotIndex: 'asc' } },
+      },
+    });
+
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const now = Date.now();
+    const charDtos: UserCharacterDTO[] = user.characters
+      .map((uc) => {
+        const def = CHARACTER_BY_ID.get(uc.characterId);
+        if (!def) return null;
+        const rarityDef = CHARACTERS_CATALOG.rarities[def.rarity];
+        const req = getUpgradeRequirement(def.rarity, uc.level);
+        return {
+          characterId: uc.characterId,
+          level: uc.level,
+          cardsCount: uc.cardsCount,
+          maxLevel: rarityDef.maxLevel,
+          upgradeCostGold: req?.gold ?? null,
+          upgradeCardsRequired: req?.cards ?? null,
+          canUpgrade: req !== null && uc.cardsCount >= req.cards && user.gold >= req.gold,
+        };
+      })
+      .filter((x): x is UserCharacterDTO => x !== null);
+
+    const charById = new Map(charDtos.map((c) => [c.characterId, c]));
+    const deck = user.deck.map((d) => d.characterId);
+
+    const chests: UserChestDTO[] = user.chests.map((ch) => {
+      const chestType = ch.chestType as ChestType;
+      const computed = computeChestRemainingSec(ch.status, ch.unlockStartAt, ch.durationSec, now);
+      return {
+        id: ch.id,
+        slotIndex: ch.slotIndex,
+        chestType,
+        status: computed.status,
+        unlockStartAt: ch.unlockStartAt ? ch.unlockStartAt.toISOString() : null,
+        durationSec: ch.durationSec,
+        remainingSec: computed.remainingSec,
+        instantOpenCrystalCost: calculateInstantOpenCrystalCost(chestType, computed.remainingSec),
+      };
+    });
+
+    const activeSynergy = computeTeamSynergy(deck, CHARACTER_BY_ID, FACTION_BY_ID);
+    const teamLevelSum = deck.reduce((sum, id) => sum + (charById.get(id)?.level ?? 1), 0);
+
+    return {
+      id: user.id,
+      externalId: user.externalId,
+      username: user.username,
+      trophies: user.trophies,
+      gold: user.gold,
+      crystals: user.crystals,
+      chestCycleIndex: user.chestCycleIndex,
+      totalMatchesPlayed: user.totalMatchesPlayed,
+      characters: charDtos,
+      deck,
+      chests,
+      activeSynergy,
+      teamLevelSum,
+    };
+  }
+
+  public async updateDeck(userId: string, characterIds: string[]): Promise<UserProfileDTO> {
+    if (characterIds.length !== TEAM_SIZE) {
+      throw new Error('INVALID_DECK_SIZE');
+    }
+    const unique = new Set(characterIds);
+    if (unique.size !== TEAM_SIZE) {
+      throw new Error('DUPLICATE_DECK_CHARACTER');
+    }
+
+    const owned = await this.prisma.userCharacter.findMany({
+      where: {
+        userId,
+        characterId: { in: characterIds },
+      },
+      select: { characterId: true },
+    });
+    if (owned.length !== TEAM_SIZE) {
+      throw new Error('CHARACTER_NOT_OWNED');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userDeck.deleteMany({ where: { userId } });
+      await tx.userDeck.createMany({
+        data: characterIds.map((characterId, slotIndex) => ({
+          userId,
+          slotIndex,
+          characterId,
+        })),
+      });
+    });
+
+    return this.getUserProfile(userId);
+  }
+
+  public async startChestUnlock(userId: string, slotIndex: number): Promise<UserProfileDTO> {
+    if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= MAX_CHEST_SLOTS) {
+      throw new Error('INVALID_CHEST_SLOT');
+    }
+
+    const chests = await this.prisma.userChest.findMany({
+      where: { userId },
+    });
+
+    const target = chests.find((c) => c.slotIndex === slotIndex);
+    if (!target) throw new Error('CHEST_NOT_FOUND');
+
+    const now = Date.now();
+    const targetStatus = computeChestRemainingSec(
+      target.status,
+      target.unlockStartAt,
+      target.durationSec,
+      now,
+    );
+    if (targetStatus.status !== 'locked') {
+      throw new Error('CHEST_ALREADY_UNLOCKING');
+    }
+
+    const hasActiveUnlock = chests.some((c) => {
+      if (c.slotIndex === slotIndex) return false;
+      const st = computeChestRemainingSec(c.status, c.unlockStartAt, c.durationSec, now);
+      return st.status === 'unlocking';
+    });
+
+    if (hasActiveUnlock) {
+      throw new Error('ANOTHER_CHEST_UNLOCKING');
+    }
+
+    await this.prisma.userChest.update({
+      where: { id: target.id },
+      data: {
+        status: 'unlocking',
+        unlockStartAt: new Date(now),
+      },
+    });
+
+    return this.getUserProfile(userId);
+  }
+
+  public async openChest(
+    userId: string,
+    slotIndex: number,
+    options: { instant?: boolean; idempotencyKey?: string } = {},
+  ): Promise<{ reward: ChestRewardDTO; profile: UserProfileDTO }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const chest = await this.prisma.userChest.findUnique({
+      where: { userId_slotIndex: { userId, slotIndex } },
+    });
+    if (!chest) throw new Error('CHEST_NOT_FOUND');
+
+    const chestType = chest.chestType as ChestType;
+    const computed = computeChestRemainingSec(
+      chest.status,
+      chest.unlockStartAt,
+      chest.durationSec,
+    );
+
+    let crystalsSpent = 0;
+    const idempotencyBase = options.idempotencyKey ?? `open_chest_${chest.id}_${Date.now()}`;
+
+    if (computed.remainingSec > 0) {
+      if (!options.instant) {
+        throw new Error('CHEST_NOT_READY');
+      }
+      crystalsSpent = calculateInstantOpenCrystalCost(chestType, computed.remainingSec);
+      await this.wallet.debit({
+        externalUserId: user.externalId,
+        currency: 'crystals',
+        amount: crystalsSpent,
+        idempotencyKey: `${idempotencyBase}:crystals`,
+        reason: `instant_open_${chestType}_chest`,
+        metadata: { chestId: chest.id, slotIndex, chestType },
+      });
+    }
+
+    const loot = generateChestLoot(chestType);
+
+    // حذف اسلات صندوقچه و ثبت کارت‌ها داخل تراکنش
+    const cardDrops = await this.prisma.$transaction(async (tx) => {
+      await tx.userChest.delete({ where: { id: chest.id } });
+      return this.applyCardDrops(tx, userId, loot.drops);
+    });
+
+    await this.wallet.credit({
+      externalUserId: user.externalId,
+      currency: 'gold',
+      amount: loot.gold,
+      idempotencyKey: `${idempotencyBase}:gold`,
+      reason: `chest_reward_${chestType}`,
+      metadata: { chestId: chest.id, slotIndex, chestType },
+    });
+
+    const profile = await this.getUserProfile(userId);
+    return {
+      reward: {
+        chestType,
+        goldEarned: loot.gold,
+        crystalsSpent,
+        cards: cardDrops,
+      },
+      profile,
+    };
+  }
+
+  public async upgradeCharacter(
+    userId: string,
+    characterId: string,
+    idempotencyKey?: string,
+  ): Promise<{ profile: UserProfileDTO; newLevel: number }> {
+    const def = CHARACTER_BY_ID.get(characterId);
+    if (!def) throw new Error('CHARACTER_NOT_FOUND');
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const uc = await this.prisma.userCharacter.findUnique({
+      where: { userId_characterId: { userId, characterId } },
+    });
+    if (!uc) throw new Error('CHARACTER_NOT_OWNED');
+
+    const req = getUpgradeRequirement(def.rarity, uc.level);
+    if (!req) throw new Error('CHARACTER_MAX_LEVEL');
+    if (uc.cardsCount < req.cards) throw new Error('INSUFFICIENT_CARDS');
+    if (user.gold < req.gold) throw new Error('INSUFFICIENT_GOLD');
+
+    const key = idempotencyKey ?? `upgrade_${userId}_${characterId}_lv${uc.level + 1}_${randomUUID().slice(0, 6)}`;
+    await this.wallet.debit({
+      externalUserId: user.externalId,
+      currency: 'gold',
+      amount: req.gold,
+      idempotencyKey: key,
+      reason: `upgrade_${characterId}_to_${uc.level + 1}`,
+      metadata: { characterId, fromLevel: uc.level, toLevel: uc.level + 1 },
+    });
+
+    const updated = await this.prisma.userCharacter.update({
+      where: { id: uc.id },
+      data: {
+        level: uc.level + 1,
+        cardsCount: uc.cardsCount - req.cards,
+      },
+    });
+
+    const profile = await this.getUserProfile(userId);
+    return { profile, newLevel: updated.level };
+  }
+
+  public getShopItems(): ShopItemDTO[] {
+    return [...SHOP_ITEMS];
+  }
+
+  public async purchaseShopItem(
+    userId: string,
+    itemId: string,
+    idempotencyKey?: string,
+  ): Promise<{
+    profile: UserProfileDTO;
+    chestReward: ChestRewardDTO | null;
+    transactionId: string;
+    replayed: boolean;
+  }> {
+    const item = SHOP_ITEMS.find((i) => i.id === itemId);
+    if (!item) throw new Error('SHOP_ITEM_NOT_FOUND');
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const key = idempotencyKey ?? `shop_${userId}_${itemId}_${randomUUID()}`;
+
+    const debitTx = await this.wallet.debit({
+      externalUserId: user.externalId,
+      currency: item.costCurrency,
+      amount: item.costAmount,
+      idempotencyKey: `${key}:debit`,
+      reason: `shop_purchase_${item.id}`,
+      metadata: { itemId: item.id },
+    });
+
+    let chestReward: ChestRewardDTO | null = null;
+
+    if (!debitTx.replayed) {
+      if (item.rewardCrystals) {
+        await this.wallet.credit({
+          externalUserId: user.externalId,
+          currency: 'crystals',
+          amount: item.rewardCrystals,
+          idempotencyKey: `${key}:credit_crystals`,
+          reason: `shop_reward_${item.id}`,
+        });
+      }
+
+      if (item.rewardGold) {
+        await this.wallet.credit({
+          externalUserId: user.externalId,
+          currency: 'gold',
+          amount: item.rewardGold,
+          idempotencyKey: `${key}:credit_gold`,
+          reason: `shop_reward_${item.id}`,
+        });
+      }
+
+      if (item.rewardChestType) {
+        const loot = generateChestLoot(item.rewardChestType);
+        const cards = await this.prisma.$transaction(async (tx) =>
+          this.applyCardDrops(tx, userId, loot.drops),
+        );
+        await this.wallet.credit({
+          externalUserId: user.externalId,
+          currency: 'gold',
+          amount: loot.gold,
+          idempotencyKey: `${key}:chest_gold`,
+          reason: `shop_chest_gold_${item.rewardChestType}`,
+        });
+        chestReward = {
+          chestType: item.rewardChestType,
+          goldEarned: loot.gold,
+          crystalsSpent: item.costCurrency === 'crystals' ? item.costAmount : 0,
+          cards,
+        };
+      }
+    }
+
+    const profile = await this.getUserProfile(userId);
+    return {
+      profile,
+      chestReward,
+      transactionId: debitTx.transactionId,
+      replayed: debitTx.replayed,
+    };
+  }
+
+  /**
+   * ثبت نتیجه پایان مبارزه در دیتابیس (کاپ، سکه، جایگاه صندوقچه و MatchLog).
+   */
+  public async recordMatchResult(params: {
+    matchId: string;
+    mode: MatchMode;
+    winnerSide: 'p1' | 'p2';
+    turns: number;
+    p1UserId?: string;
+    p2UserId?: string;
+    p1Name: string;
+    p2Name: string;
+  }): Promise<{ p1Reward?: MatchRewardDTO; p2Reward?: MatchRewardDTO }> {
+    const existingLog = await this.prisma.matchLog.findUnique({
+      where: { matchId: params.matchId },
+    });
+    if (existingLog) return {};
+
+    const p1Won = params.winnerSide === 'p1';
+    const p2Won = params.winnerSide === 'p2';
+
+    const p1Reward = params.p1UserId
+      ? await this.applyPlayerMatchReward({
+          matchId: params.matchId,
+          userId: params.p1UserId,
+          mode: params.mode,
+          won: p1Won,
+        })
+      : undefined;
+
+    const p2Reward = params.p2UserId
+      ? await this.applyPlayerMatchReward({
+          matchId: params.matchId,
+          userId: params.p2UserId,
+          mode: params.mode,
+          won: p2Won,
+        })
+      : undefined;
+
+    await this.prisma.matchLog.create({
+      data: {
+        matchId: params.matchId,
+        mode: params.mode,
+        player1Id: params.p1UserId ?? null,
+        player2Id: params.p2UserId ?? null,
+        player1Name: params.p1Name,
+        player2Name: params.p2Name,
+        winnerSide: params.winnerSide,
+        turns: params.turns,
+        p1TrophyDelta: p1Reward?.trophyDelta ?? 0,
+        p2TrophyDelta: p2Reward?.trophyDelta ?? 0,
+        p1GoldEarned: p1Reward?.goldEarned ?? 0,
+        p2GoldEarned: p2Reward?.goldEarned ?? 0,
+        chestTypeAwarded: p1Reward?.chestAwarded?.chestType ?? p2Reward?.chestAwarded?.chestType ?? null,
+      },
+    });
+
+    return { p1Reward, p2Reward };
+  }
+
+  private async applyPlayerMatchReward(params: {
+    matchId: string;
+    userId: string;
+    mode: MatchMode;
+    won: boolean;
+  }): Promise<MatchRewardDTO> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: params.userId },
+      include: { chests: true },
+    });
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const isPractice = params.mode === 'practice';
+    const trophyDelta = isPractice
+      ? 0
+      : params.won
+        ? MATCH_REWARDS.winTrophies
+        : MATCH_REWARDS.lossTrophies;
+    const goldEarned = isPractice
+      ? params.won
+        ? MATCH_REWARDS.practiceWinGold
+        : 0
+      : params.won
+        ? MATCH_REWARDS.winGold
+        : MATCH_REWARDS.lossGold;
+
+    const newTrophies = Math.max(0, user.trophies + trophyDelta);
+    const totalMatchesPlayed = user.totalMatchesPlayed + 1;
+
+    let chestAwarded: MatchRewardDTO['chestAwarded'] = null;
+    let chestSlotsFull = false;
+    let newChestCycleIndex = user.chestCycleIndex;
+
+    if (!isPractice && params.won) {
+      const usedSlots = new Set(user.chests.map((c) => c.slotIndex));
+      let freeSlot: number | null = null;
+      for (let i = 0; i < MAX_CHEST_SLOTS; i++) {
+        if (!usedSlots.has(i)) {
+          freeSlot = i;
+          break;
+        }
+      }
+
+      if (freeSlot !== null) {
+        const chestType = getChestTypeForCycleIndex(user.chestCycleIndex);
+        const durationSec = getChestDurationSec(chestType);
+
+        await this.prisma.userChest.create({
+          data: {
+            userId: user.id,
+            slotIndex: freeSlot,
+            chestType,
+            status: 'locked',
+            durationSec,
+          },
+        });
+
+        chestAwarded = { slotIndex: freeSlot, chestType, durationSec };
+        newChestCycleIndex = (user.chestCycleIndex + 1) % CHEST_CYCLE_LENGTH;
+      } else {
+        chestSlotsFull = true;
+      }
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        trophies: newTrophies,
+        totalMatchesPlayed,
+        chestCycleIndex: newChestCycleIndex,
+      },
+    });
+
+    let newGold = user.gold;
+    if (goldEarned > 0) {
+      const tx = await this.wallet.credit({
+        externalUserId: user.externalId,
+        currency: 'gold',
+        amount: goldEarned,
+        idempotencyKey: `match_reward_${params.matchId}_${user.id}`,
+        reason: params.won ? `match_win_${params.mode}` : `match_loss_${params.mode}`,
+        metadata: { matchId: params.matchId, mode: params.mode },
+      });
+      newGold = tx.balanceAfter;
+    }
+
+    return {
+      matchId: params.matchId,
+      mode: params.mode,
+      won: params.won,
+      trophyDelta: newTrophies - user.trophies,
+      newTrophies,
+      goldEarned,
+      newGold,
+      chestAwarded,
+      chestSlotsFull,
+      totalMatchesPlayed,
+      chestCycleIndex: newChestCycleIndex,
+    };
+  }
+
+  private async applyCardDrops(
+    tx: Pick<PrismaClient, 'userCharacter'>,
+    userId: string,
+    drops: GeneratedChestLoot['drops'],
+  ): Promise<ChestCardDropDTO[]> {
+    const results: ChestCardDropDTO[] = [];
+
+    for (const drop of drops) {
+      const existing = await tx.userCharacter.findUnique({
+        where: { userId_characterId: { userId, characterId: drop.characterId } },
+      });
+
+      if (!existing) {
+        const startLevel = CHARACTERS_CATALOG.rarities[drop.rarity].startLevel;
+        const extraCards = Math.max(0, drop.cards - 1);
+        const created = await tx.userCharacter.create({
+          data: {
+            userId,
+            characterId: drop.characterId,
+            level: startLevel,
+            cardsCount: extraCards,
+          },
+        });
+        results.push({
+          characterId: drop.characterId,
+          rarity: drop.rarity,
+          cardsAdded: drop.cards,
+          isNewUnlock: true,
+          newLevel: created.level,
+          totalCards: created.cardsCount,
+        });
+      } else {
+        const updated = await tx.userCharacter.update({
+          where: { id: existing.id },
+          data: { cardsCount: existing.cardsCount + drop.cards },
+        });
+        results.push({
+          characterId: drop.characterId,
+          rarity: drop.rarity,
+          cardsAdded: drop.cards,
+          isNewUnlock: false,
+          newLevel: updated.level,
+          totalCards: updated.cardsCount,
+        });
+      }
+    }
+
+    return results;
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "manhwa-arena",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @manhwa-arena/server --filter @manhwa-arena/web dev",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
