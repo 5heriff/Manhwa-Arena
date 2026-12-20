@@ -4,11 +4,16 @@ import {
   CHARACTER_BY_ID,
   CHEST_CYCLE_LENGTH,
   CHEST_DURATIONS_SEC,
+  DEFAULT_EQUIPPED_FRAME_ID,
+  DEFAULT_EQUIPPED_STICKER_IDS,
+  DEFAULT_PVE_MAX_STAGE_UNLOCKED,
   DEFAULT_USER_STARTING_CRYSTALS,
   DEFAULT_USER_STARTING_GOLD,
   FACTION_BY_ID,
   MATCH_REWARDS,
   MAX_CHEST_SLOTS,
+  PVE_STAGE_BY_NUMBER,
+  PVE_TOTAL_STAGES,
   TEAM_SIZE,
   computeTeamSynergy,
   type ChestCardDropDTO,
@@ -116,7 +121,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'crystals',
     titleFa: 'کیسه کوچک کریستال',
     descriptionFa: '۸۰ کریستال تستی (پرداخت شبیه‌سازی‌شده کرونکو)',
-    icon: '💎',
+    icon: 'crystal',
     costCurrency: 'toman_mock',
     costAmount: 29_000,
     rewardCrystals: 80,
@@ -127,7 +132,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'crystals',
     titleFa: 'صندوق بزرگ کریستال',
     descriptionFa: '۳۵۰ کریستال تستی برای باز کردن صندوقچه و خرید',
-    icon: '💠',
+    icon: 'crystal_cluster',
     costCurrency: 'toman_mock',
     costAmount: 99_000,
     rewardCrystals: 350,
@@ -138,7 +143,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'gold',
     titleFa: 'مشت سکه طلا',
     descriptionFa: '۵۰۰ سکه برای ارتقای قهرمانان',
-    icon: '🪙',
+    icon: 'gold',
     costCurrency: 'crystals',
     costAmount: 20,
     rewardGold: 500,
@@ -148,7 +153,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'gold',
     titleFa: 'خزانه سکه طلا',
     descriptionFa: '۲۰۰۰ سکه با ارزش بیشتر',
-    icon: '💰',
+    icon: 'gold_vault',
     costCurrency: 'crystals',
     costAmount: 65,
     rewardGold: 2000,
@@ -159,7 +164,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'chest',
     titleFa: 'صندوقچه نقره‌ای فوری',
     descriptionFa: 'باز شدن فوری — کارت معمولی و شانس نادر',
-    icon: '🥈',
+    icon: 'chest_silver',
     costCurrency: 'crystals',
     costAmount: 15,
     rewardChestType: 'silver',
@@ -169,7 +174,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'chest',
     titleFa: 'صندوقچه طلایی فوری',
     descriptionFa: 'باز شدن فوری — کارت نادر تضمینی و شانس حماسی',
-    icon: '🥇',
+    icon: 'chest_gold',
     costCurrency: 'crystals',
     costAmount: 35,
     rewardChestType: 'gold',
@@ -179,7 +184,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'chest',
     titleFa: 'صندوقچه حماسی فوری',
     descriptionFa: 'باز شدن فوری — کارت حماسی تضمینی و شانس افسانه‌ای',
-    icon: '🔮',
+    icon: 'chest_epic',
     costCurrency: 'crystals',
     costAmount: 60,
     rewardChestType: 'epic',
@@ -190,7 +195,7 @@ export const SHOP_ITEMS: readonly ShopItemDTO[] = [
     category: 'chest',
     titleFa: 'صندوقچه افسانه‌ای فوری',
     descriptionFa: 'باز شدن فوری — قهرمان افسانه‌ای تضمینی!',
-    icon: '👑',
+    icon: 'chest_legendary',
     costCurrency: 'crystals',
     costAmount: 100,
     rewardChestType: 'legendary',
@@ -293,10 +298,60 @@ export function generateChestLoot(chestType: ChestType, rng: () => number = Math
 export class EconomyService {
   private readonly prisma: PrismaClient;
   private readonly wallet: IWalletProvider;
+  private onCharacterUpgraded?: (userId: string) => void | Promise<void>;
 
   constructor(prisma: PrismaClient, wallet: IWalletProvider) {
     this.prisma = prisma;
     this.wallet = wallet;
+  }
+
+  public setOnCharacterUpgraded(handler: (userId: string) => void | Promise<void>): void {
+    this.onCharacterUpgraded = handler;
+  }
+
+  public async grantInstantChest(
+    userId: string,
+    chestType: ChestType,
+    idempotencyKey: string,
+    reason: string,
+  ): Promise<ChestRewardDTO> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error('USER_NOT_FOUND');
+
+    const loot = generateChestLoot(chestType);
+    const cards = await this.prisma.$transaction(async (tx) =>
+      this.applyCardDrops(tx, userId, loot.drops),
+    );
+    if (loot.gold > 0) {
+      await this.wallet.credit({
+        externalUserId: user.externalId,
+        currency: 'gold',
+        amount: loot.gold,
+        idempotencyKey: `${idempotencyKey}:gold`,
+        reason,
+        metadata: { chestType },
+      });
+    }
+    return {
+      chestType,
+      goldEarned: loot.gold,
+      crystalsSpent: 0,
+      cards,
+    };
+  }
+
+  public async grantCardDrop(
+    userId: string,
+    characterId: string,
+    rarity: RarityId,
+    cards: number,
+  ): Promise<ChestCardDropDTO> {
+    const applied = await this.prisma.$transaction(async (tx) =>
+      this.applyCardDrops(tx, userId, [{ characterId, rarity, cards }]),
+    );
+    const first = applied[0];
+    if (!first) throw new Error('CARD_DROP_FAILED');
+    return first;
   }
 
   /** ساخت کاربر جدید با ۵ کاراکتر معمولی لول ۱ و قرار دادن ۳ نفر اول در دک */
@@ -331,6 +386,7 @@ export class EconomyService {
           crystals: DEFAULT_USER_STARTING_CRYSTALS,
           chestCycleIndex: 0,
           totalMatchesPlayed: 0,
+          pveMaxStageUnlocked: DEFAULT_PVE_MAX_STAGE_UNLOCKED,
         },
       });
 
@@ -419,6 +475,11 @@ export class EconomyService {
       crystals: user.crystals,
       chestCycleIndex: user.chestCycleIndex,
       totalMatchesPlayed: user.totalMatchesPlayed,
+      pveMaxStageUnlocked: user.pveMaxStageUnlocked,
+      equippedFrameId: user.equippedFrameId ?? DEFAULT_EQUIPPED_FRAME_ID,
+      equippedStickerIds: Array.isArray(user.equippedStickerIds)
+        ? (user.equippedStickerIds as string[])
+        : [...DEFAULT_EQUIPPED_STICKER_IDS],
       characters: charDtos,
       deck,
       chests,
@@ -611,6 +672,10 @@ export class EconomyService {
       },
     });
 
+    if (this.onCharacterUpgraded) {
+      await this.onCharacterUpgraded(userId);
+    }
+
     const profile = await this.getUserProfile(userId);
     return { profile, newLevel: updated.level };
   }
@@ -707,6 +772,7 @@ export class EconomyService {
     mode: MatchMode;
     winnerSide: 'p1' | 'p2';
     turns: number;
+    pveStage?: number;
     p1UserId?: string;
     p2UserId?: string;
     p1Name: string;
@@ -726,6 +792,7 @@ export class EconomyService {
           userId: params.p1UserId,
           mode: params.mode,
           won: p1Won,
+          pveStage: params.pveStage,
         })
       : undefined;
 
@@ -735,6 +802,7 @@ export class EconomyService {
           userId: params.p2UserId,
           mode: params.mode,
           won: p2Won,
+          pveStage: params.pveStage,
         })
       : undefined;
 
@@ -764,6 +832,7 @@ export class EconomyService {
     userId: string;
     mode: MatchMode;
     won: boolean;
+    pveStage?: number;
   }): Promise<MatchRewardDTO> {
     const user = await this.prisma.user.findUnique({
       where: { id: params.userId },
@@ -772,18 +841,31 @@ export class EconomyService {
     if (!user) throw new Error('USER_NOT_FOUND');
 
     const isPractice = params.mode === 'practice';
-    const trophyDelta = isPractice
+    const isPve = params.mode === 'pve';
+    const pveStageDef =
+      isPve && params.pveStage !== undefined
+        ? PVE_STAGE_BY_NUMBER.get(params.pveStage)
+        : undefined;
+
+    const trophyDelta = isPractice || isPve
       ? 0
       : params.won
         ? MATCH_REWARDS.winTrophies
         : MATCH_REWARDS.lossTrophies;
-    const goldEarned = isPractice
+
+    const goldEarned = isPve
       ? params.won
-        ? MATCH_REWARDS.practiceWinGold
+        ? (pveStageDef?.rewards.gold ?? 0)
         : 0
-      : params.won
-        ? MATCH_REWARDS.winGold
-        : MATCH_REWARDS.lossGold;
+      : isPractice
+        ? params.won
+          ? MATCH_REWARDS.practiceWinGold
+          : 0
+        : params.won
+          ? MATCH_REWARDS.winGold
+          : MATCH_REWARDS.lossGold;
+
+    const crystalsEarned = isPve && params.won ? (pveStageDef?.rewards.crystals ?? 0) : 0;
 
     const newTrophies = Math.max(0, user.trophies + trophyDelta);
     const totalMatchesPlayed = user.totalMatchesPlayed + 1;
@@ -791,8 +873,48 @@ export class EconomyService {
     let chestAwarded: MatchRewardDTO['chestAwarded'] = null;
     let chestSlotsFull = false;
     let newChestCycleIndex = user.chestCycleIndex;
+    let newPveMaxStageUnlocked = user.pveMaxStageUnlocked;
+    let pveStageUnlockedNext = false;
 
-    if (!isPractice && params.won) {
+    if (isPve && params.won && pveStageDef) {
+      if (
+        pveStageDef.stage >= user.pveMaxStageUnlocked &&
+        user.pveMaxStageUnlocked < PVE_TOTAL_STAGES
+      ) {
+        newPveMaxStageUnlocked = Math.min(PVE_TOTAL_STAGES, pveStageDef.stage + 1);
+        pveStageUnlockedNext = true;
+      }
+
+      if (pveStageDef.rewards.chestType) {
+        const usedSlots = new Set(user.chests.map((c) => c.slotIndex));
+        let freeSlot: number | null = null;
+        for (let i = 0; i < MAX_CHEST_SLOTS; i++) {
+          if (!usedSlots.has(i)) {
+            freeSlot = i;
+            break;
+          }
+        }
+
+        if (freeSlot !== null) {
+          const chestType = pveStageDef.rewards.chestType;
+          const durationSec = getChestDurationSec(chestType);
+
+          await this.prisma.userChest.create({
+            data: {
+              userId: user.id,
+              slotIndex: freeSlot,
+              chestType,
+              status: 'locked',
+              durationSec,
+            },
+          });
+
+          chestAwarded = { slotIndex: freeSlot, chestType, durationSec };
+        } else {
+          chestSlotsFull = true;
+        }
+      }
+    } else if (!isPractice && !isPve && params.won) {
       const usedSlots = new Set(user.chests.map((c) => c.slotIndex));
       let freeSlot: number | null = null;
       for (let i = 0; i < MAX_CHEST_SLOTS; i++) {
@@ -829,6 +951,7 @@ export class EconomyService {
         trophies: newTrophies,
         totalMatchesPlayed,
         chestCycleIndex: newChestCycleIndex,
+        pveMaxStageUnlocked: newPveMaxStageUnlocked,
       },
     });
 
@@ -840,9 +963,22 @@ export class EconomyService {
         amount: goldEarned,
         idempotencyKey: `match_reward_${params.matchId}_${user.id}`,
         reason: params.won ? `match_win_${params.mode}` : `match_loss_${params.mode}`,
-        metadata: { matchId: params.matchId, mode: params.mode },
+        metadata: { matchId: params.matchId, mode: params.mode, pveStage: params.pveStage },
       });
       newGold = tx.balanceAfter;
+    }
+
+    let newCrystals = user.crystals;
+    if (crystalsEarned > 0) {
+      const tx = await this.wallet.credit({
+        externalUserId: user.externalId,
+        currency: 'crystals',
+        amount: crystalsEarned,
+        idempotencyKey: `match_reward_crystals_${params.matchId}_${user.id}`,
+        reason: `pve_stage_${params.pveStage}_crystals`,
+        metadata: { matchId: params.matchId, mode: params.mode, pveStage: params.pveStage },
+      });
+      newCrystals = tx.balanceAfter;
     }
 
     return {
@@ -853,10 +989,15 @@ export class EconomyService {
       newTrophies,
       goldEarned,
       newGold,
+      crystalsEarned,
+      newCrystals,
       chestAwarded,
       chestSlotsFull,
       totalMatchesPlayed,
       chestCycleIndex: newChestCycleIndex,
+      pveStage: isPve ? params.pveStage : undefined,
+      pveMaxStageUnlocked: isPve ? newPveMaxStageUnlocked : undefined,
+      pveStageUnlockedNext: isPve ? pveStageUnlockedNext : undefined,
     };
   }
 

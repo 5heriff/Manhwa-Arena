@@ -1,0 +1,111 @@
+{
+  "seasonId": "season_1",
+  "seasonNameFa": "فصل ۱: ظهور پادشاه سایه‌ها",
+  "xpPerTier": 100,
+  "maxTier": 20,
+  "premiumCostCrystals": 120,
+  "pvpWinXp": 25,
+  "pvpLossXp": 10,
+  "tiers": [
+    {
+      "tier": 1,
+      "free": { "type": "gold", "amount": 100, "labelFa": "۱۰۰ سکه", "icon": "gold" },
+      "premium": { "type": "crystals", "amount": 15, "labelFa": "۱۵ کریستال", "icon": "crystal" }
+    },
+    {
+      "tier": 2,
+      "free": { "type": "random_card", "rarity": "common", "amount": 3, "labelFa": "۳ کارت معمولی", "icon": "card" },
+      "premium": { "type": "gold", "amount": 350, "labelFa": "۳۵۰ سکه", "icon": "gold" }
+    },
+    {
+      "tier": 3,
+      "free": { "type": "gold", "amount": 150, "labelFa": "۱۵۰ سکه", "icon": "gold" },
+      "premium": { "type": "chest", "chestType": "gold", "labelFa": "صندوق طلایی", "icon": "chest_gold" }
+    },
+    {
+      "tier": 4,
+      "free": { "type": "chest", "chestType": "silver", "labelFa": "صندوق نقره‌ای", "icon": "chest_silver" },
+      "premium": { "type": "crystals", "amount": 20, "labelFa": "۲۰ کریستال", "icon": "crystal" }
+    },
+    {
+      "tier": 5,
+      "free": { "type": "gold", "amount": 200, "labelFa": "۲۰۰ سکه", "icon": "gold" },
+      "premium": { "type": "emote", "cosmeticId": "emote_s1_arise", "labelFa": "ایموجی انحصاری «برخیز!»", "icon": "emote_badge" }
+    },
+    {
+      "tier": 6,
+      "free": { "type": "random_card", "rarity": "common", "amount": 4, "labelFa": "۴ کارت معمولی", "icon": "card" },
+      "premium": { "type": "gold", "amount": 500, "labelFa": "۵۰۰ سکه", "icon": "gold" }
+    },
+    {
+      "tier": 7,
+      "free": { "type": "gold", "amount": 200, "labelFa": "۲۰۰ سکه", "icon": "gold" },
+      "premium": { "type": "random_card", "rarity": "rare", "amount": 4, "labelFa": "۴ کارت نادر", "icon": "sparkle" }
+    },
+    {
+      "tier": 8,
+      "free": { "type": "chest", "chestType": "silver", "labelFa": "صندوق نقره‌ای", "icon": "chest_silver" },
+      "premium": { "type": "crystals", "amount": 30, "labelFa": "۳۰ کریستال", "icon": "crystal" }
+    },
+    {
+      "tier": 9,
+      "free": { "type": "random_card", "rarity": "rare", "amount": 2, "labelFa": "۲ کارت نادر", "icon": "sparkle" },
+      "premium": { "type": "chest", "chestType": "gold", "labelFa": "صندوق طلایی", "icon": "chest_gold" }
+    },
+    {
+      "tier": 10,
+      "free": { "type": "chest", "chestType": "gold", "labelFa": "صندوق طلایی", "icon": "chest_gold" },
+      "premium": { "type": "frame", "cosmeticId": "frame_s1_shadow_gold", "labelFa": "قاب طلایی سایه‌ها", "icon": "frame" }
+    },
+    {
+      "tier": 11,
+      "free": { "type": "gold", "amount": 250, "labelFa": "۲۵۰ سکه", "icon": "gold" },
+      "premium": { "type": "gold", "amount": 750, "labelFa": "۷۵۰ سکه", "icon": "gold" }
+    },
+    {
+      "tier": 12,
+      "free": { "type": "random_card", "rarity": "common", "amount": 5, "labelFa": "۵ کارت معمولی", "icon": "card" },
+      "premium": { "type": "crystals", "amount": 35, "labelFa": "۳۵ کریستال", "icon": "crystal" }
+    },
+    {
+      "tier": 13,
+      "free": { "type": "gold", "amount": 300, "labelFa": "۳۰۰ سکه", "icon": "gold" },
+      "premium": { "type": "random_card", "rarity": "epic", "amount": 2, "labelFa": "۲ کارت حماسی", "icon": "chest_epic" }
+    },
+    {
+      "tier": 14,
+      "free": { "type": "chest", "chestType": "silver", "labelFa": "صندوق نقره‌ای", "icon": "chest_silver" },
+      "premium": { "type": "chest", "chestType": "epic", "labelFa": "صندوق حماسی", "icon": "chest_epic" }
+    },
+    {
+      "tier": 15,
+      "free": { "type": "random_card", "rarity": "rare", "amount": 3, "labelFa": "۳ کارت نادر", "icon": "sparkle" },
+      "premium": { "type": "emote", "cosmeticId": "emote_s1_monarch", "labelFa": "ایموجی انحصاری «پادشاه»", "icon": "chest_legendary" }
+    },
+    {
+      "tier": 16,
+      "free": { "type": "gold", "amount": 350, "labelFa": "۳۵۰ سکه", "icon": "gold" },
+      "premium": { "type": "crystals", "amount": 50, "labelFa": "۵۰ کریستال", "icon": "crystal" }
+    },
+    {
+      "tier": 17,
+      "free": { "type": "chest", "chestType": "gold", "labelFa": "صندوق طلایی", "icon": "chest_gold" },
+      "premium": { "type": "gold", "amount": 1200, "labelFa": "۱۲۰۰ سکه", "icon": "gold_vault" }
+    },
+    {
+      "tier": 18,
+      "free": { "type": "random_card", "rarity": "rare", "amount": 4, "labelFa": "۴ کارت نادر", "icon": "sparkle" },
+      "premium": { "type": "chest", "chestType": "epic", "labelFa": "صندوق حماسی", "icon": "chest_epic" }
+    },
+    {
+      "tier": 19,
+      "free": { "type": "gold", "amount": 500, "labelFa": "۵۰۰ سکه", "icon": "gold_vault" },
+      "premium": { "type": "frame", "cosmeticId": "frame_s1_monarch_crown", "labelFa": "قاب افسانه‌ای پادشاه", "icon": "chest_legendary" }
+    },
+    {
+      "tier": 20,
+      "free": { "type": "chest", "chestType": "epic", "labelFa": "صندوق حماسی", "icon": "chest_epic" },
+      "premium": { "type": "chest", "chestType": "legendary", "labelFa": "صندوق افسانه‌ای", "icon": "chest_legendary" }
+    }
+  ]
+}

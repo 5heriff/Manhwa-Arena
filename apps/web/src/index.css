@@ -7,7 +7,182 @@
     direction: rtl;
     background-color: #05050a;
     color: #f4f4f8;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  img,
+  svg {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+}
+
+/* ===== حس بازی موبایل: اعداد و تیترهای کادردار با خط جوهر مشکی ===== */
+.game-num {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 0.9px #07070d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 1.5px 0 #05050a,
+    0 -0.8px 0 #05050a,
+    1px 0 0 #05050a,
+    -1px 0 0 #05050a,
+    0 2.5px 5px rgba(0, 0, 0, 0.95);
+}
+
+.game-num-lg {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 1.4px #06060b;
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 0 #05050a,
+    0 -1px 0 #05050a,
+    1.2px 0 0 #05050a,
+    -1.2px 0 0 #05050a,
+    0 4px 10px rgba(0, 0, 0, 0.95);
+}
+
+.game-title-stroke {
+  font-weight: 900;
+  -webkit-text-stroke: 0.75px #07070d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 1.5px 0 #05050a,
+    0 3px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* ===== حذف اسکرول‌بار زشت مرورگر و جایگزینی با اسکرول‌بار ظریف بازی ===== */
+.game-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 152, 74, 0.45) rgba(8, 9, 18, 0.35);
+}
+
+.game-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.game-scroll::-webkit-scrollbar-track {
+  background: rgba(8, 9, 18, 0.35);
+  border-radius: 999px;
+}
+
+.game-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(217, 175, 92, 0.65), rgba(140, 100, 42, 0.65));
+  border-radius: 999px;
+}
+
+.game-scroll-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.game-scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* اسکرول‌بار بسیار باریک طلایی-تیره اختصاصی ریل بتل‌پس */
+.bp-rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 175, 92, 0.72) rgba(12, 10, 18, 0.55);
+}
+
+.bp-rail-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.bp-rail-scroll::-webkit-scrollbar-track {
+  background: rgba(12, 10, 18, 0.65);
+  border-radius: 999px;
+  border: 1px solid rgba(217, 175, 92, 0.14);
+}
+
+.bp-rail-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #926720 0%, #e5c37e 50%, #926720 100%);
+  border-radius: 999px;
+}
+
+.bp-rail-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #b4822e 0%, #fef08a 50%, #b4822e 100%);
+}
+
+/* ===== انیمیشن حباب‌های لوله انرژی و هاله‌های جادویی لابی ===== */
+@keyframes mana-bubble-rise {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(var(--bx, 3px), -48px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes mana-wave {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-25%);
+  }
+}
+
+@keyframes pedestal-pulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes ult-flame-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.85)) drop-shadow(0 0 14px rgba(245, 158, 11, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px rgba(254, 240, 138, 1)) drop-shadow(0 0 22px rgba(234, 88, 12, 0.8));
+  }
+}
+
+@keyframes skill-ready-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.65));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(52, 211, 153, 0.95));
+  }
+}
+
+.animate-mana-bubble {
+  animation: mana-bubble-rise var(--bdur, 2.2s) ease-in infinite;
+}
+
+.animate-mana-wave {
+  animation: mana-wave 3.2s ease-in-out infinite;
+}
+
+.animate-pedestal-pulse {
+  animation: pedestal-pulse 2.8s ease-in-out infinite;
+}
+
+.animate-ult-flame {
+  animation: ult-flame-glow 1.35s ease-in-out infinite;
+}
+
+.animate-skill-ready {
+  animation: skill-ready-glow 2s ease-in-out infinite;
 }
 
 /* نمایش هشدار چرخش گوشی فقط در موبایل/تبلت کوچک با جهت عمودی */
@@ -22,81 +197,473 @@
     transform: translate3d(0, 0, 0) rotate(0deg);
   }
   15% {
-    transform: translate3d(-8px, -2px, 0) rotate(-2.5deg);
+    transform: translate3d(-10px, -2px, 0) rotate(-3deg);
   }
   30% {
-    transform: translate3d(8px, 2px, 0) rotate(2.5deg);
+    transform: translate3d(10px, 2px, 0) rotate(3deg);
   }
   45% {
-    transform: translate3d(-6px, 1px, 0) rotate(-1.5deg);
+    transform: translate3d(-7px, 1px, 0) rotate(-1.8deg);
   }
   60% {
-    transform: translate3d(5px, -1px, 0) rotate(1.2deg);
+    transform: translate3d(6px, -1px, 0) rotate(1.4deg);
   }
   75% {
-    transform: translate3d(-2px, 0, 0) rotate(-0.5deg);
+    transform: translate3d(-3px, 0, 0) rotate(-0.6deg);
+  }
+}
+
+@keyframes card-shake-crit {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  12% {
+    transform: translate3d(-15px, -4px, 0) rotate(-5deg) scale(1.04);
+  }
+  26% {
+    transform: translate3d(15px, 3px, 0) rotate(4.5deg) scale(0.96);
+  }
+  40% {
+    transform: translate3d(-11px, 2px, 0) rotate(-3deg) scale(1.02);
+  }
+  56% {
+    transform: translate3d(8px, -2px, 0) rotate(2deg) scale(0.99);
+  }
+  74% {
+    transform: translate3d(-4px, 1px, 0) rotate(-1deg);
+  }
+}
+
+@keyframes screen-shake-crit {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  12% {
+    transform: translate3d(-7px, 4px, 0);
+  }
+  26% {
+    transform: translate3d(7px, -5px, 0);
+  }
+  42% {
+    transform: translate3d(-5px, -3px, 0);
+  }
+  58% {
+    transform: translate3d(5px, 3px, 0);
+  }
+  76% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+}
+
+@keyframes screen-shake-ult {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  10% {
+    transform: translate3d(-10px, 6px, 0) scale(1.012);
+  }
+  22% {
+    transform: translate3d(10px, -7px, 0) scale(1.008);
+  }
+  34% {
+    transform: translate3d(-8px, -5px, 0) scale(1.01);
+  }
+  48% {
+    transform: translate3d(7px, 5px, 0);
+  }
+  62% {
+    transform: translate3d(-5px, 3px, 0);
+  }
+  76% {
+    transform: translate3d(3px, -2px, 0);
+  }
+  90% {
+    transform: translate3d(-1px, 1px, 0);
+  }
+}
+
+@keyframes crit-flash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  45% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
 @keyframes lunge-right {
   0% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
-  35% {
-    transform: translate3d(34px, -6px, 0) scale(1.06);
+  28% {
+    transform: translate3d(88px, -10px, 0) scale(1.1) rotate(4deg);
+  }
+  48% {
+    transform: translate3d(82px, -8px, 0) scale(1.08) rotate(2deg);
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
 @keyframes lunge-left {
   0% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
-  35% {
-    transform: translate3d(-34px, -6px, 0) scale(1.06);
+  28% {
+    transform: translate3d(-88px, -10px, 0) scale(1.1) rotate(-4deg);
+  }
+  48% {
+    transform: translate3d(-82px, -8px, 0) scale(1.08) rotate(-2deg);
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
 @keyframes float-damage {
   0% {
     opacity: 0;
-    transform: translate(-50%, 10px) scale(0.7);
+    transform: translate3d(-50%, 14px, 0) scale(0.65);
   }
-  20% {
+  18% {
     opacity: 1;
-    transform: translate(-50%, -8px) scale(1.18);
+    transform: translate3d(-50%, -10px, 0) scale(1.22);
+  }
+  32% {
+    transform: translate3d(-50%, -16px, 0) scale(1.02);
   }
   75% {
     opacity: 1;
-    transform: translate(-50%, -28px) scale(1);
+    transform: translate3d(-50%, -36px, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -44px) scale(0.9);
+    transform: translate3d(-50%, -56px, 0) scale(0.88);
   }
 }
 
-@keyframes ult-banner-in {
+@keyframes float-crit {
   0% {
     opacity: 0;
-    transform: scaleX(1.12) translateY(8px);
+    transform: translate3d(-50%, 18px, 0) scale(0.45) rotate(-6deg);
   }
-  14% {
+  15% {
     opacity: 1;
-    transform: scaleX(1) translateY(0);
+    transform: translate3d(-50%, -18px, 0) scale(1.52) rotate(3deg);
   }
-  86% {
+  28% {
+    transform: translate3d(-50%, -22px, 0) scale(1.18) rotate(-1deg);
+  }
+  75% {
     opacity: 1;
-    transform: scaleX(1) translateY(0);
+    transform: translate3d(-50%, -46px, 0) scale(1.12) rotate(0deg);
   }
   100% {
     opacity: 0;
-    transform: scaleX(1.05) translateY(-6px);
+    transform: translate3d(-50%, -72px, 0) scale(0.95);
+  }
+}
+
+/* ===== پنل سینمایی اولتیمیت (۳.۰ ثانیه) ===== */
+@keyframes ult-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ult-comic-slide {
+  0% {
+    opacity: 0;
+    transform: translate3d(105%, 0, 0) skewX(-8deg) scale(1.06);
+  }
+  10% {
+    opacity: 1;
+    transform: translate3d(-1.5%, 0, 0) skewX(-1.5deg) scale(1.01);
+  }
+  15% {
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-105%, 0, 0) skewX(7deg) scale(1.04);
+  }
+}
+
+@keyframes ult-ken-burns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.1) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+@keyframes ult-quote-pop {
+  0%, 10% {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0) scale(0.88) skewX(-6deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-4px, 0, 0) scale(1.03) skewX(-6deg);
+  }
+  26%, 84% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) skewX(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0) scale(0.95) skewX(-6deg);
+  }
+}
+
+@keyframes ult-speedlines-sweep {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-180px, 0, 0);
+  }
+}
+
+@keyframes ult-shockwave {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.8);
+  }
+}
+
+/* ===== افکت‌های VFX جناح‌ها و وضعیت‌ها (60fps GPU-friendly) ===== */
+@keyframes vfx-slash-sweep {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 180;
+    transform: scale(0.82);
+  }
+  22% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transform: scale(1.06);
+  }
+  65% {
+    opacity: 0.85;
+    stroke-dashoffset: 0;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -120;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes vfx-ring-expand {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.3) rotate(0deg);
+  }
+  60% {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(1.15) rotate(35deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.55) rotate(55deg);
+  }
+}
+
+@keyframes vfx-smoke-puff {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  30% {
+    opacity: 0.85;
+    transform: translate3d(var(--tx, 16px), var(--ty, -18px), 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--tx, 16px) * 1.9), calc(var(--ty, -18px) * 1.9), 0) scale(1.7);
+  }
+}
+
+@keyframes vfx-petal-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 42px), var(--ty, -38px), 0) rotate(var(--rot, 260deg)) scale(1.1);
+  }
+}
+
+@keyframes vfx-lightning-bolt {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18%) scaleY(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0%) scaleY(1.05);
+  }
+  32% {
+    opacity: 0.3;
+  }
+  46% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0%) scaleY(1);
+  }
+}
+
+@keyframes vfx-shard-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(var(--ang, 0deg)) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 44px), var(--ty, -24px), 0) rotate(calc(var(--ang, 0deg) + 120deg)) scale(0.2);
+  }
+}
+
+@keyframes vfx-claw-rake {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, -18px, 0) scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-16px, 16px, 0) scale(1.22);
+  }
+}
+
+@keyframes vfx-heal-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 0px), 28px, 0) scale(0.5);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(var(--tx, 0px), -4px, 0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 0px), -74px, 0) scale(0.4);
+  }
+}
+
+@keyframes vfx-shield-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55) rotate(-18deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06) rotate(0deg);
+  }
+  75% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18) rotate(8deg);
+  }
+}
+
+@keyframes vfx-status-spark {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes vfx-stun-arc {
+  0% {
+    opacity: 0.25;
+    transform: rotate(-12deg) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: rotate(8deg) scale(1.06);
+  }
+  50% {
+    opacity: 0.4;
+    transform: rotate(-6deg) scale(0.95);
+  }
+  75% {
+    opacity: 1;
+    transform: rotate(14deg) scale(1.08);
+  }
+  100% {
+    opacity: 0.25;
+    transform: rotate(-12deg) scale(0.9);
+  }
+}
+
+@keyframes vfx-center-impact {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.65);
+  }
+}
+
+@keyframes idle-breath {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.015);
   }
 }
 
@@ -113,20 +680,114 @@
   animation: card-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+.animate-card-shake-crit {
+  animation: card-shake-crit 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-screen-shake-crit {
+  animation: screen-shake-crit 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-screen-shake-ult {
+  animation: screen-shake-ult 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-crit-flash {
+  animation: crit-flash 0.28s ease-out forwards;
+}
+
 .animate-lunge-right {
-  animation: lunge-right 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lunge-right 0.44s cubic-bezier(0.2, 1, 0.32, 1) both;
 }
 
 .animate-lunge-left {
-  animation: lunge-left 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lunge-left 0.44s cubic-bezier(0.2, 1, 0.32, 1) both;
 }
 
 .animate-float-damage {
   animation: float-damage 0.95s ease-out forwards;
 }
 
+.animate-float-crit {
+  animation: float-crit 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .animate-ult-banner {
-  animation: ult-banner-in 2s ease-out forwards;
+  animation: ult-backdrop-in 3s ease-out forwards;
+}
+
+.animate-ult-comic-slide {
+  animation: ult-comic-slide 3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-ult-ken-burns {
+  animation: ult-ken-burns 3s linear forwards;
+  transform-origin: 28% 42%;
+}
+
+.animate-ult-quote-pop {
+  animation: ult-quote-pop 3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-ult-speedlines {
+  animation: ult-speedlines-sweep 0.55s linear infinite;
+}
+
+.animate-ult-shockwave {
+  animation: ult-shockwave 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-slash {
+  animation: vfx-slash-sweep 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-ring {
+  animation: vfx-ring-expand 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-smoke {
+  animation: vfx-smoke-puff 0.62s ease-out forwards;
+}
+
+.animate-vfx-petal {
+  animation: vfx-petal-burst 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-vfx-lightning {
+  animation: vfx-lightning-bolt 0.44s steps(2, end) forwards;
+}
+
+.animate-vfx-shard {
+  animation: vfx-shard-burst 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-claw {
+  animation: vfx-claw-rake 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-heal {
+  animation: vfx-heal-rise 0.85s ease-out forwards;
+}
+
+.animate-vfx-shield {
+  animation: vfx-shield-pop 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-center-impact {
+  animation: vfx-center-impact 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vfx-status-spark {
+  animation: vfx-status-spark 1.6s ease-in-out infinite;
+}
+
+.animate-vfx-stun-arc {
+  animation: vfx-stun-arc 0.65s ease-in-out infinite;
+}
+
+.animate-idle-breath {
+  animation: idle-breath 3.2s ease-in-out infinite;
+  transform-origin: bottom center;
 }
 
 .animate-aura-ready {
@@ -158,4 +819,35 @@
     linear-gradient(rgba(139, 92, 246, 0.12) 1px, transparent 1px),
     linear-gradient(90deg, rgba(139, 92, 246, 0.12) 1px, transparent 1px);
   background-size: 46px 46px;
+}
+
+/* ===== حباب کمیک ایموجی و کری‌خوانی وسط بازی (۲.۵ ثانیه) ===== */
+@keyframes comic-bubble-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.55) rotate(-4deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.08) rotate(1.5deg);
+  }
+  20% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.85) rotate(-2deg);
+  }
+}
+
+.animate-comic-bubble {
+  animation: comic-bubble-pop 2.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.comic-bubble-shadow {
+  box-shadow: 4px 4px 0px #0a0a12;
 }

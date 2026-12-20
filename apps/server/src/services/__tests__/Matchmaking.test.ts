@@ -31,6 +31,20 @@ describe('MatchmakingService', () => {
     expect(bot.trophies).toBeGreaterThanOrEqual(0);
   });
 
+  it('builds a strictly level-1 common bot against a level-1 player team', () => {
+    const bot = buildLevelMatchedBot(
+      0,
+      [
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+        { characterId: 'ryu_hanbin', level: 1 },
+      ],
+      () => 0.99,
+    );
+    expect(bot.team).toHaveLength(3);
+    expect(bot.team.every((m) => m.level === 1)).toBe(true);
+  });
+
   it('immediately matches new players (<3 matches) with a bot', () => {
     const onBotMatched = vi.fn();
     const onPvpMatched = vi.fn();

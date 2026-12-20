@@ -5,6 +5,7 @@ import type {
   UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { api } from '../lib/api';
+import { soundManager } from '../utils/soundManager';
 
 export type LobbyTab = 'battle' | 'heroes' | 'shop';
 
@@ -188,6 +189,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ isBusy: true });
     try {
       const res = await api.openChest(token, slotIndex, instant);
+      soundManager.playSfx('chest_open');
       set({
         profile: res.profile,
         chestRewardModal: res.reward,
@@ -217,6 +219,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const idempotencyKey = `shop_${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     try {
       const res = await api.purchaseShopItem(token, itemId, idempotencyKey);
+      if (res.chestReward) {
+        soundManager.playSfx('chest_open');
+      }
       set({
         profile: res.profile,
         chestRewardModal: res.chestReward ?? null,

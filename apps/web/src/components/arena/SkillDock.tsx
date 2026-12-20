@@ -2,12 +2,19 @@ import {
   BattleUnit,
   CHARACTER_BY_ID,
   MAX_AURA,
-  MAX_ENERGY,
   SkillDef,
   SkillSlot,
 } from '@manhwa-arena/shared';
 import type { SelectedSkillAction } from '../../store/battleStore';
-import { FACTION_VISUALS, RARITY_VISUALS } from './constants';
+import {
+  getCharacterPortraitUrl,
+  getCharacterUltPanelUrl,
+  getSkillIconUrl,
+} from '../../utils/assets';
+import { SmartImage } from '../common/SmartImage';
+import { GameIcon } from '../game-ui';
+import { FACTION_VISUALS } from './constants';
+import { EnergyVial } from './EnergyVial';
 
 interface SkillDockProps {
   units: BattleUnit[];
@@ -18,10 +25,10 @@ interface SkillDockProps {
   onSkillClick: (caster: BattleUnit, slot: SkillSlot, skill: SkillDef) => void;
 }
 
-const SLOTS: Array<{ slot: SkillSlot; labelFa: string }> = [
-  { slot: 'basic', labelFa: 'پایه' },
-  { slot: 'tactical', labelFa: 'تاکتیکی' },
-  { slot: 'ultimate', labelFa: 'اولتیمیت' },
+const SLOTS: Array<{ slot: SkillSlot; labelFa: string; tiltClass: string }> = [
+  { slot: 'basic', labelFa: 'پایه', tiltClass: '-rotate-[2deg] hover:rotate-0' },
+  { slot: 'tactical', labelFa: 'تاکتیکی', tiltClass: 'rotate-0 -translate-y-0.5' },
+  { slot: 'ultimate', labelFa: 'اولتیمیت', tiltClass: 'rotate-[2deg] hover:rotate-0' },
 ];
 
 export function SkillDock({
@@ -35,94 +42,137 @@ export function SkillDock({
   return (
     <div
       dir="ltr"
-      className="h-[24%] min-h-[136px] w-full bg-gradient-to-t from-[#06070d] via-[#0d0f1b]/95 to-[#121426]/90 border-t border-white/15 px-3 py-2 flex items-stretch gap-2.5 shadow-[0_-12px_30px_rgba(0,0,0,0.75)] z-30"
+      className="relative h-[22%] min-h-[124px] w-full max-w-full overflow-visible px-2.5 pt-1.5 pb-1.5 flex items-stretch gap-2 z-30 select-none"
     >
-      {/* منتهی‌الیه چپ سینی: نوار عمودی آبی انرژی تیمی (۰ تا ۶) با الماس عدد انرژی در پایین */}
-      <div className="shrink-0 w-12 flex flex-col items-center justify-between py-1 px-1.5 rounded-xl bg-black/55 border border-sky-400/25">
-        <span className="text-[9px] font-extrabold text-sky-300 tracking-tight">
-          انرژی
-        </span>
-
-        {/* ۶ خانه عمودی نوار انرژی */}
-        <div className="flex-1 w-4 my-1 flex flex-col-reverse gap-0.5 justify-center">
-          {Array.from({ length: MAX_ENERGY }).map((_, idx) => {
-            const filled = idx < teamEnergy;
-            return (
-              <div
-                key={idx}
-                className={[
-                  'w-full flex-1 rounded-[3px] border transition-all duration-200',
-                  filled
-                    ? 'bg-gradient-to-t from-sky-500 to-cyan-300 border-sky-200/80 shadow-[0_0_8px_rgba(56,189,248,0.85)]'
-                    : 'bg-neutral-900 border-white/10',
-                ].join(' ')}
-              />
-            );
-          })}
-        </div>
-
-        {/* الماس عدد انرژی در پایین نوار */}
-        <div className="relative h-7 w-7 flex items-center justify-center mt-0.5">
-          <div className="absolute inset-0 rotate-45 rounded-[5px] bg-gradient-to-br from-cyan-400 to-blue-600 border border-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.75)]" />
-          <span className="relative z-10 text-xs font-black text-neutral-950 tabular-nums">
-            {teamEnergy}
-          </span>
-        </div>
+      {/* پایه یکپارچه سنگی-برنزی حجاری‌شده در پایین صفحه */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 top-[6px] z-0"
+        style={{
+          background:
+            'linear-gradient(180deg, #1d1816 0%, #12111b 22%, #0a0b13 72%, #06060b 100%)',
+          boxShadow:
+            '0 -12px 30px rgba(0,0,0,0.75), inset 0 2px 0 rgba(235, 198, 120, 0.45), inset 0 6px 14px rgba(0,0,0,0.6)',
+        }}
+      >
+        {/* لبه برنزی پخ‌خورده بالای سینی */}
+        <div
+          className="absolute inset-x-0 top-0 h-[5px]"
+          style={{
+            background:
+              'linear-gradient(90deg, #3b2810 0%, #c89843 18%, #f3d28e 50%, #c89843 82%, #3b2810 100%)',
+            borderTop: '1.5px solid #07070d',
+            borderBottom: '1.5px solid #07070d',
+          }}
+        />
+        {/* بافت سنگ ابسیدین ریز روی سینی */}
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full opacity-25"
+          preserveAspectRatio="none"
+          viewBox="0 0 600 120"
+        >
+          <defs>
+            <pattern id="dock-stone" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path d="M0 16 L16 0 M16 32 L32 16" stroke="#fde68a" strokeOpacity="0.06" strokeWidth="0.8" />
+              <circle cx="8" cy="24" r="0.7" fill="#ffffff" fillOpacity="0.08" />
+            </pattern>
+          </defs>
+          <rect width="600" height="120" fill="url(#dock-stone)" />
+        </svg>
+        {/* میخ‌پرچ‌های تزئینی لبه سینی */}
+        {['left-3', 'left-[33%]', 'left-[66%]', 'right-3'].map((pos) => (
+          <span
+            key={pos}
+            className={`absolute top-[7px] ${pos} h-2 w-2 rounded-full border border-[#07070d]`}
+            style={{
+              background: 'radial-gradient(circle at 35% 30%, #fef08a, #9a6c22 70%, #3d2608)',
+            }}
+          />
+        ))}
       </div>
 
-      {/* ۳ گروه مجزا کنار هم برای ۳ کاراکتر تیم خودی (نمایش هم‌زمان همه ۹ مهارت) */}
-      <div className="flex-1 grid grid-cols-3 gap-2.5 min-w-0">
-        {units.map((unit) => {
+      {/* سمت چپ سینی: لوله شیشه‌ای انرژی عمودی + الماس عدد */}
+      <EnergyVial energy={teamEnergy} />
+
+      {/* ۳ بخش قهرمان کنار هم روی پایه واحد */}
+      <div className="relative z-10 flex-1 min-w-0 grid grid-cols-3 gap-1.5 items-stretch pt-0.5 overflow-visible">
+        {units.map((unit, unitIdx) => {
           const charDef = CHARACTER_BY_ID.get(unit.characterId);
           if (!charDef) return null;
 
           const factionVis = FACTION_VISUALS[charDef.faction];
-          const rarityVis = RARITY_VISUALS[charDef.rarity];
           const isCC = unit.alive && unit.statuses.some((s) => s.id === 'stun' || s.id === 'freeze');
           const unitDisabled = !unit.alive || isCC;
+          const auraFull = unit.alive && unit.aura >= MAX_AURA;
 
           return (
             <div
               key={unit.instanceId}
               dir="rtl"
               className={[
-                'flex items-stretch gap-1.5 rounded-xl bg-black/45 border border-white/10 p-1.5 min-w-0 transition-opacity',
+                'relative flex items-center gap-1 min-w-0 px-1 pt-1 pb-0.5 transition-opacity overflow-visible',
+                unitIdx < 2 ? 'border-l border-amber-500/20' : '',
                 !unit.alive ? 'opacity-40 grayscale' : '',
               ].join(' ')}
             >
-              {/* پورتریت مربعی کاراکتر */}
-              <div
-                className={[
-                  'relative shrink-0 w-[64px] rounded-lg border flex flex-col items-center justify-between p-1 overflow-hidden',
-                  `bg-gradient-to-b ${factionVis.cardGradient}`,
-                  rarityVis.border,
-                ].join(' ')}
-              >
-                <span className="text-2xl leading-none mt-1">{factionVis.icon}</span>
-                <div className="w-full text-center">
-                  <div className="text-[9px] font-extrabold text-white truncate leading-tight">
-                    {charDef.nameFa}
-                  </div>
-                  <div className="text-[8px] font-bold text-violet-300 tabular-nums">
-                    ⚡{unit.aura}/{MAX_AURA}
+              {/* قاب مدالیونی پورتریت قهرمان */}
+              <div className="relative shrink-0 w-[52px] flex flex-col items-center justify-center -mt-2">
+                <div
+                  className={[
+                    'relative h-[50px] w-[50px] rounded-full p-[2.5px] transition-all',
+                    auraFull ? 'animate-ult-flame' : '',
+                  ].join(' ')}
+                  style={{
+                    background: auraFull
+                      ? 'conic-gradient(from 0deg, #fef08a, #f59e0b, #ea580c, #fde047, #fef08a)'
+                      : 'linear-gradient(155deg, #f3d28e 0%, #9a6c22 50%, #3a2409 100%)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.92), 0 0 0 1.5px #07070d',
+                  }}
+                >
+                  <div className="relative h-full w-full rounded-full overflow-hidden bg-[#0b0d18] border border-black/80 flex items-center justify-center">
+                    <SmartImage
+                      src={getCharacterPortraitUrl(unit.characterId)}
+                      alt={charDef.nameFa}
+                      className="w-full h-full object-cover object-top pointer-events-none"
+                      fallback={<GameIcon name={factionVis.icon} className="h-6 w-6" />}
+                    />
+                    {isCC && (
+                      <div className="absolute inset-0 z-20 bg-cyan-950/75 flex items-center justify-center">
+                        <span className="text-[8.5px] font-black text-cyan-200 game-title-stroke">قفل</span>
+                      </div>
+                    )}
+                    {!unit.alive && (
+                      <div className="absolute inset-0 z-20 bg-black/80 flex items-center justify-center">
+                        <span className="text-[8.5px] font-black text-rose-400 game-title-stroke">حذف</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {isCC && (
-                  <div className="absolute inset-0 bg-cyan-950/70 flex items-center justify-center">
-                    <span className="text-[9px] font-black text-cyan-200">قفل</span>
-                  </div>
-                )}
-                {!unit.alive && (
-                  <div className="absolute inset-0 bg-black/75 flex items-center justify-center">
-                    <span className="text-[9px] font-black text-rose-400">حذف</span>
-                  </div>
-                )}
+                {/* بج کوچک بیداری (Aura) چسبیده پایین مدالیون */}
+                <div
+                  className="relative z-20 -mt-2 px-1.5 py-[1px] rounded-full border border-[#07070d] flex items-center gap-0.5 shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
+                  style={{
+                    background: auraFull
+                      ? 'linear-gradient(180deg, #fde047, #d97706)'
+                      : 'linear-gradient(180deg, #4c1d95, #1e1b4b)',
+                  }}
+                >
+                  <GameIcon name="lightning" className="h-2.5 w-2.5" />
+                  <span className="text-[8.5px] game-num text-white leading-none">
+                    {unit.aura}
+                  </span>
+                </div>
+
+                <div className="mt-0.5 text-[7.5px] font-black text-amber-50 truncate max-w-[52px] leading-none game-title-stroke">
+                  {charDef.nameFa}
+                </div>
               </div>
 
-              {/* ۳ کارت مهارت عمودی کنار پورتریت */}
-              <div className="flex-1 grid grid-cols-3 gap-1 min-w-0">
-                {SLOTS.map(({ slot, labelFa }) => {
+              {/* ۳ کارت مهارت نقاشی‌شده که کاملاً داخل عرض کادر جا می‌گیرند */}
+              <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 items-end -mt-3">
+                {SLOTS.map(({ slot, labelFa, tiltClass }) => {
                   const skill = charDef.skills[slot];
                   const cd = unit.cooldowns[slot];
                   const auraCost = skill.auraCost ?? 0;
@@ -141,6 +191,14 @@ export function SkillDock({
                     selectedAction?.casterId === unit.instanceId &&
                     selectedAction?.skillSlot === slot;
 
+                  const frameBg = isSelected
+                    ? 'linear-gradient(180deg, #ffffff 0%, #fde047 45%, #f59e0b 100%)'
+                    : usable
+                      ? isUlt
+                        ? 'linear-gradient(180deg, #fef08a 0%, #f59e0b 48%, #c2410c 100%)'
+                        : 'linear-gradient(180deg, #a7f3d0 0%, #10b981 52%, #047857 100%)'
+                      : 'linear-gradient(180deg, #646b82 0%, #313547 55%, #171923 100%)';
+
                   return (
                     <button
                       key={slot}
@@ -149,71 +207,127 @@ export function SkillDock({
                       onClick={() => onSkillClick(unit, slot, skill)}
                       title={`${skill.nameFa} — ${skill.descriptionFa}`}
                       className={[
-                        'relative flex flex-col justify-between rounded-lg border-2 p-1 text-right transition-all duration-150 overflow-hidden',
-                        isUlt
-                          ? 'bg-gradient-to-b from-amber-950/85 via-purple-950/85 to-slate-950'
-                          : slot === 'tactical'
-                            ? 'bg-gradient-to-b from-indigo-950/90 to-slate-950'
-                            : 'bg-gradient-to-b from-slate-800/90 to-slate-950',
-                        // حاشیه سبز روشن برای کارت قابل استفاده و طلایی درخشان برای اولتیمیت آماده
+                        'group relative w-full min-w-0 h-[96px] flex flex-col p-[2px] transition-all duration-150 origin-bottom',
+                        isSelected
+                          ? 'rotate-0 -translate-y-3 scale-[1.06] z-30'
+                          : `${tiltClass} hover:-translate-y-2.5 hover:scale-[1.05] hover:z-20`,
                         usable
                           ? isUlt
-                            ? 'border-amber-400 animate-aura-ready cursor-pointer hover:brightness-120'
-                            : 'border-emerald-400/90 shadow-[0_0_10px_rgba(52,211,153,0.28)] cursor-pointer hover:brightness-120'
-                          : 'border-white/10 opacity-40 cursor-not-allowed',
-                        // بالا آمدن و هایلایت کارت هنگام انتخاب
-                        isSelected
-                          ? '-translate-y-2.5 ring-2 ring-white brightness-125 z-20 shadow-[0_8px_20px_rgba(251,191,36,0.5)]'
-                          : '',
+                            ? 'cursor-pointer animate-ult-flame active:translate-y-0 active:scale-[0.98]'
+                            : 'cursor-pointer animate-skill-ready active:translate-y-0 active:scale-[0.98]'
+                          : isUlt
+                            ? 'opacity-82 brightness-[0.84] saturate-[0.78] cursor-not-allowed'
+                            : 'opacity-76 brightness-[0.8] saturate-[0.72] cursor-not-allowed',
                       ].join(' ')}
+                      style={{
+                        clipPath:
+                          'polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 7px)',
+                        background: frameBg,
+                        boxShadow: '0 6px 14px rgba(0,0,0,0.9)',
+                      }}
                     >
-                      {/* بج هزینه انرژی یا Aura 100 در گوشه بالا */}
-                      <div className="flex items-center justify-between gap-0.5 w-full">
-                        <span className="text-[7px] font-bold text-neutral-300 truncate">
-                          {labelFa}
-                        </span>
-                        {isUlt ? (
-                          <span className="shrink-0 text-[8px] font-black px-1 py-[1px] rounded bg-amber-400 text-neutral-950 leading-none">
-                            ⚡{auraCost}
-                          </span>
-                        ) : (
-                          <span className="shrink-0 text-[8px] font-black px-1 py-[1px] rounded bg-sky-400 text-neutral-950 leading-none">
-                            {skill.energyCost}
-                          </span>
-                        )}
-                      </div>
+                      {/* بدنه داخلی کارت مهارت */}
+                      <div
+                        className="relative flex-1 w-full overflow-hidden flex flex-col justify-between bg-[#0a0b14]"
+                        style={{
+                          clipPath:
+                            'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
+                        }}
+                      >
+                        {/* تصویر تمام‌کادر مهارت (WebP اختصاصی، وگرنه برش هنری زوم‌شده از ult_panel / portrait با فیلتر جناح) */}
+                        <SmartImage
+                          src={getSkillIconUrl(skill.id)}
+                          alt={skill.nameFa}
+                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+                          fallback={
+                            <div className="absolute inset-0 overflow-hidden">
+                              <SmartImage
+                                src={
+                                  slot === 'ultimate'
+                                    ? getCharacterUltPanelUrl(unit.characterId)
+                                    : getCharacterPortraitUrl(unit.characterId)
+                                }
+                                alt={skill.nameFa}
+                                className={[
+                                  'w-full h-full object-cover pointer-events-none transition-transform',
+                                  slot === 'basic'
+                                    ? 'object-top scale-[1.28] contrast-110'
+                                    : slot === 'tactical'
+                                      ? 'object-center scale-[1.45] saturate-150 brightness-110'
+                                      : 'object-center scale-[1.18] contrast-125 saturate-150',
+                                ].join(' ')}
+                                fallback={
+                                  <div
+                                    className="w-full h-full"
+                                    style={{
+                                      background: `linear-gradient(145deg, ${factionVis.vfxPrimary}55, ${factionVis.vfxDark})`,
+                                    }}
+                                  />
+                                }
+                              />
+                              <div
+                                aria-hidden="true"
+                                className="absolute inset-0 pointer-events-none mix-blend-color opacity-45"
+                                style={{
+                                  background: `linear-gradient(160deg, ${factionVis.vfxPrimary}, ${factionVis.vfxSecondary} 65%, transparent)`,
+                                }}
+                              />
+                            </div>
+                          }
+                        />
 
-                      {/* نام کوتاه مهارت */}
-                      <div className="text-[9px] font-extrabold text-white leading-tight line-clamp-2 my-auto">
-                        {skill.nameFa}
-                      </div>
+                        {/* سایه گرادیانی پایین کارت برای خوانایی نام مهارت */}
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/88 via-black/45 to-transparent" />
 
-                      {/* نشانگر نوع هدف */}
-                      <div className="text-[7px] text-neutral-400 truncate">
-                        {skill.target === 'all_enemies'
-                          ? 'همه دشمنان'
-                          : skill.target === 'all_allies'
-                            ? 'کل تیم'
-                            : skill.target === 'self'
-                              ? 'خودش'
-                              : skill.target === 'lowest_hp_ally'
-                                ? 'کم‌جان‌ترین'
-                                : skill.target === 'single_ally'
-                                  ? 'یک یار'
-                                  : 'تک‌هدف'}
-                      </div>
-
-                      {/* پوشش کول‌داون */}
-                      {cd > 0 && (
-                        <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center">
-                          <span className="text-base font-black text-rose-400 leading-none">
-                            {cd}
+                        {/* بالای کارت: برچسب نوع مهارت + نگین هزینه انرژی/بیداری */}
+                        <div className="relative z-10 flex items-start justify-between p-1 gap-0.5">
+                          <span
+                            className={[
+                              'text-[7px] font-black px-1 py-[1px] rounded-[3px] leading-none border border-black/80',
+                              isUlt
+                                ? 'bg-amber-500/90 text-neutral-950'
+                                : 'bg-black/70 text-amber-100',
+                            ].join(' ')}
+                          >
+                            {labelFa}
                           </span>
-                          <span className="text-[7px] text-neutral-300 mt-0.5">
-                            نوبت
+
+                          {/* نگین هزینه انرژی یا Aura */}
+                          <span
+                            className="relative shrink-0 h-[20px] min-w-[20px] px-1 flex items-center justify-center border border-[#07070d] shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+                            style={{
+                              clipPath:
+                                'polygon(50% 0%, 100% 30%, 82% 100%, 18% 100%, 0% 30%)',
+                              background: isUlt
+                                ? 'linear-gradient(180deg, #fef08a 0%, #f59e0b 65%, #92400e 100%)'
+                                : 'linear-gradient(180deg, #bae6fd 0%, #0284c7 65%, #1e3a8a 100%)',
+                            }}
+                          >
+                            <span className="text-[9px] game-num text-white leading-none">
+                              {isUlt ? auraCost : skill.energyCost}
+                            </span>
                           </span>
                         </div>
-                      )}
+
+                        {/* پایین کارت: نام کوتاه مهارت */}
+                        <div className="relative z-10 px-1 pb-1 text-center">
+                          <div className="text-[8.5px] font-black text-amber-50 leading-[1.15] line-clamp-2 game-title-stroke">
+                            {skill.nameFa}
+                          </div>
+                        </div>
+
+                        {/* پوشش کول‌داون */}
+                        {cd > 0 && (
+                          <div className="absolute inset-0 z-20 bg-black/78 flex flex-col items-center justify-center">
+                            <span className="text-xl game-num-lg text-rose-400 leading-none">
+                              {cd}
+                            </span>
+                            <span className="text-[7.5px] font-black text-neutral-200 mt-0.5 game-title-stroke">
+                              نوبت
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}

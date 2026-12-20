@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   BattleUnit,
   CHARACTER_BY_ID,
   CHEST_LABELS_FA,
   EmoteId,
-  FACTION_BY_ID,
   PlayerSide,
+  PVE_STAGE_BY_NUMBER,
+  PVE_TOTAL_STAGES,
   SkillDef,
   SkillSlot,
-  SUDDEN_DEATH_TURN,
   TURN_DURATION_SECONDS,
 } from '@manhwa-arena/shared';
 import { useBattleStore } from '../../store/battleStore';
-import { EMOTE_ITEMS, FACTION_VISUALS } from './constants';
+import { getBackgroundUrl } from '../../utils/assets';
+import { soundManager } from '../../utils/soundManager';
+import { SmartImage } from '../common/SmartImage';
+import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { ArenaTopHud } from './ArenaTopHud';
+import { CombatVfxLayer } from './CombatVfxLayer';
 import { SkillDock } from './SkillDock';
 import { UltimatePanel } from './UltimatePanel';
 import { UnitStandee } from './UnitStandee';
@@ -22,19 +27,30 @@ interface ArenaViewProps {
   onEndTurn: () => void;
   onSendEmote: (emoteId: EmoteId) => void;
   onRematch: () => void;
+  onNextPveStage?: (nextStage: number) => void;
   onBackToLobby: () => void;
+  onUnmountCleanup?: (matchId: string) => void;
 }
 
-const ALLY_STAGGER = [
-  'translate-y-4 z-10',
-  '-translate-y-2 z-20',
-  'translate-y-6 z-10',
+// چیدمان قفل‌شده روی کف صاف سنگفرش حیاط (یک‌سوم پایینی صحنه مبارزه):
+// نفر عقب (کنار صفحه): bottom 14%, scale 0.91 (z-10)
+// نفر وسط:             bottom 11%, scale 0.96 (z-20)
+// نفر جلو (نزدیک مرکز): bottom 7%,  scale 1.02 (z-30)
+interface GroundSlot {
+  style: CSSProperties;
+  zClass: string;
+}
+
+const ALLY_GROUND_SLOTS: GroundSlot[] = [
+  { style: { bottom: '14%', left: '4%', transform: 'scale(0.91)' }, zClass: 'z-10' },
+  { style: { bottom: '11%', left: '16.5%', transform: 'scale(0.96)' }, zClass: 'z-20' },
+  { style: { bottom: '7%', left: '29%', transform: 'scale(1.02)' }, zClass: 'z-30' },
 ];
 
-const ENEMY_STAGGER = [
-  'translate-y-4 z-10',
-  '-translate-y-2 z-20',
-  'translate-y-6 z-10',
+const ENEMY_GROUND_SLOTS: GroundSlot[] = [
+  { style: { bottom: '7%', right: '29%', transform: 'scale(1.02)' }, zClass: 'z-30' },
+  { style: { bottom: '11%', right: '16.5%', transform: 'scale(0.96)' }, zClass: 'z-20' },
+  { style: { bottom: '14%', right: '4%', transform: 'scale(0.91)' }, zClass: 'z-10' },
 ];
 
 export function ArenaView({
@@ -42,11 +58,16 @@ export function ArenaView({
   onEndTurn,
   onSendEmote,
   onRematch,
+  onNextPveStage,
   onBackToLobby,
+  onUnmountCleanup,
 }: ArenaViewProps) {
+  const connected = useBattleStore((s) => s.connected);
+  const matchId = useBattleStore((s) => s.matchId);
   const state = useBattleStore((s) => s.state);
   const yourSide = useBattleStore((s) => s.yourSide);
   const matchMode = useBattleStore((s) => s.matchMode);
+  const pveStage = useBattleStore((s) => s.pveStage);
   const playerName = useBattleStore((s) => s.playerName);
   const playerTrophies = useBattleStore((s) => s.playerTrophies);
   const opponentName = useBattleStore((s) => s.opponentName);
@@ -55,10 +76,17 @@ export function ArenaView({
   const turnDeadline = useBattleStore((s) => s.turnDeadline);
   const selectedAction = useBattleStore((s) => s.selectedAction);
   const shakingUnits = useBattleStore((s) => s.shakingUnits);
+  const screenShake = useBattleStore((s) => s.screenShake);
+  const critFlashKey = useBattleStore((s) => s.critFlashKey);
+  const ultImpact = useBattleStore((s) => s.ultImpact);
   const castingUnitId = useBattleStore((s) => s.castingUnitId);
+  const castingFaction = useBattleStore((s) => s.castingFaction);
+  const castingFromAlly = useBattleStore((s) => s.castingFromAlly);
+  const vfxItems = useBattleStore((s) => s.vfxItems);
   const floatingTexts = useBattleStore((s) => s.floatingTexts);
   const activeUltPanel = useBattleStore((s) => s.activeUltPanel);
   const activeEmotes = useBattleStore((s) => s.activeEmotes);
+  const emoteCooldownUntil = useBattleStore((s) => s.emoteCooldownUntil);
   const bannerText = useBattleStore((s) => s.bannerText);
   const errorToast = useBattleStore((s) => s.errorToast);
   const isAnimating = useBattleStore((s) => s.isAnimating);
@@ -67,6 +95,48 @@ export function ArenaView({
 
   const [secondsLeft, setSecondsLeft] = useState(TURN_DURATION_SECONDS);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
+  const [emoteCooldownLeft, setEmoteCooldownLeft] = useState(0);
+
+  const pendingLeaveTimerRef = useRef<number | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
+  const onUnmountCleanupRef = useRef(onUnmountCleanup);
+  onUnmountCleanupRef.current = onUnmountCleanup;
+
+  // اجرای دوباره انیمیشن لرزش صحنه بدون remount کردن کامپوننت‌ها یا تصاویر
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    el.classList.remove('animate-screen-shake-crit', 'animate-screen-shake-ult');
+    if (!screenShake) return;
+    void el.offsetWidth;
+    el.classList.add(
+      screenShake.level === 'ult'
+        ? 'animate-screen-shake-ult'
+        : 'animate-screen-shake-crit',
+    );
+  }, [screenShake]);
+
+  // هنگام آن‌مانت واقعی صفحه Arena: پاک‌سازی فوری صف انیمیشن، تایمرها، ارسال match:leave و بازگشت موزیک به lobby
+  useEffect(() => {
+    if (pendingLeaveTimerRef.current !== null) {
+      window.clearTimeout(pendingLeaveTimerRef.current);
+      pendingLeaveTimerRef.current = null;
+    }
+
+    const activeMatchId = matchId;
+    return () => {
+      if (!activeMatchId) return;
+      // تاخیر صفر میلی‌ثانیه‌ای برای جلوگیری از ارسال match:leave کاذب در double-mount حالت StrictMode
+      pendingLeaveTimerRef.current = window.setTimeout(() => {
+        pendingLeaveTimerRef.current = null;
+        if (useBattleStore.getState().matchId === activeMatchId) {
+          onUnmountCleanupRef.current?.(activeMatchId);
+          useBattleStore.getState().leaveMatch();
+          soundManager.playBgm('lobby');
+        }
+      }, 0);
+    };
+  }, [matchId]);
 
   useEffect(() => {
     const updateTimer = () => {
@@ -81,6 +151,17 @@ export function ArenaView({
     const timer = setInterval(updateTimer, 200);
     return () => clearInterval(timer);
   }, [turnDeadline]);
+
+  useEffect(() => {
+    const updateEmoteCooldown = () => {
+      const rem = Math.max(0, Math.ceil((emoteCooldownUntil - Date.now()) / 1000));
+      setEmoteCooldownLeft(rem);
+    };
+    updateEmoteCooldown();
+    if (emoteCooldownUntil <= Date.now()) return;
+    const timer = setInterval(updateEmoteCooldown, 150);
+    return () => clearInterval(timer);
+  }, [emoteCooldownUntil]);
 
   const enemySide: PlayerSide = yourSide === 'p1' ? 'p2' : 'p1';
   const myPlayer = state?.players[yourSide];
@@ -119,20 +200,21 @@ export function ArenaView({
 
   if (!state || !myPlayer || !enemyPlayer) return null;
 
-  const timerPercent = (secondsLeft / TURN_DURATION_SECONDS) * 100;
   const isTargetingEnemy = selectedSkill?.target === 'single_enemy';
   const isTargetingAlly = selectedSkill?.target === 'single_ally';
+  const hasEnemyTaunt = Boolean(
+    isTargetingEnemy &&
+      enemyPlayer.units.some((u) => u.alive && u.statuses.some((s) => s.id === 'taunt')),
+  );
 
-  const mySynergyDef = myPlayer.synergyFaction ? FACTION_BY_ID.get(myPlayer.synergyFaction) : undefined;
-  const enemySynergyDef = enemyPlayer.synergyFaction ? FACTION_BY_ID.get(enemyPlayer.synergyFaction) : undefined;
-
-  const myEmote = activeEmotes[yourSide];
-  const enemyEmote = activeEmotes[enemySide];
-  const myEmoteItem = myEmote ? EMOTE_ITEMS.find((e) => e.id === myEmote.emoteId) : undefined;
-  const enemyEmoteItem = enemyEmote ? EMOTE_ITEMS.find((e) => e.id === enemyEmote.emoteId) : undefined;
+  const myEmote = activeEmotes[yourSide] ?? null;
+  const enemyEmote = activeEmotes[enemySide] ?? null;
+  const pveStageDef = matchMode === 'pve' && pveStage ? PVE_STAGE_BY_NUMBER.get(pveStage) : undefined;
+  const isEmoteOnCooldown = emoteCooldownLeft > 0;
 
   const handleSkillClick = (caster: BattleUnit, slot: SkillSlot, skill: SkillDef) => {
     if (!isMyTurn || isAnimating) return;
+    soundManager.playSfx('ui_click');
 
     if (skill.target === 'single_enemy' || skill.target === 'single_ally') {
       const same =
@@ -152,6 +234,7 @@ export function ArenaView({
   const handleEnemyClick = (unit: BattleUnit) => {
     if (!isTargetingEnemy || !selectedAction) return;
     if (!validEnemyTargetIds.has(unit.instanceId)) return;
+    soundManager.playSfx('ui_click');
 
     onSendAction({
       casterId: selectedAction.casterId,
@@ -163,6 +246,7 @@ export function ArenaView({
   const handleAllyClick = (unit: BattleUnit) => {
     if (!isTargetingAlly || !selectedAction) return;
     if (!validAllyTargetIds.has(unit.instanceId)) return;
+    soundManager.playSfx('ui_click');
 
     onSendAction({
       casterId: selectedAction.casterId,
@@ -172,271 +256,183 @@ export function ArenaView({
   };
 
   const handlePickEmote = (emoteId: EmoteId) => {
+    if (isEmoteOnCooldown || !connected) return;
+    soundManager.playSfx('ui_click');
     onSendEmote(emoteId);
     setEmoteMenuOpen(false);
   };
 
   return (
-    <div className="relative flex flex-col h-full w-full overflow-hidden select-none">
-      {/* الف) نوار بالای صفحه (Top HUD) — حدود ۱۱٪ ارتفاع */}
-      <header
-        dir="ltr"
-        className="relative h-[11%] min-h-[58px] px-4 flex items-center justify-between bg-gradient-to-b from-black/90 via-[#0d0f1d]/90 to-transparent z-30"
-      >
-        {/* گوشه چپ: نام بازیکن خودی + تعداد کاپ + بج سینرژی فعال */}
-        <div dir="rtl" className="relative flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500/30 to-sky-600/30 border border-emerald-400/50 flex items-center justify-center text-lg shadow">
-            ⚔️
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-white truncate max-w-[140px]">
-                {playerName}
-              </span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">
-                🏆 {playerTrophies.toLocaleString('fa-IR')}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              {mySynergyDef && myPlayer.synergyCount >= 2 ? (
-                <span
-                  className={`text-[9px] font-bold px-1.5 py-[1px] rounded border ${FACTION_VISUALS[mySynergyDef.id].badgeBg}`}
-                >
-                  {FACTION_VISUALS[mySynergyDef.id].icon} سینرژی {mySynergyDef.nameFa} ({myPlayer.synergyCount})
-                </span>
-              ) : (
-                <span className="text-[9px] text-neutral-400">بدون سینرژی فعال</span>
-              )}
-            </div>
-          </div>
-
-          {/* حباب ایموت خودی */}
-          {myEmoteItem && (
-            <div className="absolute top-12 right-0 z-40 rounded-xl bg-white text-neutral-950 px-2.5 py-1 text-xs font-black shadow-lg border-2 border-neutral-950 whitespace-nowrap animate-bounce">
-              {myEmoteItem.icon} {myEmoteItem.labelFa}
-            </div>
-          )}
-        </div>
-
-        {/* پنل یکپارچه وسط بالا: دکمه اتمام نوبت + شمارنده نوبت (۱/۲۰) + نوار تایمر ۱۸ ثانیه‌ای + دکمه ایموجی */}
-        <div className="absolute left-1/2 -translate-x-1/2 top-1.5 flex flex-col items-center z-40">
-          <div
-            dir="rtl"
-            className="flex items-center gap-2.5 rounded-2xl bg-[#111322]/95 border border-white/15 px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.85)]"
-          >
-            <button
-              type="button"
-              disabled={!isMyTurn || isAnimating}
-              onClick={onEndTurn}
-              className={[
-                'px-3 py-1 rounded-xl text-[11px] font-black transition-all whitespace-nowrap',
-                isMyTurn && !isAnimating
-                  ? 'bg-gradient-to-l from-amber-400 to-orange-500 text-neutral-950 shadow-md shadow-amber-500/25 hover:brightness-110 active:scale-95 cursor-pointer'
-                  : 'bg-neutral-800 text-neutral-500 cursor-not-allowed',
-              ].join(' ')}
-            >
-              اتمام نوبت
-            </button>
-
-            <div className="flex flex-col items-center min-w-[92px]">
-              <div className="flex items-center gap-1.5 text-[11px] font-black leading-none">
-                <span className="text-white tabular-nums">
-                  {state.turn}/{SUDDEN_DEATH_TURN}
-                </span>
-                <span
-                  className={[
-                    'text-[10px] font-extrabold',
-                    isMyTurn ? 'text-emerald-300' : 'text-rose-300',
-                  ].join(' ')}
-                >
-                  {isMyTurn ? 'نوبت شما' : 'نوبت ربات'}
-                </span>
-              </div>
-
-              {/* نوار تایمر ۱۸ ثانیه‌ای زیر شمارنده */}
-              <div className="mt-1 w-full h-1.5 rounded-full bg-neutral-900 overflow-hidden border border-white/10">
-                <div
-                  className={[
-                    'h-full transition-all duration-200',
-                    secondsLeft <= 5
-                      ? 'bg-rose-500'
-                      : isMyTurn
-                        ? 'bg-emerald-400'
-                        : 'bg-amber-400',
-                  ].join(' ')}
-                  style={{ width: `${timerPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <span
-              className={[
-                'text-[11px] font-black tabular-nums min-w-[26px] text-center',
-                secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-neutral-200',
-              ].join(' ')}
-            >
-              {secondsLeft}s
-            </span>
-          </div>
-
-          {/* دکمه کوچک ایموجی چسبیده زیر پنل وسط */}
-          <div className="relative -mt-1">
-            <button
-              type="button"
-              onClick={() => setEmoteMenuOpen((v) => !v)}
-              title="ارسال ایموت"
-              className="px-2.5 py-0.5 rounded-b-lg bg-[#191c30] border-x border-b border-white/15 text-[11px] font-black text-neutral-300 hover:text-amber-300 hover:bg-[#232742] transition cursor-pointer shadow"
-            >
-              •••
-            </button>
-
-            {emoteMenuOpen && (
-              <div
-                dir="rtl"
-                className="absolute top-7 left-1/2 -translate-x-1/2 grid grid-cols-3 gap-1 p-1.5 rounded-xl bg-[#111322]/95 border border-white/15 shadow-2xl w-[220px] z-50"
-              >
-                {EMOTE_ITEMS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handlePickEmote(item.id)}
-                    className="flex flex-col items-center gap-0.5 rounded-lg bg-white/5 hover:bg-amber-400/20 px-1.5 py-1 text-center transition cursor-pointer"
-                  >
-                    <span className="text-base leading-none">{item.icon}</span>
-                    <span className="text-[9px] font-bold text-neutral-200 whitespace-nowrap">
-                      {item.labelFa}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* گوشه راست: نام حریف + تعداد کاپ + بج سینرژی حریف + خروج */}
-        <div dir="rtl" className="relative flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={onBackToLobby}
-            className="text-[10px] font-bold text-neutral-400 hover:text-white px-2 py-1 rounded-lg bg-white/5 border border-white/10 cursor-pointer"
-          >
-            خروج
-          </button>
-          <div className="text-left min-w-0">
-            <div className="flex items-center justify-end gap-2">
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40 tabular-nums">
-                🏆 {opponentTrophies.toLocaleString('fa-IR')}
-              </span>
-              <span className="text-xs font-black text-white truncate max-w-[140px]">
-                {opponentName}
-              </span>
-            </div>
-            <div className="flex items-center justify-end gap-1.5 mt-0.5">
-              {enemySynergyDef && enemyPlayer.synergyCount >= 2 ? (
-                <span
-                  className={`text-[9px] font-bold px-1.5 py-[1px] rounded border ${FACTION_VISUALS[enemySynergyDef.id].badgeBg}`}
-                >
-                  {FACTION_VISUALS[enemySynergyDef.id].icon} سینرژی {enemySynergyDef.nameFa} ({enemyPlayer.synergyCount})
-                </span>
-              ) : (
-                <span className="text-[9px] text-neutral-400">بدون سینرژی فعال</span>
-              )}
-            </div>
-          </div>
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-rose-500/30 to-purple-600/30 border border-rose-400/50 flex items-center justify-center text-lg shadow">
-            🤖
-          </div>
-
-          {/* حباب ایموت حریف */}
-          {enemyEmoteItem && (
-            <div className="absolute top-12 left-0 z-40 rounded-xl bg-white text-neutral-950 px-2.5 py-1 text-xs font-black shadow-lg border-2 border-neutral-950 whitespace-nowrap animate-bounce">
-              {enemyEmoteItem.icon} {enemyEmoteItem.labelFa}
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* ب) صحنه میانی مبارزه (Battle Stage — حدود ۶۵٪ ارتفاع) */}
+    <div className="relative flex flex-col h-full w-full overflow-hidden select-none bg-transparent">
+      {/* فضای بالای سینی مهارت‌ها (Battle Stage + Top HUD) — کل پس‌زمینه اینجا نمایش داده می‌شود و پشت SkillDock هدر نمی‌رود */}
       <section
+        ref={stageRef}
         dir="ltr"
-        className="relative h-[65%] flex-1 w-full overflow-hidden flex items-end justify-between px-6 pb-5"
+        className="relative flex-1 min-h-0 w-full overflow-hidden bg-transparent"
       >
-        {/* پس‌زمینه اتمسفریک دارک‌فانتزی صحنه نبرد */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(124,58,237,0.28),_rgba(15,23,42,0.7)_52%,_rgba(6,7,14,1)_100%)] pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#090a14] via-[#13152a]/80 to-transparent border-t border-violet-500/15 arena-floor-grid pointer-events-none" />
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[520px] h-[180px] rounded-full bg-violet-600/10 blur-[80px] pointer-events-none" />
+        {/* پس‌زمینه صحنه نبرد دقیقاً داخل Battle Stage با object-[center_72%] تا کف صاف سنگفرش در یک‌سوم پایینی آزاد باشد */}
+        <SmartImage
+          src={getBackgroundUrl('arena_default')}
+          alt="صحنه نبرد"
+          className="absolute inset-0 w-full h-full object-cover object-[center_72%] z-0 pointer-events-none"
+          fallback={
+            <>
+              <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(124,58,237,0.28),_rgba(15,23,42,0.7)_52%,_rgba(6,7,14,1)_100%)] pointer-events-none" />
+              <div className="absolute inset-x-0 bottom-0 z-0 h-[36%] bg-gradient-to-t from-[#090a14] via-[#13152a]/80 to-transparent border-t border-violet-500/15 arena-floor-grid pointer-events-none" />
+              <div className="absolute top-1/3 left-1/2 z-0 -translate-x-1/2 w-[520px] h-[180px] rounded-full bg-violet-600/10 blur-[80px] pointer-events-none" />
+            </>
+          }
+          overlay={
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, transparent 52%, rgba(5, 6, 14, 0.32) 100%)',
+              }}
+            />
+          }
+        />
+
+        {/* الف) نوار بالای حجاری‌شده (تاج وسط آویزان + پلاک‌های نامتقارن چپ و راست) */}
+        <ArenaTopHud
+          playerName={playerName}
+          playerTrophies={playerTrophies}
+          mySynergyFaction={myPlayer.synergyFaction ?? null}
+          mySynergyCount={myPlayer.synergyCount}
+          opponentName={opponentName}
+          opponentTrophies={opponentTrophies}
+          enemySynergyFaction={enemyPlayer.synergyFaction ?? null}
+          enemySynergyCount={enemyPlayer.synergyCount}
+          matchMode={matchMode}
+          turn={state.turn}
+          isMyTurn={isMyTurn}
+          isAnimating={isAnimating}
+          secondsLeft={secondsLeft}
+          connected={connected}
+          myEmote={myEmote}
+          enemyEmote={enemyEmote}
+          emoteMenuOpen={emoteMenuOpen}
+          emoteCooldownLeft={emoteCooldownLeft}
+          onToggleEmoteMenu={() => setEmoteMenuOpen((v) => !v)}
+          onPickEmote={handlePickEmote}
+          onEndTurn={onEndTurn}
+          onBackToLobby={onBackToLobby}
+        />
 
         {/* بنر اکشن میانی / راهنمای هدف‌گیری */}
         <div
           dir="rtl"
-          className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2"
+          className="absolute top-[74px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2"
         >
           {selectedSkill ? (
-            <div className="flex items-center gap-2 rounded-full bg-amber-500/20 border border-amber-400/60 backdrop-blur-sm px-3.5 py-1 text-[11px] font-bold text-amber-200 shadow-lg">
+            <div
+              className="flex items-center gap-2 px-3.5 py-1 text-[11px] font-black text-amber-100 game-title-stroke"
+              style={{
+                clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%)',
+                background: 'linear-gradient(180deg, rgba(146,64,14,0.92), rgba(69,26,3,0.95))',
+                filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.9))',
+                borderBottom: '2px solid #fbbf24',
+              }}
+            >
               <span>
-                🎯{' '}
+                <GameIcon name="target" className="h-3.5 w-3.5 inline ml-1" />{' '}
                 {isTargetingEnemy
-                  ? 'یک دشمن را برای حمله انتخاب کنید'
+                  ? hasEnemyTaunt
+                    ? 'تمسخر فعال است — فقط به هدف مشخص‌شده می‌توانید حمله کنید'
+                    : 'یک دشمن را برای حمله انتخاب کنید'
                   : 'یک هم‌تیمی را انتخاب کنید'}
                 : «{selectedSkill.nameFa}»
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedAction(null)}
-                className="px-1.5 py-0.5 rounded-full bg-black/50 text-rose-300 hover:bg-black/80 cursor-pointer text-[10px]"
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  setSelectedAction(null);
+                }}
+                className="px-1.5 py-0.5 bg-black/60 text-rose-300 hover:bg-black/90 cursor-pointer text-[10px] font-black rounded"
               >
                 لغو ✕
               </button>
             </div>
           ) : (
             bannerText && (
-              <div className="rounded-full bg-black/55 border border-white/10 backdrop-blur-sm px-3.5 py-1 text-[11px] font-bold text-neutral-200 shadow">
+              <div
+                className="px-4 py-1 text-[11px] font-black text-amber-50 game-title-stroke"
+                style={{
+                  clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%)',
+                  background: 'linear-gradient(180deg, rgba(28,25,40,0.92), rgba(10,10,18,0.94))',
+                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.88))',
+                  borderBottom: '1.5px solid rgba(217,175,92,0.55)',
+                }}
+              >
                 {bannerText}
               </div>
             )
           )}
           {state.suddenDeath && (
-            <span className="rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-black text-white animate-pulse">
+            <span
+              className="px-3 py-1 text-[10px] font-black text-white animate-pulse game-num"
+              style={{
+                clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%)',
+                background: 'linear-gradient(180deg, #ef4444, #991b1b)',
+                filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.9))',
+              }}
+            >
               مرگ ناگهانی ×۲
             </span>
           )}
         </div>
 
-        {/* سمت چپ: ۳ کاراکتر قدی تیم خودی (پلکانی، رو به راست) */}
-        <div className="relative z-10 flex items-end gap-3 pl-2">
-          {myPlayer.units.map((unit, idx) => (
+        {/* سمت چپ: ۳ کاراکتر قدی تیم خودی — قفل‌شده روی کف صاف سنگفرش */}
+        {myPlayer.units.map((unit, idx) => {
+          const slot = ALLY_GROUND_SLOTS[idx] ?? ALLY_GROUND_SLOTS[0]!;
+          return (
             <UnitStandee
               key={unit.instanceId}
               unit={unit}
               isAlly
-              staggerClass={ALLY_STAGGER[idx] ?? ''}
+              slotStyle={slot.style}
+              zClass={slot.zClass}
               isTargetable={validAllyTargetIds.has(unit.instanceId)}
               isDimmedTarget={isTargetingAlly && !validAllyTargetIds.has(unit.instanceId)}
-              isShaking={Boolean(shakingUnits[unit.instanceId])}
+              shakeState={shakingUnits[unit.instanceId]}
               isCasting={castingUnitId === unit.instanceId}
+              vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
               floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
               onClick={() => handleAllyClick(unit)}
             />
-          ))}
-        </div>
+          );
+        })}
 
-        {/* سمت راست: ۳ کاراکتر قدی تیم حریف (پلکانی، رو به چپ) */}
-        <div className="relative z-10 flex items-end gap-3 pr-2">
-          {enemyPlayer.units.map((unit, idx) => (
+        {/* سمت راست: ۳ کاراکتر قدی تیم حریف — قفل‌شده روی کف صاف سنگفرش */}
+        {enemyPlayer.units.map((unit, idx) => {
+          const slot = ENEMY_GROUND_SLOTS[idx] ?? ENEMY_GROUND_SLOTS[0]!;
+          return (
             <UnitStandee
               key={unit.instanceId}
               unit={unit}
               isAlly={false}
-              staggerClass={ENEMY_STAGGER[idx] ?? ''}
+              slotStyle={slot.style}
+              zClass={slot.zClass}
               isTargetable={validEnemyTargetIds.has(unit.instanceId)}
               isDimmedTarget={isTargetingEnemy && !validEnemyTargetIds.has(unit.instanceId)}
-              isShaking={Boolean(shakingUnits[unit.instanceId])}
+              shakeState={shakingUnits[unit.instanceId]}
               isCasting={castingUnitId === unit.instanceId}
+              vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
               floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
               onClick={() => handleEnemyClick(unit)}
             />
-          ))}
-        </div>
+          );
+        })}
+
+        {/* لایه افکت‌های بصری تمام‌صحنه (فلش کریت، هاله جناح مهاجم، موج ضربه اولتیمیت) */}
+        <CombatVfxLayer
+          critFlashKey={critFlashKey}
+          ultImpact={ultImpact}
+          castingFaction={castingFaction}
+          castingFromAlly={castingFromAlly}
+        />
       </section>
 
       {/* ج) سینی مهارت‌های پایین صفحه (Bottom Skill Dock — حدود ۲۴٪ ارتفاع، نمایش هم‌زمان ۹ مهارت) */}
@@ -449,67 +445,105 @@ export function ArenaView({
         onSkillClick={handleSkillClick}
       />
 
+      {/* نوار هشدار قطع اتصال اینترنت موبایل و تلاش برای اتصال مجدد */}
+      {!connected && !state.winner && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-amber-950/95 border border-amber-400/70 px-4 py-1.5 text-xs font-black text-amber-200 shadow-2xl flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full border-2 border-amber-300/40 border-t-amber-300 animate-spin" />
+          <span>اتصال اینترنت قطع شد — در حال بازیابی خودکار...</span>
+        </div>
+      )}
+
       {/* پیام خطای سرور */}
       {errorToast && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-rose-950/95 border border-rose-400/60 px-4 py-2 text-center text-xs font-bold text-rose-100 shadow-xl">
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-rose-950/95 border border-rose-400/60 px-4 py-2 text-center text-xs font-bold text-rose-100 shadow-xl">
           {errorToast}
         </div>
       )}
 
-      {/* بنر سینمایی افقی تمام‌عرض پنل مانهوایی اولتیمیت (۲ ثانیه) */}
+      {/* بنر سینمایی افقی تمام‌عرض پنل مانهوایی اولتیمیت (۳.۰ ثانیه) */}
       {activeUltPanel && <UltimatePanel panel={activeUltPanel} />}
 
       {/* مودال پایان مبارزه */}
       {state.winner && !isAnimating && (
-        <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="w-full max-w-sm rounded-3xl bg-[#111322] border border-white/15 p-6 text-center shadow-2xl space-y-4">
-            <div className="text-5xl">
-              {state.winner === yourSide ? '🏆' : '💀'}
+        <div className="absolute inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-6">
+          <GamePanel
+            variant={state.winner === yourSide ? 'gold' : 'crimson'}
+            chamfer="lg"
+            className="w-full max-w-sm"
+            contentClassName="p-6 text-center space-y-4"
+          >
+            <div className="text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]">
+              <GameIcon name={state.winner === yourSide ? 'trophy' : 'skull'} className="h-12 w-12" />
             </div>
             <h2
               className={[
-                'text-2xl font-black',
+                'text-2xl font-black game-num-lg',
                 state.winner === yourSide ? 'text-amber-300' : 'text-rose-400',
               ].join(' ')}
             >
               {state.winner === yourSide ? 'پیروزی در آرنا!' : 'شکست خوردید!'}
             </h2>
-            <p className="text-xs text-neutral-400">
-              مبارزه در نوبت {state.turn} به پایان رسید.
+            <p className="text-xs text-neutral-300 font-bold">
+              مبارزه در نوبت <span className="game-num text-amber-200">{state.turn}</span> به پایان رسید.
               {matchMode === 'practice' && ' (حالت تمرینی)'}
+              {matchMode === 'pve' && pveStageDef && (
+                <>
+                  {' '}
+                  — برج چالش، مرحله {pveStageDef.stage}: «{pveStageDef.titleFa}»
+                </>
+              )}
             </p>
 
             {/* جوایز محاسبه‌شده توسط سرور */}
             {lastReward && (
-              <div className="rounded-2xl bg-black/45 border border-white/10 p-3 space-y-2 text-xs font-bold">
-                <div className="flex items-center justify-center gap-3 tabular-nums">
+              <div className="bg-black/50 border border-amber-500/25 p-3 space-y-2 text-xs font-black" style={{ clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)' }}>
+                <div className="flex flex-wrap items-center justify-center gap-2 game-num">
                   {lastReward.trophyDelta !== 0 && (
                     <span
                       className={
                         lastReward.trophyDelta > 0
-                          ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                          : 'px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                          ? 'px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/45'
+                          : 'px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 border border-rose-400/45'
                       }
                     >
-                      🏆 {lastReward.trophyDelta > 0 ? '+' : ''}
+                      <GameIcon name="trophy" className="h-3.5 w-3.5 inline ml-0.5" /> {lastReward.trophyDelta > 0 ? '+' : ''}
                       {lastReward.trophyDelta} کاپ
                     </span>
                   )}
                   {lastReward.goldEarned > 0 && (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/40">
-                      🪙 +{lastReward.goldEarned} سکه
+                    <span className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-400/45">
+                      <GameIcon name="gold" className="h-3.5 w-3.5 inline ml-0.5" /> +{lastReward.goldEarned} سکه
+                    </span>
+                  )}
+                  {Boolean(lastReward.crystalsEarned && lastReward.crystalsEarned > 0) && (
+                    <span className="px-2.5 py-1 rounded bg-sky-500/20 text-sky-200 border border-sky-400/45">
+                      <GameIcon name="crystal" className="h-3.5 w-3.5 inline ml-0.5" /> +{lastReward.crystalsEarned} کریستال
                     </span>
                   )}
                 </div>
 
+                {lastReward.pveStageUnlockedNext && lastReward.pveMaxStageUnlocked && (
+                  <div className="bg-emerald-500/20 border border-emerald-400/45 px-3 py-1.5 text-emerald-200 rounded">
+                    <GameIcon name="unlock" className="h-3.5 w-3.5 inline ml-0.5" /> مرحله {lastReward.pveMaxStageUnlocked} برج چالش باز شد!
+                  </div>
+                )}
+
+                {lastReward.mode === 'pve' &&
+                  lastReward.won &&
+                  lastReward.pveStage === PVE_TOTAL_STAGES && (
+                    <div className="bg-amber-500/20 border border-amber-400/50 px-3 py-1.5 text-amber-200 rounded">
+                      <GameIcon name="crown" className="h-3.5 w-3.5 inline ml-0.5" /> تبریک! برج چالش را کامل فتح کردید!
+                    </div>
+                  )}
+
                 {lastReward.chestAwarded && (
-                  <div className="rounded-xl bg-violet-500/20 border border-violet-400/40 px-3 py-1.5 text-violet-200">
-                    🎁 {CHEST_LABELS_FA[lastReward.chestAwarded.chestType]} به جایگاه {lastReward.chestAwarded.slotIndex + 1} اضافه شد!
+                  <div className="bg-violet-500/20 border border-violet-400/45 px-3 py-1.5 text-violet-200 rounded">
+                    <GameIcon name="gift" className="h-3.5 w-3.5 inline ml-0.5" /> {CHEST_LABELS_FA[lastReward.chestAwarded.chestType]} به جایگاه {lastReward.chestAwarded.slotIndex + 1} اضافه شد!
                   </div>
                 )}
 
                 {lastReward.chestSlotsFull && (
-                  <div className="rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-1.5 text-amber-200 text-[11px]">
+                  <div className="bg-amber-500/15 border border-amber-400/35 px-3 py-1.5 text-amber-200 text-[11px] rounded">
                     جایگاه‌های صندوقچه پر است (۴/۴) — صندوقچه‌ای دریافت نشد.
                   </div>
                 )}
@@ -523,24 +557,53 @@ export function ArenaView({
             )}
 
             <div className="flex flex-col gap-2 pt-1">
-              {matchMode !== 'pvp' && (
-                <button
-                  type="button"
-                  onClick={onRematch}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-indigo-600 text-white font-extrabold text-sm hover:brightness-110 active:scale-95 transition cursor-pointer"
+              {matchMode === 'pve' &&
+                state.winner === yourSide &&
+                pveStage &&
+                pveStage < PVE_TOTAL_STAGES &&
+                onNextPveStage && (
+                  <GameButton
+                    variant="gold"
+                    size="md"
+                    fullWidth
+                    onClick={() => {
+                      soundManager.playSfx('ui_click');
+                      onNextPveStage(pveStage + 1);
+                    }}
+                  >
+                    <GameIcon name="swords" className="h-4 w-4" /> مرحله بعدی ({pveStage + 1}/{PVE_TOTAL_STAGES})
+                  </GameButton>
+                )}
+              {(matchMode === 'practice' || matchMode === 'pve') && (
+                <GameButton
+                  variant="arcane"
+                  size="md"
+                  fullWidth
+                  onClick={() => {
+                    soundManager.playSfx('ui_click');
+                    onRematch();
+                  }}
                 >
-                  {matchMode === 'practice' ? 'تمرین مجدد با ربات' : 'مبارزه مجدد'}
-                </button>
+                  {matchMode === 'practice'
+                    ? 'تمرین مجدد با ربات'
+                    : matchMode === 'pve'
+                      ? 'تکرار این مرحله'
+                      : 'مبارزه مجدد'}
+                </GameButton>
               )}
-              <button
-                type="button"
-                onClick={onBackToLobby}
-                className="w-full py-2.5 rounded-xl bg-white/10 text-neutral-100 font-extrabold text-xs hover:bg-white/15 transition cursor-pointer"
+              <GameButton
+                variant="stone"
+                size="sm"
+                fullWidth
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  onBackToLobby();
+                }}
               >
                 بازگشت به لابی
-              </button>
+              </GameButton>
             </div>
-          </div>
+          </GamePanel>
         </div>
       )}
     </div>

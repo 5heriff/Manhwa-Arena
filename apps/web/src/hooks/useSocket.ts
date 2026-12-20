@@ -20,6 +20,10 @@ function getSocket(token: string | null): Socket<ServerToClientEvents, ClientToS
     sharedSocket = io(SERVER_URL, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       auth: token ? { token } : {},
     });
   } else if (lastToken !== token) {
@@ -67,14 +71,21 @@ export function useArenaSocket() {
         state: payload.state,
         turnDeadline: payload.turnDeadline,
         matchMode: payload.matchMode,
+        pveStage: payload.pveStage,
+        reconnected: payload.reconnected,
         playerName: payload.playerName,
         playerTrophies: payload.playerTrophies,
         opponentName: payload.opponentName,
         opponentTrophies: payload.opponentTrophies,
       });
+      if (payload.reconnected) {
+        useGameStore.getState().showToast('اتصال دوباره برقرار شد!', 'success');
+      }
     };
 
     const onMatchEvents = (payload: Parameters<ServerToClientEvents['match:events']>[0]) => {
+      const currentMatchId = useBattleStore.getState().matchId;
+      if (!currentMatchId || payload.matchId !== currentMatchId) return;
       enqueueEventBatch({
         events: payload.events,
         nextState: payload.state,
@@ -83,6 +94,7 @@ export function useArenaSocket() {
     };
 
     const onMatchReward = (payload: Parameters<ServerToClientEvents['match:reward']>[0]) => {
+      if (!useBattleStore.getState().matchId) return;
       setMatchReward(payload);
       void refreshProfile();
     };
@@ -149,6 +161,15 @@ export function useArenaSocket() {
     [],
   );
 
+  const startPveMatch = useCallback(
+    (stage: number, team?: TeamMemberSelection[]) => {
+      const currentToken = useGameStore.getState().token;
+      const socket = getSocket(currentToken);
+      socket.emit('match:start_pve', { stage, team });
+    },
+    [],
+  );
+
   const sendAction = useCallback((action: Omit<CombatActionInput, 'side'>) => {
     const { matchId, setSelectedAction } = useBattleStore.getState();
     if (!matchId) return;
@@ -166,16 +187,25 @@ export function useArenaSocket() {
   }, []);
 
   const sendEmote = useCallback((emoteId: EmoteId) => {
-    const { matchId } = useBattleStore.getState();
+    const { matchId, tryConsumeEmoteCooldown } = useBattleStore.getState();
     if (!matchId) return;
+    if (!tryConsumeEmoteCooldown()) return;
     const socket = getSocket(useGameStore.getState().token);
     socket.emit('match:emote', { matchId, emoteId });
+  }, []);
+
+  const emitLeaveMatch = useCallback((matchId?: string) => {
+    const targetMatchId = matchId ?? useBattleStore.getState().matchId ?? undefined;
+    const socket = getSocket(useGameStore.getState().token);
+    socket.emit('match:leave', targetMatchId ? { matchId: targetMatchId } : {});
   }, []);
 
   return {
     findMatch,
     cancelFindMatch,
     startBotMatch,
+    startPveMatch,
+    emitLeaveMatch,
     sendAction,
     endTurn,
     sendEmote,

@@ -7,6 +7,7 @@ import {
   TeamMemberSelection,
 } from '@manhwa-arena/shared';
 import { FACTION_VISUALS, RARITY_VISUALS, ROLE_LABELS_FA } from '../arena/constants';
+import { GameIcon } from '../game-ui';
 
 interface QuickLobbyProps {
   connected: boolean;
@@ -45,11 +46,11 @@ export function QuickLobby({ connected, onStartBotMatch }: QuickLobbyProps) {
       {/* هدر */}
       <header className="px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-4 bg-black/40">
         <div>
-          <h1 className="text-xl font-black tracking-tight text-white">
-            ⚔️ مانهوا آرنا
+          <h1 className="text-xl font-black tracking-tight text-white inline-flex items-center gap-1.5">
+            <GameIcon name="swords" className="h-5 w-5" /> مانهوا آرنا
           </h1>
           <p className="text-[11px] text-neutral-400">
-            تیم ۳ نفره خود را انتخاب کنید و وارد مبارزه نوبتی افقی (۱۶:۹) مقابل ربات شوید.
+            تیم ۳ نفره خود را انتخاب کنید و وارد مبارزه نوبتی افقی (۱۶:۹) مقابل حریف شوید.
           </p>
         </div>
 
@@ -95,7 +96,7 @@ export function QuickLobby({ connected, onStartBotMatch }: QuickLobbyProps) {
                 ].join(' ')}
               >
                 <div className="flex items-center justify-between gap-1 mb-1">
-                  <span className="text-base leading-none">{factionVis.icon}</span>
+                  <GameIcon name={factionVis.icon} className="h-4 w-4" />
                   <span className={`text-[9px] px-1.5 py-0.5 rounded ${rarityVis.badge}`}>
                     {rarityDef.nameFa}
                   </span>
@@ -109,9 +110,9 @@ export function QuickLobby({ connected, onStartBotMatch }: QuickLobbyProps) {
                 </div>
 
                 <div className="flex items-center justify-between text-[9px] text-neutral-300 bg-black/40 rounded-lg px-1.5 py-0.5 tabular-nums">
-                  <span>❤️ {char.baseStats.hp}</span>
-                  <span>⚔️ {char.baseStats.atk}</span>
-                  <span>⚡ {char.baseStats.speed}</span>
+                  <span className="inline-flex items-center gap-0.5"><GameIcon name="heart" className="h-3 w-3" /> {char.baseStats.hp}</span>
+                  <span className="inline-flex items-center gap-0.5"><GameIcon name="swords" className="h-3 w-3" /> {char.baseStats.atk}</span>
+                  <span className="inline-flex items-center gap-0.5"><GameIcon name="lightning" className="h-3 w-3" /> {char.baseStats.speed}</span>
                 </div>
 
                 {isPicked && (
@@ -155,7 +156,9 @@ export function QuickLobby({ connected, onStartBotMatch }: QuickLobbyProps) {
               : 'bg-neutral-800 text-neutral-500 cursor-not-allowed',
           ].join(' ')}
         >
-          {connected ? 'شروع مبارزه ۳ به ۳ مقابل ربات ⚔️' : 'در حال اتصال...'}
+          {connected ? (
+            <span className="inline-flex items-center gap-1.5">شروع مبارزه ۳ به ۳ <GameIcon name="swords" className="h-4 w-4" /></span>
+          ) : 'در حال اتصال...'}
         </button>
       </footer>
     </div>

@@ -18,7 +18,10 @@
       "types": "./src/types/socket.ts",
       "default": "./src/types/socket.ts"
     },
-    "./data/characters.json": "./data/characters.json"
+    "./data/characters.json": "./data/characters.json",
+    "./data/pve_stages.json": "./data/pve_stages.json",
+    "./data/season_pass.json": "./data/season_pass.json",
+    "./data/cosmetics.json": "./data/cosmetics.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

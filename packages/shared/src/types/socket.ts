@@ -6,7 +6,17 @@ export interface TeamMemberSelection {
   level: number;
 }
 
-export type EmoteId = 'gg' | 'arise' | 'smile' | 'shock' | 'taunt' | 'respect';
+export type EmoteId =
+  | 'gg'
+  | 'arise'
+  | 'smile'
+  | 'shock'
+  | 'taunt'
+  | 'respect'
+  | 'one_shot'
+  | 'no_mercy'
+  | 'ez_win'
+  | 'monarch_bow';
 
 export interface SocketAck<T = void> {
   ok: boolean;
@@ -23,6 +33,11 @@ export interface MatchStartBotPayload {
   botTeam?: TeamMemberSelection[];
 }
 
+export interface MatchStartPvePayload {
+  stage: number;
+  team?: TeamMemberSelection[];
+}
+
 export interface MatchActionPayload {
   matchId: string;
   action: Omit<CombatActionInput, 'side'>;
@@ -30,6 +45,10 @@ export interface MatchActionPayload {
 
 export interface MatchEndTurnPayload {
   matchId: string;
+}
+
+export interface MatchLeavePayload {
+  matchId?: string;
 }
 
 export interface MatchEmotePayload {
@@ -44,10 +63,14 @@ export interface MatchStatePayload {
   turnDeadline: number;
   isBotMatch?: boolean;
   matchMode?: MatchMode;
+  pveStage?: number;
+  reconnected?: boolean;
   playerName?: string;
   playerTrophies?: number;
+  playerFrameId?: string;
   opponentName?: string;
   opponentTrophies?: number;
+  opponentFrameId?: string;
 }
 
 export interface MatchEventsPayload {
@@ -85,12 +108,20 @@ export interface ClientToServerEvents {
     payload: MatchStartBotPayload,
     ack?: (res: SocketAck<{ matchId: string }>) => void,
   ) => void;
+  'match:start_pve': (
+    payload: MatchStartPvePayload,
+    ack?: (res: SocketAck<{ matchId: string; stage: number }>) => void,
+  ) => void;
   'match:action': (
     payload: MatchActionPayload,
     ack?: (res: SocketAck) => void,
   ) => void;
   'match:end_turn': (
     payload: MatchEndTurnPayload,
+    ack?: (res: SocketAck) => void,
+  ) => void;
+  'match:leave': (
+    payload?: MatchLeavePayload,
     ack?: (res: SocketAck) => void,
   ) => void;
   'match:emote': (payload: MatchEmotePayload) => void;

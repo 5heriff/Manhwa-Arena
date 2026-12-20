@@ -6,6 +6,7 @@ import {
   MAX_AURA,
 } from '@manhwa-arena/shared';
 import type { FloatingTextItem } from '../../store/battleStore';
+import { GameIcon } from '../game-ui';
 import {
   FACTION_VISUALS,
   RARITY_VISUALS,
@@ -132,7 +133,7 @@ export function UnitCard({
               {unit.hp}/{unit.maxHp}
             </span>
             {totalShield > 0 && (
-              <span className="text-sky-300">🛡️{totalShield}</span>
+              <span className="text-sky-300 inline-flex items-center gap-0.5"><GameIcon name="shield" className="h-3 w-3" />{totalShield}</span>
             )}
           </div>
           <div className="relative h-2 w-full rounded-full bg-black/60 overflow-hidden border border-white/10">
@@ -153,7 +154,12 @@ export function UnitCard({
         <div>
           <div className="flex items-center justify-between text-[8px] font-semibold mb-0.5">
             <span className={auraReady ? 'text-amber-300 font-extrabold' : 'text-violet-300'}>
-              {auraReady ? '⚡ بیداری آماده!' : 'بیداری'}
+              {auraReady ? (
+                <span className="inline-flex items-center gap-0.5">
+                  <GameIcon name="lightning" className="h-2.5 w-2.5" />
+                  بیداری آماده!
+                </span>
+              ) : 'بیداری'}
             </span>
             <span className="text-neutral-300">{unit.aura}%</span>
           </div>
@@ -181,7 +187,7 @@ export function UnitCard({
               title={`${vis.labelFa} (${st.duration} نوبت)`}
               className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[8px] font-bold border leading-none ${vis.chipClass}`}
             >
-              <span>{vis.icon}</span>
+              <GameIcon name={vis.icon} className="h-2.5 w-2.5" />
               <span>{st.duration}</span>
             </span>
           );

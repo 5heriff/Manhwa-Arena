@@ -4,6 +4,7 @@ import {
   SkillDef,
   SkillSlot,
 } from '@manhwa-arena/shared';
+import { GameIcon } from '../game-ui';
 
 interface SkillBarProps {
   caster: BattleUnit | null;
@@ -75,8 +76,8 @@ export function SkillBar({
         <div className="rounded-lg bg-amber-500/10 border border-amber-400/30 px-2.5 py-1.5 text-[10px] text-amber-200 leading-relaxed">
           <span className="font-bold">
             {activeSkill.target === 'single_enemy'
-              ? '🎯 یک دشمن را برای حمله انتخاب کنید: '
-              : '💚 یک هم‌تیمی را انتخاب کنید: '}
+              ? 'یک دشمن را برای حمله انتخاب کنید: '
+              : 'یک هم‌تیمی را انتخاب کنید: '}
           </span>
           {activeSkill.descriptionFa}
         </div>
@@ -122,11 +123,13 @@ export function SkillBar({
                 <span className="text-[9px] font-bold text-neutral-300">{labelFa}</span>
                 {slot === 'ultimate' ? (
                   <span className="text-[9px] font-extrabold px-1 py-0.5 rounded bg-amber-400/20 text-amber-300">
-                    ⚡{auraCost}
+                    <GameIcon name="lightning" className="h-2.5 w-2.5 inline ml-0.5" />
+                    {auraCost}
                   </span>
                 ) : (
                   <span className="text-[9px] font-extrabold px-1 py-0.5 rounded bg-sky-400/20 text-sky-300">
-                    💎{skill.energyCost}
+                    <GameIcon name="crystal" className="h-2.5 w-2.5 inline ml-0.5" />
+                    {skill.energyCost}
                   </span>
                 )}
               </div>

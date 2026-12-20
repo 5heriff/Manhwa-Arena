@@ -1,0 +1,190 @@
+{
+  "frames": [
+    {
+      "id": "frame_default",
+      "category": "frame",
+      "nameFa": "قاب سنگی پایه",
+      "descriptionFa": "قاب ساده سنگی-برنزی برای شکارچیان تازه‌کار.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true,
+      "primaryColor": "#94a3b8",
+      "secondaryColor": "#334155",
+      "accentColor": "#e2e8f0",
+      "glowColor": "rgba(148,163,184,0.25)",
+      "style": "stone"
+    },
+    {
+      "id": "frame_shadow_purple",
+      "category": "frame",
+      "nameFa": "قاب سایه بنفش",
+      "descriptionFa": "آغشته به هاله تاریک ارتش سایه‌ها.",
+      "rarity": "rare",
+      "priceCrystals": 45,
+      "unlockedByDefault": false,
+      "primaryColor": "#a855f7",
+      "secondaryColor": "#2e1065",
+      "accentColor": "#38bdf8",
+      "glowColor": "rgba(168,85,247,0.5)",
+      "style": "shadow"
+    },
+    {
+      "id": "frame_plum_blossom",
+      "category": "frame",
+      "nameFa": "قاب شکوفه آلو",
+      "descriptionFa": "طرح شمشیرزنان کوه هوا با گلبرگ‌های سرخ.",
+      "rarity": "rare",
+      "priceCrystals": 55,
+      "unlockedByDefault": false,
+      "primaryColor": "#fb7185",
+      "secondaryColor": "#4c0519",
+      "accentColor": "#fecdd3",
+      "glowColor": "rgba(244,63,94,0.48)",
+      "style": "blossom"
+    },
+    {
+      "id": "frame_dragon_flame",
+      "category": "frame",
+      "nameFa": "قاب شعله اژدها",
+      "descriptionFa": "شعله‌های سوزان باستانی با لبه طلایی.",
+      "rarity": "epic",
+      "priceCrystals": 80,
+      "unlockedByDefault": false,
+      "primaryColor": "#f97316",
+      "secondaryColor": "#7c2d12",
+      "accentColor": "#fde047",
+      "glowColor": "rgba(249,115,22,0.55)",
+      "style": "flame"
+    },
+    {
+      "id": "frame_azure_lantern",
+      "category": "frame",
+      "nameFa": "قاب فانوس آبی",
+      "descriptionFa": "نور جادویی برج با بلورهای یخی درخشان.",
+      "rarity": "epic",
+      "priceCrystals": 90,
+      "unlockedByDefault": false,
+      "primaryColor": "#22d3ee",
+      "secondaryColor": "#0c4a6e",
+      "accentColor": "#bae6fd",
+      "glowColor": "rgba(34,211,238,0.55)",
+      "style": "lantern"
+    },
+    {
+      "id": "frame_shadow_monarch_gold",
+      "category": "frame",
+      "nameFa": "قاب طلایی پادشاه سایه‌ها",
+      "descriptionFa": "نشان افسانه‌ای حاکم مطلق آرنا.",
+      "rarity": "legendary",
+      "priceCrystals": 150,
+      "unlockedByDefault": false,
+      "primaryColor": "#facc15",
+      "secondaryColor": "#78350f",
+      "accentColor": "#c084fc",
+      "glowColor": "rgba(250,204,21,0.65)",
+      "style": "monarch"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "arise",
+      "category": "sticker",
+      "nameFa": "برخیز!",
+      "labelFa": "برخیز!",
+      "descriptionFa": "چهره سایه خندان هنگام بازگشت.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "smile",
+      "category": "sticker",
+      "nameFa": "طبق نقشه!",
+      "labelFa": "طبق نقشه پیش رفت",
+      "descriptionFa": "استراتژیست با عینک درخشان.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "taunt",
+      "category": "sticker",
+      "nameFa": "شانس آوردی!",
+      "labelFa": "شانس آوردی!",
+      "descriptionFa": "شعله خشم کمیک پس از ضربه حریف.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "shock",
+      "category": "sticker",
+      "nameFa": "عجب حرکتی!",
+      "labelFa": "عجب حرکتی!",
+      "descriptionFa": "شمشیر آتشین برای ستایش کمبو.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "respect",
+      "category": "sticker",
+      "nameFa": "وقت تمام شد",
+      "labelFa": "وقت تمام شد",
+      "descriptionFa": "ساعت شنی شکسته برای کری‌خوانی.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "gg",
+      "category": "sticker",
+      "nameFa": "خسته نباشی",
+      "labelFa": "خسته نباشی",
+      "descriptionFa": "دست‌دادن جنگجویان در پایان نبرد.",
+      "rarity": "common",
+      "priceCrystals": 0,
+      "unlockedByDefault": true
+    },
+    {
+      "id": "one_shot",
+      "category": "sticker",
+      "nameFa": "یک ضرب!",
+      "labelFa": "یک ضرب!",
+      "descriptionFa": "مشت صاعقه‌وار برای حذف فوری حریف.",
+      "rarity": "rare",
+      "priceCrystals": 30,
+      "unlockedByDefault": false
+    },
+    {
+      "id": "no_mercy",
+      "category": "sticker",
+      "nameFa": "بدون رحم",
+      "labelFa": "بدون رحم!",
+      "descriptionFa": "تیغه خونین برای لحظه حمله نهایی.",
+      "rarity": "rare",
+      "priceCrystals": 35,
+      "unlockedByDefault": false
+    },
+    {
+      "id": "ez_win",
+      "category": "sticker",
+      "nameFa": "آسان بود!",
+      "labelFa": "آسان بود!",
+      "descriptionFa": "شنل بادخورده با لبخند مغرور.",
+      "rarity": "epic",
+      "priceCrystals": 50,
+      "unlockedByDefault": false
+    },
+    {
+      "id": "monarch_bow",
+      "category": "sticker",
+      "nameFa": "تعظیم کنید!",
+      "labelFa": "تعظیم کنید!",
+      "descriptionFa": "تاج افسانه‌ای پادشاه سایه‌ها.",
+      "rarity": "legendary",
+      "priceCrystals": 75,
+      "unlockedByDefault": false
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "version": "1.0.0",
+  "stages": [
+    {
+      "stage": 1,
+      "id": "stage_1_e_rank_gate",
+      "titleFa": "دروازه رنک E",
+      "subtitleFa": "نخستین آزمون در شکاف ابعادی",
+      "descriptionFa": "سه مبارز تازه‌نفس در ورودی دروازه کم‌خطر منتظرند. این مرحله نقطه شروع برج چالش است.",
+      "enemyNameFa": "نگهبانان دروازه E",
+      "enemyLevel": 1,
+      "isBoss": false,
+      "enemies": [
+        { "characterId": "han_yoojin", "level": 1 },
+        { "characterId": "jin_taekyung", "level": 1 },
+        { "characterId": "ryu_hanbin", "level": 1 }
+      ],
+      "rewards": {
+        "gold": 150
+      }
+    },
+    {
+      "stage": 2,
+      "id": "stage_2_murim_trial",
+      "titleFa": "آزمون فرقه موریم",
+      "subtitleFa": "نبرد تیغ و تزکیه در میدان تمرین",
+      "descriptionFa": "اساتید جوان موریم و کیمیاگری با هماهنگی مرگبار شما را به چالش می‌کشند.",
+      "enemyNameFa": "شاگردان برتر موریم",
+      "enemyLevel": 2,
+      "isBoss": false,
+      "enemies": [
+        { "characterId": "jin_muwon", "level": 2 },
+        { "characterId": "yang_kai", "level": 2 },
+        { "characterId": "bai_xiaochun", "level": 2 }
+      ],
+      "rewards": {
+        "gold": 250
+      }
+    },
+    {
+      "stage": 3,
+      "id": "stage_3_wizard_tower",
+      "titleFa": "طبقه برج جادوگران",
+      "subtitleFa": "طلسم‌های یخی، صاعقه و قراردادهای مرموز",
+      "descriptionFa": "سه نابغه جادو و استراتژی در قلب برج؛ مراقب کنترل‌های انجماد و گیجی باشید.",
+      "enemyNameFa": "شورای برج جادو",
+      "enemyLevel": 3,
+      "isBoss": false,
+      "enemies": [
+        { "characterId": "arthur_leywin", "level": 3 },
+        { "characterId": "khun_aguero", "level": 3 },
+        { "characterId": "lloyd_frontera", "level": 3 }
+      ],
+      "rewards": {
+        "gold": 400,
+        "chestType": "silver"
+      }
+    },
+    {
+      "stage": 4,
+      "id": "stage_4_demon_emperor_realm",
+      "titleFa": "قلمرو امپراتور شیطانی",
+      "subtitleFa": "فشار سنگین دزدی جان و سموم باستانی",
+      "descriptionFa": "فرمانروایان تاریکی با آسیب پیوسته و کاهش دفاع، مقاومت تیم شما را می‌آزمایند.",
+      "enemyNameFa": "دربار امپراتور شیطانی",
+      "enemyLevel": 4,
+      "isBoss": false,
+      "enemies": [
+        { "characterId": "zhuo_fan", "level": 4 },
+        { "characterId": "cheon_yeowoon", "level": 4 },
+        { "characterId": "tang_san", "level": 4 }
+      ],
+      "rewards": {
+        "gold": 600,
+        "crystals": 10
+      }
+    },
+    {
+      "stage": 5,
+      "id": "stage_5_battle_of_kings",
+      "titleFa": "نبرد پادشاهان",
+      "subtitleFa": "باس نهایی برج چالش",
+      "descriptionFa": "سه اسطوره بی‌رقیب دنیاهای مانهوا کنار هم ایستاده‌اند. تنها قوی‌ترین فرمانده پیروز خواهد شد!",
+      "enemyNameFa": "پادشاهان آرنا",
+      "enemyLevel": 5,
+      "isBoss": true,
+      "enemies": [
+        { "characterId": "sung_jinwoo", "level": 5 },
+        { "characterId": "chung_myung", "level": 5 },
+        { "characterId": "kim_dokja", "level": 5 }
+      ],
+      "rewards": {
+        "gold": 1000,
+        "chestType": "gold"
+      }
+    }
+  ]
+}

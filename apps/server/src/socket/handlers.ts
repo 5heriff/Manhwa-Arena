@@ -1,15 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import type {
-  ClientToServerEvents,
-  InterServerEvents,
-  ServerToClientEvents,
-  SocketData,
-  TeamMemberSelection,
+import {
+  EMOTE_COOLDOWN_MS,
+  PVE_STAGE_BY_NUMBER,
+  SEASON_PASS_CATALOG,
+  type ClientToServerEvents,
+  type EmoteId,
+  type InterServerEvents,
+  type ServerToClientEvents,
+  type SocketData,
+  type TeamMemberSelection,
 } from '@manhwa-arena/shared';
 import type { PrismaClient } from '@prisma/client';
 import type { IAuthProvider } from '../adapters/auth/IAuthProvider.js';
+import type { BattlePassService } from '../services/BattlePassService.js';
 import type { EconomyService } from '../services/EconomyService.js';
+import type { QuestService } from '../services/QuestService.js';
 import { MatchManager, type MatchRecord } from '../services/MatchManager.js';
 import { MatchmakingService } from '../services/Matchmaking.js';
 import type { RedisService } from '../services/redis.js';
@@ -40,12 +46,29 @@ const ERROR_MESSAGES_FA: Record<string, string> = {
   INVALID_TARGET: 'هدف انتخاب‌شده معتبر نیست.',
   MUST_TARGET_TAUNTER: 'باید دشمن دارای وضعیت تمسخر (Taunt) را هدف بگیرید.',
   UNAUTHORIZED: 'لطفاً ابتدا وارد حساب خود شوید.',
+  PVE_STAGE_NOT_FOUND: 'مرحله انتخاب‌شده در برج چالش یافت نشد.',
+  PVE_STAGE_LOCKED: 'ابتدا باید مراحل قبلی برج چالش را تکمیل کنید.',
 };
+
+const VALID_EMOTE_IDS = new Set<EmoteId>([
+  'gg',
+  'arise',
+  'smile',
+  'shock',
+  'taunt',
+  'respect',
+  'one_shot',
+  'no_mercy',
+  'ez_win',
+  'monarch_bow',
+]);
 
 export interface SocketHandlerDeps {
   prisma: PrismaClient;
   authProvider: IAuthProvider;
   economyService: EconomyService;
+  questService?: QuestService;
+  battlePassService?: BattlePassService;
   redis?: RedisService;
 }
 
@@ -53,11 +76,15 @@ export function registerSocketHandlers(
   io: ArenaServer,
   deps: SocketHandlerDeps,
 ): { matchManager: MatchManager; matchmaking: MatchmakingService } {
-  const emitMatchStart = (socketId: string, match: MatchRecord, yourSide: 'p1' | 'p2') => {
-    const socket = io.sockets.sockets.get(socketId);
-    if (!socket) return;
+  const emoteCooldowns = new Map<string, number>();
 
-    if (socket.data.matchId) {
+  const emitMatchStateToSocket = (
+    socket: ArenaSocket,
+    match: MatchRecord,
+    yourSide: 'p1' | 'p2',
+    options?: { reconnected?: boolean },
+  ) => {
+    if (socket.data.matchId && socket.data.matchId !== match.matchId) {
       socket.leave(socket.data.matchId);
     }
 
@@ -66,10 +93,12 @@ export function registerSocketHandlers(
     socket.join(match.matchId);
 
     const enemySide = yourSide === 'p1' ? 'p2' : 'p1';
-    socket.emit('match:queue_status', {
-      status: 'matched',
-      messageFa: 'حریف پیدا شد! ورود به آرنا...',
-    });
+    if (!options?.reconnected) {
+      socket.emit('match:queue_status', {
+        status: 'matched',
+        messageFa: 'حریف پیدا شد! ورود به آرنا...',
+      });
+    }
 
     socket.emit('match:state', {
       matchId: match.matchId,
@@ -78,6 +107,8 @@ export function registerSocketHandlers(
       turnDeadline: match.turnDeadline,
       isBotMatch: match.isBotMatch,
       matchMode: match.mode,
+      pveStage: match.pveStage,
+      reconnected: options?.reconnected,
       playerName: match.participants[yourSide].username,
       playerTrophies: match.participants[yourSide].trophies,
       opponentName: match.participants[enemySide].username,
@@ -85,8 +116,15 @@ export function registerSocketHandlers(
     });
   };
 
+  const emitMatchStart = (socketId: string, match: MatchRecord, yourSide: 'p1' | 'p2') => {
+    const socket = io.sockets.sockets.get(socketId);
+    if (!socket) return;
+    emitMatchStateToSocket(socket, match, yourSide);
+  };
+
   const matchManager = new MatchManager({
     onEvents: (matchId, events, state, turnDeadline) => {
+      if (!matchManager.getMatch(matchId)) return;
       io.to(matchId).emit('match:events', {
         matchId,
         events,
@@ -102,6 +140,7 @@ export function registerSocketHandlers(
           mode: match.mode,
           winnerSide: match.state.winner,
           turns: match.state.turn,
+          pveStage: match.pveStage,
           p1UserId: match.participants.p1.dbUserId,
           p2UserId: match.participants.p2.dbUserId,
           p1Name: match.participants.p1.username,
@@ -113,6 +152,27 @@ export function registerSocketHandlers(
         }
         if (rewards.p2Reward && match.playerSockets.p2) {
           io.to(match.playerSockets.p2).emit('match:reward', rewards.p2Reward);
+        }
+
+        const isRankedMode = match.mode === 'pvp' || match.mode === 'bot';
+        for (const side of ['p1', 'p2'] as const) {
+          const dbUserId = match.participants[side].dbUserId;
+          if (!dbUserId) continue;
+          const won = match.state.winner === side;
+
+          if (deps.questService) {
+            await deps.questService.recordMatchStats(dbUserId, {
+              won,
+              mode: match.mode,
+              ultimatesCast: match.stats[side].ultimatesCast,
+              damageDealt: match.stats[side].damageDealt,
+            });
+          }
+
+          if (deps.battlePassService && isRankedMode) {
+            const xpGain = won ? SEASON_PASS_CATALOG.pvpWinXp : SEASON_PASS_CATALOG.pvpLossXp;
+            await deps.battlePassService.addXp(dbUserId, xpGain);
+          }
         }
       } catch (err) {
         console.error('[MatchReward Error]', err);
@@ -212,6 +272,7 @@ export function registerSocketHandlers(
     username: string;
     trophies: number;
     totalMatchesPlayed: number;
+    pveMaxStageUnlocked: number;
     team: TeamMemberSelection[];
   }> => {
     if (!socket.data.dbUserId) {
@@ -219,6 +280,7 @@ export function registerSocketHandlers(
         username: socket.data.username ?? 'مهمان',
         trophies: 0,
         totalMatchesPlayed: 0,
+        pveMaxStageUnlocked: 1,
         team: fallbackTeam ?? [],
       };
     }
@@ -238,11 +300,19 @@ export function registerSocketHandlers(
       username: profile.username,
       trophies: profile.trophies,
       totalMatchesPlayed: profile.totalMatchesPlayed,
+      pveMaxStageUnlocked: profile.pveMaxStageUnlocked,
       team: serverDeck.length === 3 ? serverDeck : (fallbackTeam ?? []),
     };
   };
 
   io.on('connection', (socket: ArenaSocket) => {
+    // بازیابی خودکار اتصال (Auto-Reconnect) در صورت وجود مسابقه فعال برای userId
+    const reconnected = matchManager.reconnectPlayer(socket.data.userId, socket.id);
+    if (reconnected) {
+      emitMatchStateToSocket(socket, reconnected.match, reconnected.side, {
+        reconnected: true,
+      });
+    }
     /** ورود به صف مچ‌میکینگ PvP (۷۰٪ کاپ + ۳۰٪ مجموع لول تیم، فالبک ۱۰ ثانیه‌ای به ربات فارسی) */
     socket.on('match:find', async (payload, ack) => {
       try {
@@ -381,17 +451,101 @@ export function registerSocketHandlers(
       ack?.({ ok: true });
     });
 
-    /** ارسال ایموت */
+    /** شروع مرحله برج چالش (PvE) */
+    socket.on('match:start_pve', async (payload, ack) => {
+      try {
+        if (!socket.data.dbUserId) {
+          socket.emit('match:error', {
+            code: 'UNAUTHORIZED',
+            messageFa: ERROR_MESSAGES_FA.UNAUTHORIZED,
+          });
+          ack?.({ ok: false, error: 'UNAUTHORIZED' });
+          return;
+        }
+
+        const stageNumber = Number(payload?.stage);
+        const stageDef = PVE_STAGE_BY_NUMBER.get(stageNumber);
+        if (!stageDef) {
+          socket.emit('match:error', {
+            code: 'PVE_STAGE_NOT_FOUND',
+            messageFa: ERROR_MESSAGES_FA.PVE_STAGE_NOT_FOUND,
+          });
+          ack?.({ ok: false, error: 'PVE_STAGE_NOT_FOUND' });
+          return;
+        }
+
+        const userInfo = await loadAuthorizedTeam(socket, payload?.team);
+        if (stageDef.stage > userInfo.pveMaxStageUnlocked) {
+          socket.emit('match:error', {
+            code: 'PVE_STAGE_LOCKED',
+            messageFa: ERROR_MESSAGES_FA.PVE_STAGE_LOCKED,
+          });
+          ack?.({ ok: false, error: 'PVE_STAGE_LOCKED' });
+          return;
+        }
+
+        matchmaking.cancel(socket.id);
+        const { match } = matchManager.createPveMatch(
+          socket.id,
+          socket.data.userId,
+          userInfo.team,
+          stageDef,
+          {
+            dbUserId: userInfo.dbUserId,
+            userId: socket.data.userId,
+            username: userInfo.username,
+            trophies: userInfo.trophies,
+          },
+        );
+
+        emitMatchStart(socket.id, match, 'p1');
+        ack?.({ ok: true, data: { matchId: match.matchId, stage: stageDef.stage } });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'UNKNOWN_ERROR';
+        socket.emit('match:error', {
+          code: 'START_PVE_FAILED',
+          messageFa: 'خطا در شروع مرحله برج چالش.',
+        });
+        ack?.({ ok: false, error: message });
+      }
+    });
+
+    /** ارسال ایموت و کری‌خوانی با کول‌داون ۳ ثانیه‌ای برای جلوگیری از اسپم */
     socket.on('match:emote', (payload) => {
       const side = socket.data.side;
       if (!payload?.matchId || !side || socket.data.matchId !== payload.matchId) return;
+      if (!VALID_EMOTE_IDS.has(payload.emoteId)) return;
+
+      const now = Date.now();
+      const cooldownKey = `${payload.matchId}:${side}`;
+      const lastSentAt = emoteCooldowns.get(cooldownKey) ?? 0;
+      if (now - lastSentAt < EMOTE_COOLDOWN_MS) return;
+
+      emoteCooldowns.set(cooldownKey, now);
 
       io.to(payload.matchId).emit('match:emote', {
         matchId: payload.matchId,
         side,
         emoteId: payload.emoteId,
-        timestamp: Date.now(),
+        timestamp: now,
       });
+    });
+
+    /** خروج از مسابقه (بستن فوری اتاق تمرینی و پاک‌سازی کامل تایمرها) */
+    socket.on('match:leave', (payload, ack) => {
+      matchmaking.cancel(socket.id);
+      const targetMatchId = payload?.matchId ?? socket.data.matchId;
+      matchManager.handlePlayerLeave(socket.id, targetMatchId);
+
+      if (targetMatchId) {
+        socket.leave(targetMatchId);
+      }
+      if (socket.data.matchId === targetMatchId || !payload?.matchId) {
+        socket.data.matchId = undefined;
+        socket.data.side = undefined;
+      }
+
+      ack?.({ ok: true });
     });
 
     socket.on('disconnect', () => {

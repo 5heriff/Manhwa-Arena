@@ -15,6 +15,7 @@ export interface BotTurnRunnerOptions {
   executeAction: (action: CombatActionInput) => boolean;
   endTurn: () => void;
   isCancelled?: () => boolean;
+  signal?: AbortSignal;
   minDelayMs?: number;
   maxDelayMs?: number;
 }
@@ -111,12 +112,15 @@ export class BotAI {
   public async runTurn(options: BotTurnRunnerOptions): Promise<void> {
     const minDelay = options.minDelayMs ?? DEFAULT_MIN_DELAY_MS;
     const maxDelay = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
-    const isCancelled = options.isCancelled ?? (() => false);
+    const signal = options.signal;
+    const isCancelled = () =>
+      Boolean(signal?.aborted) || (options.isCancelled ? options.isCancelled() : false);
 
     let actionsTaken = 0;
 
     while (actionsTaken < MAX_ACTIONS_PER_TURN) {
-      await this.delay(this.randomDelay(minDelay, maxDelay));
+      if (isCancelled()) return;
+      await this.delay(this.randomDelay(minDelay, maxDelay), signal);
       if (isCancelled()) return;
 
       const state = options.getState();
@@ -139,7 +143,7 @@ export class BotAI {
     if (isCancelled()) return;
     const finalState = options.getState();
     if (finalState && !finalState.winner && finalState.activeSide === options.botSide) {
-      await this.delay(500);
+      await this.delay(500, signal);
       if (isCancelled()) return;
       const checkAgain = options.getState();
       if (checkAgain && !checkAgain.winner && checkAgain.activeSide === options.botSide) {
@@ -307,7 +311,18 @@ export class BotAI {
     return Math.floor(minMs + Math.random() * (maxMs - minMs));
   }
 
-  private delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  private delay(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+      const onAbort = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 }

@@ -14,10 +14,16 @@ import type {
   ServerToClientEvents,
   SocketData,
 } from '@manhwa-arena/shared';
+import { MockAdProvider } from './adapters/ads/index.js';
 import { MockAuthProvider } from './adapters/auth/index.js';
 import { MockWalletProvider } from './adapters/wallet/index.js';
 import { registerApiRoutes } from './routes/api.js';
+import { AdRewardService } from './services/AdRewardService.js';
+import { BattlePassService } from './services/BattlePassService.js';
 import { EconomyService } from './services/EconomyService.js';
+import { LeagueService } from './services/LeagueService.js';
+import { QuestService } from './services/QuestService.js';
+import { ShopService } from './services/ShopService.js';
 import { disconnectPrisma, prisma } from './services/prisma.js';
 import { redisService } from './services/redis.js';
 import { registerSocketHandlers } from './socket/handlers.js';
@@ -38,7 +44,17 @@ async function bootstrap() {
   // آداپتورهای جداشده برای جایگزینی آینده با Kronko
   const authProvider = new MockAuthProvider();
   const walletProvider = new MockWalletProvider(prisma);
+  const adProvider = new MockAdProvider({ durationSec: 5 });
   const economyService = new EconomyService(prisma, walletProvider);
+  const leagueService = new LeagueService(prisma, walletProvider, economyService);
+  const battlePassService = new BattlePassService(prisma, walletProvider, economyService);
+  const questService = new QuestService(prisma, walletProvider, battlePassService, economyService);
+  const shopService = new ShopService(prisma, walletProvider, economyService);
+  const adRewardService = new AdRewardService(prisma, adProvider, walletProvider, economyService);
+
+  economyService.setOnCharacterUpgraded(async (userId) => {
+    await questService.recordCardUpgrade(userId);
+  });
 
   redisService.connect();
 
@@ -53,6 +69,11 @@ async function bootstrap() {
     prisma,
     authProvider,
     economyService,
+    leagueService,
+    questService,
+    battlePassService,
+    shopService,
+    adRewardService,
   });
 
   const io = new Server<
@@ -72,6 +93,8 @@ async function bootstrap() {
     prisma,
     authProvider,
     economyService,
+    questService,
+    battlePassService,
     redis: redisService,
   });
 

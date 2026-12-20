@@ -14,19 +14,86 @@ model User {
   trophies           Int      @default(0)
   gold               Int      @default(500)
   crystals           Int      @default(100)
-  chestCycleIndex    Int      @default(0)
-  totalMatchesPlayed Int      @default(0)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  chestCycleIndex     Int      @default(0)
+  totalMatchesPlayed     Int       @default(0)
+  pveMaxStageUnlocked    Int       @default(1)
+  claimedLeagueIds       Json      @default("[]")
+  equippedFrameId        String    @default("frame_default")
+  equippedStickerIds     Json      @default("[\"arise\",\"smile\",\"taunt\",\"shock\",\"respect\",\"gg\"]")
+  dailyOfferSeed         String?
+  claimedDailyOfferSlots Json      @default("[]")
+  adViewsToday           Int       @default(0)
+  adLastResetDate        String?
+  lastAdWatchedAt        DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
-  characters   UserCharacter[]
-  deck         UserDeck[]
-  chests       UserChest[]
-  transactions Transaction[]
-  matchesAsP1  MatchLog[]      @relation("MatchPlayer1")
-  matchesAsP2  MatchLog[]      @relation("MatchPlayer2")
+  characters         UserCharacter[]
+  deck               UserDeck[]
+  chests             UserChest[]
+  transactions       Transaction[]
+  dailyQuests        DailyQuest[]
+  seasonPassProgress SeasonPassProgress[]
+  cosmetics          UserCosmetic[]
+  matchesAsP1        MatchLog[]           @relation("MatchPlayer1")
+  matchesAsP2        MatchLog[]           @relation("MatchPlayer2")
 
   @@index([trophies])
+}
+
+model SystemConfig {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model UserCosmetic {
+  id         String   @id @default(cuid())
+  userId     String
+  cosmeticId String
+  category   String // frame | sticker
+  unlockedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cosmeticId])
+  @@index([userId])
+}
+
+model DailyQuest {
+  id           String   @id @default(cuid())
+  userId       String
+  questType    String // WIN_MATCHES | CAST_ULTIMATES | DEAL_DAMAGE | UPGRADE_CARD | PLAY_PVE
+  targetValue  Int
+  progress     Int      @default(0)
+  rewardGold   Int
+  rewardPassXp Int
+  claimed      Boolean  @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([userId, claimed])
+}
+
+model SeasonPassProgress {
+  id                  String   @id @default(cuid())
+  userId              String
+  seasonId            String   @default("season_1")
+  xp                  Int      @default(0)
+  isPremium           Boolean  @default(false)
+  claimedFreeTiers    Json     @default("[]")
+  claimedPremiumTiers Json     @default("[]")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seasonId])
+  @@index([userId])
 }
 
 model UserCharacter {

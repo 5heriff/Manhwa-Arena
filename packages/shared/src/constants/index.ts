@@ -10,6 +10,10 @@ export const CHEST_CYCLE_LENGTH = 50;
 export const MATCHMAKING_BOT_FALLBACK_MS = 10_000;
 export const MATCHMAKING_NEW_PLAYER_BOT_THRESHOLD = 3;
 
+export const EMOTE_COOLDOWN_MS = 3_000;
+export const EMOTE_DISPLAY_MS = 2_500;
+export const RECONNECT_GRACE_MS = 60_000;
+
 export const CHEST_DURATIONS_SEC = {
   silver: 2 * 60 * 60,     // 2 hours (7200s)
   gold: 6 * 60 * 60,       // 6 hours (21600s)
@@ -41,3 +45,5 @@ export const STAT_LABELS_FA = {
 
 export const DEFAULT_USER_STARTING_GOLD = 500;
 export const DEFAULT_USER_STARTING_CRYSTALS = 100;
+export const DEFAULT_PVE_MAX_STAGE_UNLOCKED = 1;
+export const PVE_TOTAL_STAGES = 5;

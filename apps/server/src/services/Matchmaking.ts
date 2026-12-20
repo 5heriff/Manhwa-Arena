@@ -77,20 +77,24 @@ export function buildLevelMatchedBot(
       ? Math.round(playerTeam.reduce((sum, m) => sum + m.level, 0) / playerTeam.length)
       : 1;
 
-  // برای بازیکنان تازه‌کار بیشتر از کاراکترهای معمولی و نادر استفاده کن تا نبرد متعادل باشد
+  // فقط کاراکترهایی انتخاب می‌شوند که startLevel آن‌ها از میانگین لول بازیکن بالاتر نباشد
+  // (مثلاً برای تیم لول ۱، فقط کاراکترهای معمولی لول ۱ انتخاب می‌شوند تا ربات OP نشود)
+  const eligible = CHARACTERS.filter(
+    (c) => CHARACTERS_CATALOG.rarities[c.rarity].startLevel <= avgPlayerLevel,
+  );
   const pool =
-    avgPlayerLevel <= 2
-      ? CHARACTERS.filter((c) => c.rarity === 'common' || c.rarity === 'rare')
-      : [...CHARACTERS];
+    eligible.length >= TEAM_SIZE
+      ? eligible
+      : CHARACTERS.filter((c) => c.rarity === 'common');
 
   const shuffled = [...pool].sort(() => rng() - 0.5);
   const picked = shuffled.slice(0, TEAM_SIZE);
 
   const team: TeamMemberSelection[] = picked.map((def) => {
     const rarity = CHARACTERS_CATALOG.rarities[def.rarity];
-    const jitter = Math.floor(rng() * 3) - 1; // -1..+1
+    const jitter = avgPlayerLevel <= 1 ? 0 : Math.floor(rng() * 3) - 1; // برای لول ۱ بدون نوسان، برای بقیه -1..+1
     const desiredLevel = Math.max(1, avgPlayerLevel + jitter);
-    const clampedLevel = Math.max(rarity.startLevel, Math.min(rarity.maxLevel, desiredLevel));
+    const clampedLevel = Math.max(1, Math.min(rarity.maxLevel, desiredLevel));
     return {
       characterId: def.id,
       level: clampedLevel,

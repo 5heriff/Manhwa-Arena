@@ -3,7 +3,7 @@ import type { SynergyStat } from './catalog.js';
 
 export type ChestType = 'silver' | 'gold' | 'epic' | 'legendary';
 export type ChestStatus = 'locked' | 'unlocking' | 'ready';
-export type MatchMode = 'pvp' | 'bot' | 'practice';
+export type MatchMode = 'pvp' | 'bot' | 'practice' | 'pve';
 export type WalletCurrency = 'gold' | 'crystals' | 'toman_mock';
 
 export interface UserCharacterDTO {
@@ -35,6 +35,35 @@ export interface TeamSynergyDTO {
   bonusPercent: number;
 }
 
+export interface PveStageEnemyDef {
+  characterId: string;
+  level: number;
+}
+
+export interface PveStageRewardDef {
+  gold: number;
+  crystals?: number;
+  chestType?: ChestType;
+}
+
+export interface PveStageDef {
+  stage: number;
+  id: string;
+  titleFa: string;
+  subtitleFa: string;
+  descriptionFa: string;
+  enemyNameFa: string;
+  enemyLevel: number;
+  isBoss: boolean;
+  enemies: PveStageEnemyDef[];
+  rewards: PveStageRewardDef;
+}
+
+export interface PveStagesCatalog {
+  version: string;
+  stages: PveStageDef[];
+}
+
 export interface UserProfileDTO {
   id: string;
   externalId: string;
@@ -44,6 +73,9 @@ export interface UserProfileDTO {
   crystals: number;
   chestCycleIndex: number;
   totalMatchesPlayed: number;
+  pveMaxStageUnlocked: number;
+  equippedFrameId?: string;
+  equippedStickerIds?: string[];
   characters: UserCharacterDTO[];
   deck: string[]; // 3 characterIds ordered by slotIndex
   chests: UserChestDTO[];
@@ -75,6 +107,8 @@ export interface MatchRewardDTO {
   newTrophies: number;
   goldEarned: number;
   newGold: number;
+  crystalsEarned?: number;
+  newCrystals?: number;
   chestAwarded: {
     slotIndex: number;
     chestType: ChestType;
@@ -83,6 +117,9 @@ export interface MatchRewardDTO {
   chestSlotsFull: boolean;
   totalMatchesPlayed: number;
   chestCycleIndex: number;
+  pveStage?: number;
+  pveMaxStageUnlocked?: number;
+  pveStageUnlockedNext?: boolean;
 }
 
 export interface ShopItemDTO {
