@@ -4,6 +4,7 @@ import {
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { getChestImageUrl } from '../../utils/assets';
+import { formatFaNumber, toFaDigits } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
 import { GameButton, GameIcon } from '../game-ui';
@@ -31,8 +32,11 @@ function formatDuration(totalSec: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  const raw =
+    h > 0
+      ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  return toFaDigits(raw);
 }
 
 const SOCKET_CLIP =
@@ -209,7 +213,7 @@ export function LobbyChestSlot({
               >
                 <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
                   <GameIcon name="crystal" className="h-2.5 w-2.5 shrink-0 text-[#38BDF8]" />
-                  <span className="game-num">{instantCost}</span>
+                  <span className="game-num">{formatFaNumber(instantCost)}</span>
                 </span>
               </GameButton>
               {adStatus?.enabled && adStatus.remainingToday > 0 && (
@@ -221,7 +225,7 @@ export function LobbyChestSlot({
                     void startAd('reduce_chest_time', slotIdx);
                   }}
                   title="کاهش زمان با تبلیغ"
-                  className="shrink-0 h-[24px] px-2 bg-[#11151E] border border-[#262F42] text-[8.5px] font-bold text-[#10B981] hover:border-[#10B981]/60 hover:text-[#ECFDF5] cursor-pointer disabled:opacity-45 whitespace-nowrap transition-colors"
+                  className="shrink-0 h-[24px] px-2 bg-[#11151E] border border-[#262F42] text-[8.5px] font-bold text-[#10B981] hover:border-[#10B981]/60 hover:text-[#ECFDF5] active:scale-[0.97] cursor-pointer disabled:opacity-45 whitespace-nowrap transition-[transform,background-color,border-color]"
                 >
                   تبلیغ
                 </button>
@@ -248,11 +252,11 @@ export function LobbyChestSlot({
                   soundManager.playSfx('ui_click');
                   onOpenChest(slotIdx, true);
                 }}
-                className="shrink-0 h-[24px] px-1.5 bg-[#0F1D2E] border border-[#38BDF8]/40 text-[9.5px] game-num text-[#E0F2FE] hover:border-[#38BDF8] cursor-pointer active:translate-y-[1px] transition-colors whitespace-nowrap"
+                className="shrink-0 h-[24px] px-1.5 bg-[#0F1D2E] border border-[#38BDF8]/40 text-[9.5px] game-num text-[#E0F2FE] hover:border-[#38BDF8] cursor-pointer active:scale-[0.97] transition-[transform,background-color,border-color] whitespace-nowrap"
               >
                 <span className="inline-flex items-center gap-0.5">
                   <GameIcon name="crystal" className="h-2.5 w-2.5 shrink-0 text-[#38BDF8]" />
-                  <span>{instantCost}</span>
+                  <span>{formatFaNumber(instantCost)}</span>
                 </span>
               </button>
             </>

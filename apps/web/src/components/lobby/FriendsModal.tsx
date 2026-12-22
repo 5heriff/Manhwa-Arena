@@ -136,7 +136,7 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
   return (
     <ConsolePageShell
       title="دوستان و نبرد دوستانه"
-      ghostTitle="FRIENDS"
+      ghostTitle="دوستان"
       icon={<GameIcon name="users" className="h-5 w-5 text-[#E6A83A]" />}
       subtitle={
         <span className="px-2 py-0.5 bg-[#0F1D2E] border border-[#38BDF8]/45 text-[10px] font-bold text-[#38BDF8]">

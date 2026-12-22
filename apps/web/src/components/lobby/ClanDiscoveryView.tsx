@@ -10,6 +10,7 @@ import {
 } from '@manhwa-arena/shared';
 import { openClanProfile } from '../../store/clanInspectStore';
 import { useClanStore } from '../../store/clanStore';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { ClanBadge, GameButton, GameIcon } from '../game-ui';
 
@@ -70,64 +71,76 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
   return (
     <div className="flex flex-col h-full min-h-0 gap-2.5">
       {/* تب‌های جستجوی کلن / ساخت کلن جدید */}
-      <div className="shrink-0 flex items-center gap-2">
-        <GameButton
-          variant={tab === 'search' ? 'gold' : 'stone'}
-          size="sm"
-          onClick={() => {
-            soundManager.playSfx('ui_click');
-            setTab('search');
-          }}
-        >
-          <GameIcon name="search" className="h-4 w-4" />
-          <span>جستجوی کلن</span>
-        </GameButton>
+      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-[#262F42] bg-[#0D111A] px-2 h-[38px]">
+        <div className="flex items-stretch h-full gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playSfx('ui_click');
+              setTab('search');
+            }}
+            className={[
+              'inline-flex items-center gap-1.5 px-3 text-[11px] font-bold border-b-2 transition-colors cursor-pointer',
+              tab === 'search'
+                ? 'border-[#E6A83A] text-[#F1EFEA]'
+                : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+            ].join(' ')}
+          >
+            <GameIcon name="search" className={`h-3.5 w-3.5 ${tab === 'search' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
+            <span>جستجوی کلن</span>
+          </button>
 
-        <GameButton
-          variant={tab === 'create' ? 'emerald' : 'stone'}
-          size="sm"
-          onClick={() => {
-            soundManager.playSfx('ui_click');
-            setTab('create');
-          }}
-        >
-          <GameIcon name="plus" className="h-4 w-4" />
-          <span>ساخت کلن جدید</span>
-        </GameButton>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playSfx('ui_click');
+              setTab('create');
+            }}
+            className={[
+              'inline-flex items-center gap-1.5 px-3 text-[11px] font-bold border-b-2 transition-colors cursor-pointer',
+              tab === 'create'
+                ? 'border-[#E6A83A] text-[#F1EFEA]'
+                : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+            ].join(' ')}
+          >
+            <GameIcon name="plus" className={`h-3.5 w-3.5 ${tab === 'create' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
+            <span>ساخت کلن جدید</span>
+          </button>
+        </div>
 
-        <div className="mr-auto text-[10px] font-bold text-amber-100/75 flex items-center gap-1.5">
-          <GameIcon name="users" className="h-3.5 w-3.5" />
+        <div className="text-[10px] font-medium text-[#96A0B5] flex items-center gap-1.5">
+          <GameIcon name="users" className="h-3.5 w-3.5 text-[#647087]" />
           <span>شما هنوز عضو کلنی نیستید</span>
         </div>
       </div>
 
       {tab === 'search' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-2">
+        <div key="search" className="ui-tab-fade flex-1 min-h-0 flex flex-col gap-2">
           {/* بخش دعوت‌نامه‌های کلن دریافتی */}
           {invites.length > 0 && (
-            <div className="shrink-0 rounded-xl border border-violet-400/40 bg-violet-950/35 p-2 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-black text-violet-200">
-                <GameIcon name="scroll" className="h-3.5 w-3.5" />
-                <span>دعوت‌نامه‌های کلن ({invites.length.toLocaleString('fa-IR')})</span>
+            <div className="shrink-0 border border-[#38BDF8]/40 border-r-2 border-r-[#38BDF8] bg-[#11151E] p-2.5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#38BDF8]">
+                <GameIcon name="scroll" className="h-3.5 w-3.5 text-[#38BDF8]" />
+                <span>دعوت‌نامه‌های کلن ({formatFaNumber(invites.length)})</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-[116px] overflow-y-auto scroll-contain">
                 {invites.map((inv) => (
                   <div
                     key={inv.id}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[#0d0c16]/90 border border-violet-400/30 px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 bg-[#090B10] border border-[#262F42] px-2.5 py-1.5"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <ClanBadge badgeId={inv.clanBadgeId} sizeClass="h-9 w-9" iconClass="h-4 w-4" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1">
-                          <span className="text-[11px] font-black text-amber-100 truncate">
+                          <span className="text-[11px] font-bold text-[#F1EFEA] truncate">
                             {inv.clanName}
                           </span>
-                          <span dir="ltr" className="text-[9px] font-mono text-violet-200">
+                          <span dir="ltr" className="text-[9px] latin-code text-[#96A0B5]">
                             [{inv.clanTag}]
                           </span>
                         </div>
-                        <div className="text-[9.5px] text-neutral-300 truncate">
+                        <div className="text-[9.5px] text-[#96A0B5] truncate">
                           دعوت از: {inv.inviterUsername}
                         </div>
                       </div>
@@ -170,10 +183,10 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جستجو بر اساس نام یا تگ انگلیسی کلن..."
-              className="flex-1 h-9 px-3 rounded-lg bg-[#0d0c16] border border-amber-500/35 text-xs text-amber-50 placeholder:text-neutral-500 focus:outline-none focus:border-amber-400"
+              className="flex-1 h-9 px-3 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none focus:border-[#E6A83A]"
             />
-            <GameButton type="submit" variant="arcane" size="sm" disabled={isLoading}>
-              <GameIcon name="search" className="h-4 w-4" />
+            <GameButton type="submit" variant="arcane" size="sm" disabled={isLoading} className="h-9">
+              <GameIcon name="search" className="h-4 w-4 text-[#38BDF8]" />
               <span>جستجو</span>
             </GameButton>
           </form>
@@ -200,11 +213,7 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
               return (
                 <div
                   key={clan.id}
-                  className="p-2.5 bg-[#151423]/92 border border-amber-500/25 flex items-center gap-2.5"
-                  style={{
-                    clipPath:
-                      'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-                  }}
+                  className="p-2.5 bg-[#11151E] border border-[#262F42] hover:border-[#38445C] transition-colors flex items-center gap-2.5"
                 >
                   <button
                     type="button"
@@ -219,35 +228,35 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-black text-amber-100 group-hover:text-amber-300 truncate game-title-stroke transition-colors">
+                        <span className="text-xs font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] truncate transition-colors">
                           {clan.name}
                         </span>
                         <span
                           dir="ltr"
-                          className="text-[9px] font-black px-1.5 py-[1px] rounded bg-violet-950/90 border border-violet-400/45 text-violet-200 shrink-0"
+                          className="text-[9px] font-bold latin-code px-1.5 py-[1px] bg-[#181E2B] border border-[#38445C] text-[#96A0B5] shrink-0"
                         >
                           [{clan.tag}]
                         </span>
                       </div>
 
                       {clan.description && (
-                        <p className="text-[10px] text-neutral-300/85 truncate mt-0.5">
+                        <p className="text-[10px] text-[#96A0B5] truncate mt-0.5">
                           {clan.description}
                         </p>
                       )}
 
                       <div className="flex items-center gap-3 mt-1 text-[10px] font-bold">
-                        <span className="inline-flex items-center gap-1 text-amber-300 game-num">
-                          <GameIcon name="trophy" className="h-3.5 w-3.5" />
-                          {clan.totalTrophies.toLocaleString('fa-IR')}
+                        <span className="inline-flex items-center gap-1 text-[#E6A83A] game-num">
+                          <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                          {formatFaNumber(clan.totalTrophies)}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-sky-200 game-num">
-                          <GameIcon name="users" className="h-3.5 w-3.5" />
-                          {clan.memberCount}/{clan.maxMembers}
+                        <span className="inline-flex items-center gap-1 text-[#38BDF8] game-num">
+                          <GameIcon name="users" className="h-3.5 w-3.5 text-[#38BDF8]" />
+                          {formatFaNumber(clan.memberCount)}/{formatFaNumber(clan.maxMembers)}
                         </span>
                         {clan.minTrophies > 0 && (
-                          <span className="text-neutral-400 game-num">
-                            حداقل {clan.minTrophies.toLocaleString('fa-IR')} کاپ
+                          <span className="text-[#647087] game-num">
+                            حداقل {formatFaNumber(clan.minTrophies)} کاپ
                           </span>
                         )}
                       </div>
@@ -284,13 +293,13 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleCreate} className="flex-1 min-h-0 grid grid-cols-2 gap-3">
+        <form key="create" onSubmit={handleCreate} className="ui-tab-fade flex-1 min-h-0 grid grid-cols-2 gap-3">
           {/* ستون راست: مشخصات کلن */}
-          <div className="flex flex-col gap-2.5 bg-[#12111e]/85 border border-amber-500/20 rounded-xl p-3">
+          <div className="flex flex-col gap-2.5 bg-[#11151E] border border-[#262F42] p-3">
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
-                <label className="block text-[10px] font-black text-amber-200 mb-1">
-                  نام کلن ({CLAN_NAME_MIN_LEN} تا {CLAN_NAME_MAX_LEN} کاراکتر)
+                <label className="block text-[10px] font-bold text-[#96A0B5] mb-1">
+                  نام کلن ({formatFaNumber(CLAN_NAME_MIN_LEN)} تا {formatFaNumber(CLAN_NAME_MAX_LEN)} کاراکتر)
                 </label>
                 <input
                   type="text"
@@ -300,13 +309,13 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="مثلاً: ارتش سایه‌ها"
-                  className="w-full h-9 px-3 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-amber-50 focus:outline-none focus:border-amber-400"
+                  className="w-full h-9 px-3 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] focus:outline-none focus:border-[#E6A83A]"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-black text-amber-200 mb-1">
-                  تگ ({CLAN_TAG_MIN_LEN}-{CLAN_TAG_MAX_LEN} حرف)
+                <label className="block text-[10px] font-bold text-[#96A0B5] mb-1">
+                  تگ ({formatFaNumber(CLAN_TAG_MIN_LEN)}-{formatFaNumber(CLAN_TAG_MAX_LEN)} حرف)
                 </label>
                 <input
                   type="text"
@@ -317,13 +326,13 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                   value={tag}
                   onChange={(e) => setTag(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())}
                   placeholder="SHDW"
-                  className="w-full h-9 px-2.5 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-center font-black tracking-widest text-violet-200 uppercase focus:outline-none focus:border-amber-400"
+                  className="w-full h-9 px-2.5 bg-[#090B10] border border-[#262F42] text-xs text-center font-bold tracking-widest latin-code text-[#38BDF8] uppercase focus:outline-none focus:border-[#E6A83A]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-amber-200 mb-1">
+              <label className="block text-[10px] font-bold text-[#96A0B5] mb-1">
                 توضیحات کوتاه (اختیاری)
               </label>
               <textarea
@@ -332,13 +341,13 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="قوانین یا شعار کلن شما..."
-                className="w-full px-3 py-2 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-amber-50 resize-none focus:outline-none focus:border-amber-400"
+                className="w-full px-3 py-2 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] resize-none focus:outline-none focus:border-[#E6A83A]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 items-end">
               <div>
-                <label className="block text-[10px] font-black text-amber-200 mb-1">
+                <label className="block text-[10px] font-bold text-[#96A0B5] mb-1">
                   حداقل کاپ ورودی
                 </label>
                 <input
@@ -348,19 +357,19 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                   step={50}
                   value={minTrophies}
                   onChange={(e) => setMinTrophies(Number(e.target.value))}
-                  className="w-full h-9 px-3 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-amber-200 game-num focus:outline-none focus:border-amber-400"
+                  className="w-full h-9 px-3 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] game-num focus:outline-none focus:border-[#E6A83A]"
                 />
               </div>
 
-              <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-[#09080f] border border-amber-500/25">
+              <div className="flex items-center gap-2 h-9 px-3 bg-[#090B10] border border-[#262F42]">
                 <input
                   id="clan-open-toggle"
                   type="checkbox"
                   checked={isOpen}
                   onChange={(e) => setIsOpen(e.target.checked)}
-                  className="accent-emerald-500 h-4 w-4 cursor-pointer"
+                  className="accent-[#10B981] h-4 w-4 cursor-pointer"
                 />
-                <label htmlFor="clan-open-toggle" className="text-[11px] font-bold text-neutral-200 cursor-pointer">
+                <label htmlFor="clan-open-toggle" className="text-[11px] font-bold text-[#F1EFEA] cursor-pointer">
                   عضویت آزاد (باز)
                 </label>
               </div>
@@ -368,7 +377,7 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
           </div>
 
           {/* ستون چپ: انتخاب نشان کلن و دکمه پرداخت */}
-          <div className="flex flex-col justify-between bg-[#12111e]/85 border border-amber-500/20 rounded-xl p-3">
+          <div className="flex flex-col justify-between bg-[#11151E] border border-[#262F42] p-3">
             <div>
               <div className="flex items-center gap-2 mb-2.5">
                 <ClanBadge badgeId={badgeId} sizeClass="h-12 w-12" iconClass="h-6 w-6" />

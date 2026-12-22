@@ -200,14 +200,7 @@
   will-change: transform, opacity;
 }
 
-/* کنتراست بالای آیکون‌های داخل دکمه‌های رنگی و برنجی */
-.game-btn-colored-content .game-icon {
-  color: inherit;
-}
-
-.game-btn-gold-content .game-icon {
-  color: #1A1002;
-}
+/* (حذف قانون color: inherit از آیکون‌های دکمه رنگی تا رنگ اصلی آیکون‌ها مثل سکه و کریستال حفظ شود) */
 
 /* ===== حذف اسکرول‌بار زشت مرورگر و جایگزینی با اسکرول‌بار ظریف بازی ===== */
 .game-scroll {
@@ -815,10 +808,10 @@
 
 @keyframes idle-breath {
   0%, 100% {
-    transform: scaleY(1);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: scaleY(1.015);
+    transform: translate3d(0, -3px, 0);
   }
 }
 
@@ -2191,4 +2184,170 @@
 .sticker-hover-only.sticker-active .sticker-tear-drop,
 .sticker-hover-only.sticker-active .sticker-flame-item {
   animation-play-state: running;
+}
+
+/* =====================================================================
+   سیستم انیمیشن‌های روان و سبک ۶۰ FPS (GPU-only: فقط transform و opacity)
+   ===================================================================== */
+@keyframes ui-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vs-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ui-modal-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ui-tab-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vs-card-right {
+  from {
+    transform: translate3d(48px, 0, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes vs-card-left {
+  from {
+    transform: translate3d(-48px, 0, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes vs-badge-slam {
+  from {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes arena-stage-enter {
+  from {
+    opacity: 0;
+    transform: scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ui-search-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.ui-backdrop-in {
+  animation: ui-backdrop-in 160ms ease-out both;
+}
+
+.vs-backdrop-out {
+  animation: vs-backdrop-out 200ms ease-in forwards;
+}
+
+.ui-page-in {
+  animation: ui-page-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ui-modal-pop {
+  animation: ui-modal-pop 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ui-tab-fade {
+  animation: ui-tab-fade 150ms ease-out both;
+}
+
+.vs-card-right {
+  animation: vs-card-right 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vs-card-left {
+  animation: vs-card-left 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vs-badge-slam {
+  animation: vs-badge-slam 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.arena-stage-enter {
+  animation: arena-stage-enter 280ms ease-out both;
+}
+
+.ui-search-ring {
+  animation: ui-search-ring 1.5s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-backdrop-in,
+  .vs-backdrop-out,
+  .ui-page-in,
+  .ui-modal-pop,
+  .ui-tab-fade,
+  .vs-card-right,
+  .vs-card-left,
+  .vs-badge-slam,
+  .arena-stage-enter,
+  .ui-search-ring,
+  .brass-sheen::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }

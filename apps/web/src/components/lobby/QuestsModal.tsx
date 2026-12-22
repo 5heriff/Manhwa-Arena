@@ -30,7 +30,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
   return (
     <ConsolePageShell
       title="مأموریت‌های روزانه"
-      ghostTitle="QUESTS"
+      ghostTitle="مأموریت"
       icon={<GameIcon name="scroll" className="h-5 w-5 text-[#E6A83A]" />}
       subtitle={
         totalCount > 0 ? (
@@ -60,7 +60,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
                     {formatFaNumber(claimableCount)} جایزه آماده دریافت است
                   </span>
                 ) : (
-                  'با تکمیل مأموریت‌ها سکه و XP گذرنامه فصل دریافت کنید'
+                  'با تکمیل مأموریت‌ها سکه و امتیاز گذرنامه فصل دریافت کنید'
                 )}
               </div>
             </div>
@@ -270,7 +270,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
                       <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10.5px]">
                         <span className="inline-flex items-center gap-1 text-[#96A0B5]">
                           <GameIcon name="star" className="h-3.5 w-3.5 text-[#38BDF8]" />
-                          <span>XP</span>
+                          <span>امتیاز فصل</span>
                         </span>
                         <span className="game-num text-[#E0F2FE]">
                           +{formatFaNumber(q.rewardPassXp)}

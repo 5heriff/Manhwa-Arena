@@ -5,6 +5,7 @@ import {
   type UserCharacterDTO,
 } from '@manhwa-arena/shared';
 import { getCharacterStandUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { FACTION_VISUALS } from '../arena/constants';
 import { SmartImage } from '../common/SmartImage';
 import { GameIcon } from '../game-ui';
@@ -55,6 +56,18 @@ export function LobbyPedestalHero({
           isCenter ? 'h-[288px]' : 'h-[246px]',
         ].join(' ')}
       >
+        {/* نور موضعی صحنه (Radial Spotlight خالص CSS بدون blur) برای جدا کردن قهرمان از پس‌زمینه تیره */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 bottom-0 -translate-x-1/2 z-0"
+          style={{
+            width: isCenter ? '220px' : '188px',
+            height: isCenter ? '265px' : '225px',
+            background: synergyActive
+              ? 'radial-gradient(ellipse 52% 62% at 50% 56%, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0.09) 42%, transparent 72%)'
+              : 'radial-gradient(ellipse 52% 62% at 50% 56%, rgba(230, 168, 58, 0.18) 0%, rgba(148, 163, 184, 0.08) 44%, transparent 72%)',
+          }}
+        />
         {/* تصویر قدی با انیمیشن تنفس نرم (بدون filter: drop-shadow سنگین) */}
         <div
           className="relative z-10 h-full w-full flex items-end justify-center animate-idle-breath"
@@ -156,7 +169,7 @@ export function LobbyPedestalHero({
               clipPath: 'polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)',
             }}
           >
-            {userChar.level}
+            {formatFaNumber(userChar.level)}
           </span>
           <div className="text-right leading-none min-w-0">
             <div className="text-[11px] font-bold text-[#F1EFEA] whitespace-nowrap group-hover:text-[#FDE68A] transition-colors">

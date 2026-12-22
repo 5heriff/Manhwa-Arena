@@ -268,7 +268,7 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
   return (
     <ConsolePageShell
       title={battlePass?.seasonNameFa ?? 'گذرنامه فصل'}
-      ghostTitle="SEASON PASS"
+      ghostTitle="گذرنامه"
       icon={<GameIcon name="crown" className="h-5 w-5 text-[#E6A83A]" />}
       subtitle={
         battlePass ? (
@@ -303,7 +303,7 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
               <span>پیشرفت سطح فعلی</span>
               {battlePass && (
                 <span className="text-[10px] game-num text-[#E6A83A]">
-                  {formatFaNumber(battlePass.xpIntoCurrentTier)} / {formatFaNumber(battlePass.xpPerTier)} XP
+                  {formatFaNumber(battlePass.xpIntoCurrentTier)} / {formatFaNumber(battlePass.xpPerTier)} امتیاز فصل
                 </span>
               )}
             </div>
@@ -513,8 +513,8 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
 
       {/* نوار پایین */}
       <div className="shrink-0 pt-2 border-t border-[#262F42] flex items-center justify-between text-[10px] text-[#647087]">
-        <span>کسب XP: مأموریت‌های روزانه • برد PvP (+۲۵ XP) • باخت PvP (+۱۰ XP)</span>
-        <span className="text-[#96A0B5]">هر سطح با ۱۰۰ XP باز می‌شود</span>
+        <span>کسب امتیاز فصل: مأموریت‌های روزانه • برد رقابتی (+۲۵) • باخت رقابتی (+۱۰)</span>
+        <span className="text-[#96A0B5]">هر سطح با ۱۰۰ امتیاز فصل باز می‌شود</span>
       </div>
     </ConsolePageShell>
   );

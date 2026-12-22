@@ -64,6 +64,7 @@ export interface FriendChallengeReceivedPayload {
   challenger: FriendDTO;
   expiresAt: number;
   timeoutMs: number;
+  remainingMs?: number;
 }
 
 export interface FriendChallengeSentPayload {
@@ -71,6 +72,7 @@ export interface FriendChallengeSentPayload {
   target: FriendDTO;
   expiresAt: number;
   timeoutMs: number;
+  remainingMs?: number;
 }
 
 export interface FriendChallengeResolvedPayload {

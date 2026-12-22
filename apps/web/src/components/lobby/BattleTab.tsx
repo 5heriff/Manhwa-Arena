@@ -82,7 +82,7 @@ function RankedBattleButton({
         'group relative w-full h-[54px] p-[1.5px] pb-[3px] select-none transition-[transform,filter] duration-100',
         isDisabled
           ? 'cursor-not-allowed opacity-75'
-          : 'cursor-pointer hover:brightness-105 active:translate-y-[1px]',
+          : 'cursor-pointer hover:brightness-105 active:scale-[0.97]',
       ].join(' ')}
       style={{
         clipPath: bladeClip,
@@ -90,7 +90,7 @@ function RankedBattleButton({
           ? 'rgba(225, 29, 72, 0.55)'
           : isDisabled
             ? '#262F42'
-            : '#FDE68A',
+            : '#E6A83A',
       }}
     >
       <div
@@ -104,15 +104,15 @@ function RankedBattleButton({
             ? 'linear-gradient(180deg, #1E1318 0%, #11151E 100%)'
             : isDisabled
               ? 'linear-gradient(180deg, #181E2B 0%, #11151E 100%)'
-              : 'linear-gradient(180deg, #E6A83A 0%, #C47A1A 68%, #B86D14 100%)',
+              : 'linear-gradient(180deg, #A96818 0%, #7C470B 100%)',
           borderBottomColor: isLocked
             ? '#4C0D1D'
             : isDisabled
               ? '#090B10'
-              : '#6E3B06',
+              : '#472404',
           boxShadow: isDisabled
             ? 'none'
-            : 'inset 0 1px 0 rgba(253, 230, 138, 0.85)',
+            : 'inset 0 1px 0 rgba(253, 230, 138, 0.55)',
         }}
       >
         {isLocked ? (
@@ -130,18 +130,18 @@ function RankedBattleButton({
               className={
                 isDisabled
                   ? 'h-5 w-5 text-[#647087]'
-                  : 'h-5 w-5 text-[#1A1002]'
+                  : 'h-5 w-5 text-[#FFF8E7]'
               }
             />
             <span
               className={[
                 'font-display text-[28px] leading-none pt-0.5 tracking-wide',
-                isDisabled ? 'text-[#647087]' : 'text-[#1A1002]',
+                isDisabled ? 'text-[#647087]' : 'text-[#FFF8E7]',
               ].join(' ')}
               style={{
                 textShadow: isDisabled
                   ? 'none'
-                  : '0 1px 0 rgba(253, 230, 138, 0.45)',
+                  : '0 2px 0 #3B1E03',
               }}
             >
               {queueSearching ? 'جستجو...' : 'نبرد!'}
@@ -280,15 +280,10 @@ export function BattleTab({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[126px] bg-gradient-to-t from-[#090B10]/96 via-[#090B10]/65 to-transparent -z-10"
         />
 
-        {/* سمت راست: داک سه‌تکه یکپارچه فولادی-تیره (قهرمانان / فروشگاه / کلن) */}
+        {/* سمت راست: ۳ مدالیون شش‌ضلعی شناور (قهرمانان / فروشگاه / کلن) */}
         <nav
           aria-label="ناوبری اصلی لابی"
-          className="shrink-0 w-[234px] h-[88px] grid grid-cols-3 bg-[#0E121B]/92 border border-[#303B52] divide-x divide-x-reverse divide-[#262F42]"
-          style={{
-            clipPath:
-              'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 8px)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-          }}
+          className="shrink-0 w-[234px] h-[88px] flex items-end justify-between px-1 pb-0.5 gap-2"
         >
           <button
             type="button"
@@ -296,18 +291,37 @@ export function BattleTab({
               soundManager.playSfx('ui_click');
               onOpenTab('heroes');
             }}
-            className="group relative flex flex-col items-center justify-center gap-1.5 text-[#F1EFEA] hover:bg-[#181E2B] hover:text-[#FDE68A] transition-colors cursor-pointer"
+            className="group relative flex-1 flex flex-col items-center justify-end gap-1.5 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.95] cursor-pointer select-none focus:outline-none"
           >
-            <GameIcon
-              name="shield"
-              className="h-5 w-5 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
-            />
-            <span className="text-[10.5px] font-bold leading-none">قهرمانان</span>
-            {upgradableCount > 0 && (
-              <span className="absolute top-1.5 left-1.5 h-[18px] min-w-[18px] px-1 bg-[#10B981] text-[#052016] text-[9.5px] game-num flex items-center justify-center leading-none border border-[#090B10]">
-                {formatFaNumber(upgradableCount)}
-              </span>
-            )}
+            <div className="relative">
+              <div
+                className="h-[60px] w-[58px] p-[1.5px] bg-[#38445C] group-hover:bg-[#E6A83A] transition-colors"
+                style={{
+                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                }}
+              >
+                <div
+                  className="h-full w-full flex items-center justify-center transition-colors"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                    background: 'radial-gradient(circle at 50% 30%, #242E42 0%, #121722 66%, #090C12 100%)',
+                  }}
+                >
+                  <GameIcon
+                    name="shield"
+                    className="h-6 w-6 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
+                  />
+                </div>
+              </div>
+              {upgradableCount > 0 && (
+                <span className="absolute -top-0.5 -left-1 z-20 h-[18px] min-w-[18px] px-1 bg-[#10B981] text-[#052016] text-[9.5px] game-num flex items-center justify-center leading-none border border-[#090B10]">
+                  {formatFaNumber(upgradableCount)}
+                </span>
+              )}
+            </div>
+            <span className="text-[10.5px] font-bold leading-none text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors">
+              قهرمانان
+            </span>
           </button>
 
           <button
@@ -316,13 +330,32 @@ export function BattleTab({
               soundManager.playSfx('ui_click');
               onOpenTab('shop');
             }}
-            className="group relative flex flex-col items-center justify-center gap-1.5 text-[#F1EFEA] hover:bg-[#181E2B] hover:text-[#FDE68A] transition-colors cursor-pointer"
+            className="group relative flex-1 flex flex-col items-center justify-end gap-1.5 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.95] cursor-pointer select-none focus:outline-none"
           >
-            <GameIcon
-              name="cart"
-              className="h-5 w-5 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
-            />
-            <span className="text-[10.5px] font-bold leading-none">فروشگاه</span>
+            <div className="relative">
+              <div
+                className="h-[60px] w-[58px] p-[1.5px] bg-[#38445C] group-hover:bg-[#E6A83A] transition-colors"
+                style={{
+                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                }}
+              >
+                <div
+                  className="h-full w-full flex items-center justify-center transition-colors"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                    background: 'radial-gradient(circle at 50% 30%, #242E42 0%, #121722 66%, #090C12 100%)',
+                  }}
+                >
+                  <GameIcon
+                    name="cart"
+                    className="h-6 w-6 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
+                  />
+                </div>
+              </div>
+            </div>
+            <span className="text-[10.5px] font-bold leading-none text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors">
+              فروشگاه
+            </span>
           </button>
 
           <button
@@ -331,29 +364,48 @@ export function BattleTab({
               soundManager.playSfx('ui_click');
               onOpenTab('clan');
             }}
-            className="group relative flex flex-col items-center justify-center gap-1.5 text-[#F1EFEA] hover:bg-[#181E2B] hover:text-[#FDE68A] transition-colors cursor-pointer"
+            className="group relative flex-1 flex flex-col items-center justify-end gap-1.5 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.95] cursor-pointer select-none focus:outline-none"
           >
-            {profile.clanId ? (
-              <ClanBadge
-                badgeId={profile.clanBadgeId}
-                sizeClass="h-5 w-5"
-                iconClass="h-3 w-3"
-              />
-            ) : (
-              <GameIcon
-                name="users"
-                className="h-5 w-5 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
-              />
-            )}
-            <span className="text-[10.5px] font-bold leading-none">کلن</span>
-            {profile.clanTag && (
-              <span
-                dir="ltr"
-                className="text-[8px] font-bold px-1 py-[1px] bg-[#181E2B] border border-[#38445C] text-[#96A0B5] leading-none latin-code"
+            <div className="relative">
+              <div
+                className="h-[60px] w-[58px] p-[1.5px] bg-[#38445C] group-hover:bg-[#E6A83A] transition-colors"
+                style={{
+                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                }}
               >
-                [{profile.clanTag}]
-              </span>
-            )}
+                <div
+                  className="h-full w-full flex items-center justify-center transition-colors"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                    background: 'radial-gradient(circle at 50% 30%, #242E42 0%, #121722 66%, #090C12 100%)',
+                  }}
+                >
+                  {profile.clanId ? (
+                    <ClanBadge
+                      badgeId={profile.clanBadgeId}
+                      sizeClass="h-6 w-6"
+                      iconClass="h-3.5 w-3.5"
+                    />
+                  ) : (
+                    <GameIcon
+                      name="users"
+                      className="h-6 w-6 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
+                    />
+                  )}
+                </div>
+              </div>
+              {profile.clanTag && (
+                <span
+                  dir="ltr"
+                  className="absolute -top-1 left-1/2 -translate-x-1/2 z-20 text-[7.5px] font-bold px-1 py-[1px] bg-[#11151E] border border-[#38445C] group-hover:border-[#E6A83A] text-[#96A0B5] group-hover:text-[#FDE68A] leading-none latin-code whitespace-nowrap transition-colors"
+                >
+                  [{profile.clanTag}]
+                </span>
+              )}
+            </div>
+            <span className="text-[10.5px] font-bold leading-none text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors">
+              کلن
+            </span>
           </button>
         </nav>
 
@@ -389,7 +441,7 @@ export function BattleTab({
                 soundManager.playSfx('ui_click');
                 onOpenPveModal();
               }}
-              className="group h-full flex items-center justify-center gap-1.5 px-2 bg-[#11151E]/92 border border-[#2B354B] text-[10.5px] font-bold text-[#F1EFEA] hover:border-[#38445C] hover:bg-[#181E2B] hover:text-[#FDE68A] active:translate-y-[1px] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="group h-full flex items-center justify-center gap-1.5 px-2 bg-[#11151E]/92 border border-[#2B354B] text-[10.5px] font-bold text-[#F1EFEA] hover:border-[#38445C] hover:bg-[#181E2B] hover:text-[#FDE68A] active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed transition-[transform,background-color,border-color] cursor-pointer whitespace-nowrap"
               style={{
                 clipPath: 'polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%)',
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
@@ -409,7 +461,7 @@ export function BattleTab({
                 soundManager.playSfx('ui_click');
                 onStartPractice();
               }}
-              className="group h-full flex items-center justify-center gap-1.5 px-2 bg-[#11151E]/92 border border-[#2B354B] text-[10.5px] font-bold text-[#F1EFEA] hover:border-[#38445C] hover:bg-[#181E2B] hover:text-[#FDE68A] active:translate-y-[1px] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="group h-full flex items-center justify-center gap-1.5 px-2 bg-[#11151E]/92 border border-[#2B354B] text-[10.5px] font-bold text-[#F1EFEA] hover:border-[#38445C] hover:bg-[#181E2B] hover:text-[#FDE68A] active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed transition-[transform,background-color,border-color] cursor-pointer whitespace-nowrap"
               style={{
                 clipPath: 'polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%)',
                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',

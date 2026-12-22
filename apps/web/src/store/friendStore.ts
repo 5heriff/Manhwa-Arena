@@ -40,6 +40,15 @@ interface FriendStoreState {
   reset: () => void;
 }
 
+let outgoingChallengeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearOutgoingTimer(): void {
+  if (outgoingChallengeTimer !== null) {
+    clearTimeout(outgoingChallengeTimer);
+    outgoingChallengeTimer = null;
+  }
+}
+
 export const useFriendStore = create<FriendStoreState>((set, get) => ({
   friends: [],
   incoming: [],
@@ -336,8 +345,26 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
   },
 
   setIncomingChallenge: (payload) => set({ incomingChallenge: payload }),
-  setOutgoingChallenge: (payload) => set({ outgoingChallenge: payload }),
+  setOutgoingChallenge: (payload) => {
+    clearOutgoingTimer();
+    set({ outgoingChallenge: payload });
+    if (payload) {
+      const delayMs = Math.max(0, payload.expiresAt - Date.now());
+      outgoingChallengeTimer = setTimeout(() => {
+        outgoingChallengeTimer = null;
+        set((state) => ({
+          outgoingChallenge:
+            state.outgoingChallenge?.challengeId === payload.challengeId
+              ? null
+              : state.outgoingChallenge,
+        }));
+      }, delayMs);
+    }
+  },
   clearChallengeById: (challengeId) => {
+    if (get().outgoingChallenge?.challengeId === challengeId) {
+      clearOutgoingTimer();
+    }
     set((state) => ({
       incomingChallenge:
         state.incomingChallenge?.challengeId === challengeId ? null : state.incomingChallenge,
@@ -346,7 +373,8 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
     }));
   },
 
-  reset: () =>
+  reset: () => {
+    clearOutgoingTimer();
     set({
       friends: [],
       incoming: [],
@@ -358,5 +386,6 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
       isBusy: false,
       incomingChallenge: null,
       outgoingChallenge: null,
-    }),
+    });
+  },
 }));

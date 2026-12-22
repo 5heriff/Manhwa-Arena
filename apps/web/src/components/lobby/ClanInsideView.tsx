@@ -14,6 +14,7 @@ import { useClanStore } from '../../store/clanStore';
 import { useGameStore } from '../../store/gameStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import {
   AvatarFrame,
@@ -33,19 +34,19 @@ interface ClanInsideViewProps {
 type ClanProfileTab = 'members' | 'honors';
 
 const ROLE_BADGE_CLS: Record<ClanRole, string> = {
-  LEADER: 'bg-amber-950/90 text-amber-200 border-amber-400/60',
-  CO_LEADER: 'bg-violet-950/90 text-violet-200 border-violet-400/55',
-  MEMBER: 'bg-slate-900/90 text-slate-300 border-slate-500/40',
+  LEADER: 'bg-[#2A1C0A] text-[#FDE68A] border-[#E6A83A]/60',
+  CO_LEADER: 'bg-[#0F1D2E] text-[#E0F2FE] border-[#38BDF8]/50',
+  MEMBER: 'bg-[#181E2B] text-[#96A0B5] border-[#38445C]',
 };
 
 function getPresenceMeta(status?: UserPresenceStatus) {
   if (status === 'in_match') {
-    return { dot: 'bg-amber-400 animate-pulse', label: 'در حال نبرد' };
+    return { dot: 'bg-[#E6A83A] animate-pulse', label: 'در حال نبرد' };
   }
   if (status === 'online') {
-    return { dot: 'bg-emerald-400', label: 'آنلاین' };
+    return { dot: 'bg-[#10B981]', label: 'آنلاین' };
   }
-  return { dot: 'bg-slate-500', label: 'آفلاین' };
+  return { dot: 'bg-[#647087]', label: 'آفلاین' };
 }
 
 export function ClanInsideView({
@@ -150,42 +151,36 @@ export function ClanInsideView({
   return (
     <div className="relative h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
       {/* هدر هویتی پروفایل کلن */}
-      <div
-        className="shrink-0 p-3 bg-gradient-to-l from-[#1c1632]/95 via-[#141226]/95 to-[#0f101c]/95 border border-amber-500/35"
-        style={{
-          clipPath:
-            'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
-        }}
-      >
+      <div className="shrink-0 p-3 bg-[#11151E] border border-[#262F42] border-r-2 border-r-[#E6A83A]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <ClanBadge badgeId={clan.badgeId} sizeClass="h-14 w-14 shrink-0" iconClass="h-7 w-7" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-black text-amber-100 truncate game-title-stroke">
+                <h2 className="font-display text-xl text-[#F1EFEA] truncate leading-none pt-0.5">
                   {clan.name}
                 </h2>
                 <button
                   type="button"
                   onClick={() => void handleCopyTag()}
                   dir="ltr"
-                  className="inline-flex items-center gap-1 rounded border border-violet-400/50 bg-violet-950/90 hover:bg-violet-900/90 px-2 py-0.5 text-[10px] font-mono font-black text-violet-200 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 border border-[#38445C] bg-[#181E2B] hover:border-[#E6A83A] px-2 py-0.5 text-[10px] latin-code font-bold text-[#F1EFEA] transition cursor-pointer"
                   title="کپی تگ کلن"
                 >
                   <span>#{clan.tag}</span>
-                  <GameIcon name={copiedTag ? 'check' : 'card'} className="h-3 w-3" />
+                  <GameIcon name={copiedTag ? 'check' : 'card'} className="h-3 w-3 text-[#E6A83A]" />
                 </button>
                 <span
-                  className={`text-[9.5px] font-black px-1.5 py-0.5 rounded border ${ROLE_BADGE_CLS[clan.myRole]}`}
+                  className={`text-[9.5px] font-bold px-1.5 py-0.5 border ${ROLE_BADGE_CLS[clan.myRole]}`}
                 >
                   نقش شما: {CLAN_ROLE_LABELS_FA[clan.myRole]}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded border border-white/15 bg-black/40 text-neutral-200">
+                <span className="inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 border border-[#262F42] bg-[#090B10] text-[#96A0B5]">
                   <GameIcon name={clan.isOpen ? 'unlock' : 'lock'} className="h-3 w-3" />
                   <span>{clan.isOpen ? 'عضویت آزاد' : 'نیازمند دعوت'}</span>
                 </span>
               </div>
-              <p className="text-[11px] text-neutral-300/90 truncate mt-1 max-w-[560px]">
+              <p className="text-[11px] text-[#96A0B5] truncate mt-1 max-w-[560px]">
                 {clan.description || 'شعاری برای این کلن ثبت نشده است.'}
               </p>
             </div>
@@ -201,11 +196,11 @@ export function ClanInsideView({
                 openToTab('clan');
               }}
             >
-              <GameIcon name="chat" className="h-4 w-4" />
+              <GameIcon name="chat" className="h-4 w-4 text-[#38BDF8]" />
               <span>باز کردن چت کلن</span>
               {clanUnreadCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border border-rose-200 text-[9.5px] font-black text-white flex items-center justify-center game-num">
-                  {clanUnreadCount}
+                <span className="min-w-[18px] h-[18px] px-1 bg-[#E11D48] text-[9.5px] font-bold text-[#FFF1F2] flex items-center justify-center game-num leading-none">
+                  {formatFaNumber(clanUnreadCount)}
                 </span>
               )}
             </GameButton>
@@ -250,77 +245,81 @@ export function ClanInsideView({
         </div>
 
         {/* نوار آمار کلیدی کلن */}
-        <div className="grid grid-cols-5 gap-2 mt-2.5 pt-2.5 border-t border-white/10">
-          <div className="rounded-lg bg-black/40 border border-amber-500/25 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-300 inline-flex items-center gap-1">
-              <GameIcon name="trophy" className="h-3.5 w-3.5" />
+        <div className="grid grid-cols-5 gap-2 mt-2.5 pt-2.5 border-t border-[#262F42]">
+          <div className="bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#96A0B5] inline-flex items-center gap-1">
+              <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
               مجموع کاپ
             </span>
-            <span className="text-xs font-black text-amber-300 game-num">
-              {clan.totalTrophies.toLocaleString('fa-IR')}
+            <span className="text-xs font-bold text-[#FDE68A] game-num">
+              {formatFaNumber(clan.totalTrophies)}
             </span>
           </div>
 
-          <div className="rounded-lg bg-black/40 border border-violet-400/25 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-300 inline-flex items-center gap-1">
-              <GameIcon name="crown" className="h-3.5 w-3.5" />
+          <div className="bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#96A0B5] inline-flex items-center gap-1">
+              <GameIcon name="crown" className="h-3.5 w-3.5 text-[#38BDF8]" />
               رتبه جهانی
             </span>
-            <span className="text-xs font-black text-violet-200 game-num">
-              #{clan.globalRank ?? '—'}
+            <span className="text-xs font-bold text-[#38BDF8] game-num">
+              {clan.globalRank ? `#${formatFaNumber(clan.globalRank)}` : '—'}
             </span>
           </div>
 
-          <div className="rounded-lg bg-black/40 border border-sky-400/25 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-300 inline-flex items-center gap-1">
-              <GameIcon name="users" className="h-3.5 w-3.5" />
+          <div className="bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#96A0B5] inline-flex items-center gap-1">
+              <GameIcon name="users" className="h-3.5 w-3.5 text-[#96A0B5]" />
               تعداد اعضا
             </span>
-            <span className="text-xs font-black text-sky-200 game-num">
-              {clan.memberCount}/{clan.maxMembers}
+            <span className="text-xs font-bold text-[#F1EFEA] game-num">
+              {formatFaNumber(clan.memberCount)}/{formatFaNumber(clan.maxMembers)}
             </span>
           </div>
 
-          <div className="rounded-lg bg-black/40 border border-white/15 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-300 inline-flex items-center gap-1">
-              <GameIcon name="shield" className="h-3.5 w-3.5" />
+          <div className="bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#96A0B5] inline-flex items-center gap-1">
+              <GameIcon name="shield" className="h-3.5 w-3.5 text-[#96A0B5]" />
               حداقل کاپ
             </span>
-            <span className="text-xs font-black text-slate-200 game-num">
-              {clan.minTrophies.toLocaleString('fa-IR')}
+            <span className="text-xs font-bold text-[#F1EFEA] game-num">
+              {formatFaNumber(clan.minTrophies)}
             </span>
           </div>
 
-          <div className="rounded-lg bg-black/40 border border-emerald-400/25 px-2.5 py-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-300 inline-flex items-center gap-1">
-              <GameIcon name="card" className="h-3.5 w-3.5" />
+          <div className="bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#96A0B5] inline-flex items-center gap-1">
+              <GameIcon name="card" className="h-3.5 w-3.5 text-[#10B981]" />
               اهدای هفتگی
             </span>
-            <span className="text-xs font-black text-emerald-300 game-num">
-              {weeklyTotalDonations.toLocaleString('fa-IR')}
+            <span className="text-xs font-bold text-[#10B981] game-num">
+              {formatFaNumber(weeklyTotalDonations)}
             </span>
           </div>
         </div>
       </div>
 
       {/* تب‌های پروفایل کلن */}
-      <div className="shrink-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <GameButton
-            variant={tab === 'members' ? 'gold' : 'stone'}
-            size="sm"
+      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-[#262F42] bg-[#0D111A] px-2 h-[38px]">
+        <div className="flex items-stretch h-full gap-1">
+          <button
+            type="button"
             onClick={() => {
               soundManager.playSfx('ui_click');
               setTab('members');
             }}
+            className={[
+              'inline-flex items-center gap-1.5 px-3 text-[11px] font-bold border-b-2 transition-colors cursor-pointer',
+              tab === 'members'
+                ? 'border-[#E6A83A] text-[#F1EFEA]'
+                : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+            ].join(' ')}
           >
-            <GameIcon name="users" className="h-4 w-4" />
+            <GameIcon name="users" className={`h-3.5 w-3.5 ${tab === 'members' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
             <span>اعضا و فعالیت</span>
-          </GameButton>
+          </button>
 
-          <GameButton
-            variant={tab === 'honors' ? 'gold' : 'stone'}
-            size="sm"
+          <button
+            type="button"
             onClick={() => {
               soundManager.playSfx('ui_click');
               if (tab !== 'honors') {
@@ -331,24 +330,30 @@ export function ClanInsideView({
               }
               setTab('honors');
             }}
+            className={[
+              'inline-flex items-center gap-1.5 px-3 text-[11px] font-bold border-b-2 transition-colors cursor-pointer',
+              tab === 'honors'
+                ? 'border-[#E6A83A] text-[#F1EFEA]'
+                : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+            ].join(' ')}
           >
-            <GameIcon name="trophy" className="h-4 w-4" />
+            <GameIcon name="trophy" className={`h-3.5 w-3.5 ${tab === 'honors' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
             <span>افتخارات و تنظیمات</span>
-          </GameButton>
+          </button>
         </div>
 
-        <div className="text-[10px] font-bold text-emerald-300/90 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/35 border border-emerald-500/25 game-num">
-          <GameIcon name="card" className="h-3.5 w-3.5" />
+        <div className="text-[10px] font-bold text-[#10B981] inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#11151E] border border-[#10B981]/35 game-num">
+          <GameIcon name="card" className="h-3.5 w-3.5 text-[#10B981]" />
           <span>
-            اهدا امروز شما: {donationState?.donationsToday ?? 0}/{donationState?.dailyLimit ?? 12}
+            اهدا امروز شما: {formatFaNumber(donationState?.donationsToday ?? 0)}/{formatFaNumber(donationState?.dailyLimit ?? 12)}
           </span>
         </div>
       </div>
 
       {/* بدنه تب فعال */}
       {tab === 'members' ? (
-        <div className="flex-1 min-h-0 flex flex-col bg-[#11101d]/92 border border-amber-500/25 rounded-xl overflow-hidden">
-          <div className="shrink-0 grid grid-cols-12 gap-2 px-3 py-1.5 border-b border-white/10 bg-black/35 text-[10px] font-black text-amber-200/90">
+        <div key="members" className="ui-tab-fade flex-1 min-h-0 flex flex-col bg-[#0D111A] border border-[#262F42] overflow-hidden">
+          <div className="shrink-0 grid grid-cols-12 gap-2 px-3 py-2 border-b border-[#262F42] bg-[#11151E] text-[10px] font-bold text-[#96A0B5]">
             <div className="col-span-4">بازیکن و وضعیت</div>
             <div className="col-span-2 text-center">نقش</div>
             <div className="col-span-2 text-center">کاپ و لیگ</div>
@@ -374,15 +379,15 @@ export function ClanInsideView({
                 <div
                   key={member.id}
                   className={[
-                    'grid grid-cols-12 gap-2 items-center px-2.5 py-1.5 rounded-lg border',
+                    'grid grid-cols-12 gap-2 items-center px-2.5 py-1.5 border',
                     isSelf
-                      ? 'bg-violet-950/35 border-violet-400/40'
-                      : 'bg-black/35 border-white/8 hover:border-amber-500/25',
+                      ? 'bg-[#161A24] border-[#38445C] border-r-2 border-r-[#E6A83A]'
+                      : 'bg-[#11151E] border-[#262F42] hover:border-[#38445C]',
                   ].join(' ')}
                 >
                   <div className="col-span-4 flex items-center gap-2 min-w-0">
-                    <span className="w-5 text-center text-[10px] font-black text-neutral-400 game-num shrink-0">
-                      #{idx + 1}
+                    <span className="w-6 text-center text-[10px] font-bold text-[#647087] game-num shrink-0">
+                      #{formatFaNumber(idx + 1)}
                     </span>
                     <button
                       type="button"
@@ -406,16 +411,16 @@ export function ClanInsideView({
                             alt={member.username}
                             className="h-full w-full object-cover object-top"
                             fallback={
-                              <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#3b1f6e,_#120c24)] flex items-center justify-center">
-                                <span className="text-[11px] font-black text-amber-200">
+                              <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                <span className="text-[11px] font-bold text-[#FDE68A]">
                                   {member.username.slice(0, 1)}
                                 </span>
                               </div>
                             }
                           />
                         ) : (
-                          <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#3b1f6e,_#120c24)] flex items-center justify-center">
-                            <span className="text-[11px] font-black text-amber-200">
+                          <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                            <span className="text-[11px] font-bold text-[#FDE68A]">
                               {member.username.slice(0, 1)}
                             </span>
                           </div>
@@ -436,11 +441,11 @@ export function ClanInsideView({
                       className="min-w-0 text-right cursor-pointer group"
                       title="مشاهده پروفایل"
                     >
-                      <div className="text-[11px] font-black text-amber-50 group-hover:text-amber-300 truncate transition-colors">
+                      <div className="text-[11px] font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] truncate transition-colors">
                         {member.username}
-                        {isSelf && <span className="text-[9px] text-violet-300 mr-1">(شما)</span>}
+                        {isSelf && <span className="text-[9px] text-[#E6A83A] mr-1">(شما)</span>}
                       </div>
-                      <div className="text-[9px] text-neutral-400">{presence.label}</div>
+                      <div className="text-[9px] text-[#647087]">{presence.label}</div>
                     </button>
                   </div>
 
@@ -460,19 +465,19 @@ export function ClanInsideView({
                     </span>
                   </div>
 
-                  <div className="col-span-2 flex items-center justify-center gap-1.5 game-num text-[10.5px] font-black">
+                  <div className="col-span-2 flex items-center justify-center gap-1.5 game-num text-[10.5px] font-bold">
                     <span
-                      className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300"
+                      className="px-1.5 py-0.5 bg-[#090B10] border border-[#10B981]/35 text-[#10B981]"
                       title="اهدای هفتگی"
                     >
-                      +{weeklyDonated}
+                      +{formatFaNumber(weeklyDonated)}
                     </span>
-                    <span className="text-neutral-500">/</span>
+                    <span className="text-[#647087]">/</span>
                     <span
-                      className="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-500/30 text-sky-200"
+                      className="px-1.5 py-0.5 bg-[#090B10] border border-[#38BDF8]/35 text-[#38BDF8]"
                       title="دریافت هفتگی"
                     >
-                      {weeklyReceived}
+                      {formatFaNumber(weeklyReceived)}
                     </span>
                   </div>
 
@@ -532,14 +537,14 @@ export function ClanInsideView({
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-          {/* ستون راست: MVP و قهرمانان تورنمنت کلن */}
+        <div key="honors" className="ui-tab-fade flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
+          {/* ستون راست: برترین عضو و قهرمانان تورنمنت کلن */}
           <div className="col-span-6 min-h-0 flex flex-col gap-2.5">
-            {/* برترین اهداکننده هفته (MVP کلن) */}
-            <div className="shrink-0 p-3 rounded-xl border border-amber-400/40 bg-gradient-to-l from-amber-950/35 to-[#12101f]/95">
-              <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 mb-2">
-                <GameIcon name="medal_gold" className="h-4 w-4" />
-                <span>برترین اهداکننده هفته (MVP کلن)</span>
+            {/* برترین اهداکننده هفته */}
+            <div className="shrink-0 p-3 border border-[#262F42] border-r-2 border-r-[#E6A83A] bg-[#11151E]">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#FDE68A] mb-2">
+                <GameIcon name="medal_gold" className="h-4 w-4 text-[#E6A83A]" />
+                <span>برترین عضو هفته</span>
               </div>
               {topDonor ? (
                 <button
@@ -548,33 +553,33 @@ export function ClanInsideView({
                     soundManager.playSfx('ui_click');
                     openPlayerProfile(topDonor.userId);
                   }}
-                  className="w-full p-2.5 rounded-lg bg-black/40 border border-amber-400/30 hover:border-amber-300 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  className="w-full p-2.5 bg-[#090B10] border border-[#38445C] hover:border-[#E6A83A] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <GameIcon name="crown" className="h-5 w-5 shrink-0" />
-                    <span className="text-sm font-black text-amber-100 truncate">
+                    <GameIcon name="crown" className="h-5 w-5 text-[#E6A83A] shrink-0" />
+                    <span className="text-sm font-bold text-[#F1EFEA] truncate">
                       {topDonor.username}
                     </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded bg-emerald-950/75 border border-emerald-400/40 text-xs font-black text-emerald-300 game-num">
-                    {topDonor.weeklyDonations.toLocaleString('fa-IR')} کارت
+                  <span className="px-2.5 py-1 bg-[#181E2B] border border-[#10B981]/45 text-xs font-bold text-[#10B981] game-num">
+                    {formatFaNumber(topDonor.weeklyDonations)} کارت
                   </span>
                 </button>
               ) : (
-                <div className="py-3 text-center text-[11px] text-neutral-400">
+                <div className="py-3 text-center text-[11px] text-[#647087]">
                   این هفته هنوز اهدای کارتی ثبت نشده است.
                 </div>
               )}
             </div>
 
             {/* قهرمانان تورنمنت کلن */}
-            <div className="flex-1 min-h-0 flex flex-col p-3 rounded-xl border border-violet-400/30 bg-[#11101d]/92 overflow-hidden">
-              <div className="shrink-0 flex items-center gap-1.5 text-xs font-black text-violet-200 mb-2">
-                <GameIcon name="trophy" className="h-4 w-4" />
-                <span>قهرمانان تورنمنت کلن ({champions.length})</span>
+            <div className="flex-1 min-h-0 flex flex-col p-3 border border-[#262F42] bg-[#11151E] overflow-hidden">
+              <div className="shrink-0 flex items-center gap-1.5 text-xs font-bold text-[#38BDF8] mb-2">
+                <GameIcon name="trophy" className="h-4 w-4 text-[#38BDF8]" />
+                <span>قهرمانان تورنمنت کلن ({formatFaNumber(champions.length)})</span>
               </div>
               {champions.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center text-[11px] text-neutral-400">
+                <div className="flex-1 flex items-center justify-center text-[11px] text-[#647087]">
                   هنوز هیچ‌یک از اعضای کلن قهرمان تورنمنت نشده است.
                 </div>
               ) : (
@@ -587,7 +592,7 @@ export function ClanInsideView({
                         soundManager.playSfx('ui_click');
                         openPlayerProfile(champ.userId);
                       }}
-                      className="w-full p-2 rounded-lg bg-black/35 border border-white/10 hover:border-violet-400/50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                      className="w-full p-2 bg-[#090B10] border border-[#262F42] hover:border-[#38BDF8] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <AvatarFrame
@@ -603,33 +608,33 @@ export function ClanInsideView({
                               alt={champ.username}
                               className="h-full w-full object-cover object-top"
                               fallback={
-                                <div className="h-full w-full bg-[#1b1335] flex items-center justify-center">
-                                  <span className="text-[11px] font-black text-amber-200">
+                                <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                  <span className="text-[11px] font-bold text-[#FDE68A]">
                                     {champ.username.slice(0, 1)}
                                   </span>
                                 </div>
                               }
                             />
                           ) : (
-                            <div className="h-full w-full bg-[#1b1335] flex items-center justify-center">
-                              <span className="text-[11px] font-black text-amber-200">
+                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                              <span className="text-[11px] font-bold text-[#FDE68A]">
                                 {champ.username.slice(0, 1)}
                               </span>
                             </div>
                           )}
                         </AvatarFrame>
                         <div className="min-w-0 text-right">
-                          <div className="text-[11px] font-black text-amber-50 truncate">
+                          <div className="text-[11px] font-bold text-[#F1EFEA] truncate">
                             {champ.username}
                           </div>
-                          <div className="text-[9px] text-violet-300">
+                          <div className="text-[9px] text-[#96A0B5]">
                             {CLAN_ROLE_LABELS_FA[champ.role]}
                           </div>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/75 border border-amber-400/45 text-[10.5px] font-black text-amber-200 game-num">
-                        <GameIcon name="trophy" className="h-3.5 w-3.5" />
-                        {champ.tournamentChampionships.toLocaleString('fa-IR')}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#2A1C0A] border border-[#E6A83A]/50 text-[10.5px] font-bold text-[#FDE68A] game-num">
+                        <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                        {formatFaNumber(champ.tournamentChampionships)}
                       </span>
                     </button>
                   ))}
@@ -639,7 +644,7 @@ export function ClanInsideView({
           </div>
 
           {/* ستون چپ: تنظیمات کلن (ویرایش فقط برای رهبر) */}
-          <div className="col-span-6 min-h-0 flex flex-col p-3 rounded-xl border border-amber-500/25 bg-[#11101d]/92 overflow-hidden">
+          <div className="col-span-6 min-h-0 flex flex-col p-3 border border-[#262F42] bg-[#11151E] overflow-hidden">
             <div className="shrink-0 flex items-center justify-between mb-2">
               <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
                 <GameIcon name="shield" className="h-4 w-4" />
@@ -665,7 +670,7 @@ export function ClanInsideView({
                     value={draftDesc}
                     onChange={(e) => setDraftDesc(e.target.value)}
                     placeholder="شعار یا قوانین کلن..."
-                    className="w-full px-3 py-1.5 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-amber-50 resize-none focus:outline-none focus:border-amber-400"
+                    className="w-full px-3 py-1.5 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] resize-none focus:outline-none focus:border-[#E6A83A]"
                   />
                 </div>
 
@@ -681,10 +686,10 @@ export function ClanInsideView({
                       step={50}
                       value={draftMinTrophies}
                       onChange={(e) => setDraftMinTrophies(Number(e.target.value))}
-                      className="w-full h-8 px-2.5 rounded-lg bg-[#09080f] border border-amber-500/35 text-xs text-amber-200 game-num focus:outline-none focus:border-amber-400"
+                      className="w-full h-8 px-2.5 bg-[#090B10] border border-[#262F42] text-xs text-[#F1EFEA] game-num focus:outline-none focus:border-[#E6A83A]"
                     />
                   </div>
-                  <label className="flex items-center gap-2 h-8 px-2.5 rounded-lg bg-[#09080f] border border-amber-500/25 cursor-pointer">
+                  <label className="flex items-center gap-2 h-8 px-2.5 bg-[#090B10] border border-[#262F42] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={draftIsOpen}

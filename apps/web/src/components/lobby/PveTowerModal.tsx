@@ -38,7 +38,7 @@ export function PveTowerModal({
   return (
     <ConsolePageShell
       title="برج چالش"
-      ghostTitle="TOWER"
+      ghostTitle="برج"
       icon={<GameIcon name="tower" className="h-5 w-5 text-[#E6A83A]" />}
       subtitle={
         <div className="flex items-center gap-1.5">
@@ -57,7 +57,7 @@ export function PveTowerModal({
         {/* ستون راست: نقشه/لیست طبقات برج */}
         <div className="col-span-12 md:col-span-5 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="shrink-0 text-xs font-bold text-[#96A0B5] px-1">
-            طبقات برج داستانی (PvE)
+            طبقات برج داستانی
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pl-1">
             {PVE_STAGES.map((stageDef) => {
@@ -166,7 +166,7 @@ export function PveTowerModal({
               <div className="bg-[#0D111A] border border-[#E11D48]/40 px-3 py-2 text-center shrink-0">
                 <div className="text-[9.5px] text-[#96A0B5]">سطح دشمن</div>
                 <div className="text-lg font-extrabold game-num text-[#FDA4AF]">
-                  Lv.{formatFaNumber(selectedStage.enemyLevel)}
+                  سطح {formatFaNumber(selectedStage.enemyLevel)}
                 </div>
               </div>
             </div>
@@ -198,7 +198,7 @@ export function PveTowerModal({
                           }
                         />
                         <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-[#090B10]/90 border border-[#262F42] text-[9.5px] game-num text-[#F1EFEA]">
-                          Lv.{formatFaNumber(enemy.level)}
+                          سطح {formatFaNumber(enemy.level)}
                         </span>
                       </div>
                       <div className="px-2.5 py-2 text-center">

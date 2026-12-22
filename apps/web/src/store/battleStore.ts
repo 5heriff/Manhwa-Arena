@@ -16,6 +16,7 @@ import {
 } from '@manhwa-arena/shared';
 import type { CombatVfxItem, StageUltImpact } from '../components/arena/CombatVfxLayer';
 import { STATUS_VISUALS } from '../components/arena/constants';
+import { formatFaNumber } from '../utils/format';
 import { useSettingsStore } from './settingsStore';
 import { soundManager } from '../utils/soundManager';
 
@@ -373,7 +374,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                 key: ultVfxKey,
                 vfxId: ultVfxId,
                 intensity: 'ult',
-                label: 'ULT!',
+                label: 'اولتیمیت!',
               },
             });
             scheduleTimer(() => {
@@ -440,8 +441,8 @@ export const useBattleStore = create<BattleStore>((set, get) => {
 
             const totalText =
               ev.amount > 0
-                ? `-${ev.amount}${ev.shieldAbsorbed > 0 ? ` (سپر ${ev.shieldAbsorbed})` : ''}`
-                : `سپر -${ev.shieldAbsorbed}`;
+                ? `-${formatFaNumber(ev.amount)}${ev.shieldAbsorbed > 0 ? ` (سپر ${formatFaNumber(ev.shieldAbsorbed)})` : ''}`
+                : `سپر -${formatFaNumber(ev.shieldAbsorbed)}`;
             if (ev.isCounter) {
               pushFloating(ev.targetId, `ضدحمله ${totalText}`, 'counter', myRunId);
             } else if (ev.isCrit) {
@@ -466,7 +467,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                 },
                 myRunId,
               );
-              pushFloating(ev.targetId, `+${ev.amount}`, 'heal', myRunId);
+              pushFloating(ev.targetId, `+${formatFaNumber(ev.amount)}`, 'heal', myRunId);
               await sleepCancellable(290, myRunId);
             }
             break;
@@ -486,7 +487,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                 myRunId,
               );
             }
-            pushFloating(ev.targetId, `+${ev.amount} سپر`, 'shield', myRunId);
+            pushFloating(ev.targetId, `+${formatFaNumber(ev.amount)} سپر`, 'shield', myRunId);
             await sleepCancellable(260, myRunId);
             break;
           }
@@ -517,7 +518,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                   { targetId: ev.targetId, faction: 'cultivation', kind: 'heal' },
                   myRunId,
                 );
-                pushFloating(ev.targetId, `+${ev.amount} جان`, 'heal', myRunId);
+                pushFloating(ev.targetId, `+${formatFaNumber(ev.amount)} جان`, 'heal', myRunId);
               }
             } else {
               triggerShake(ev.targetId, myRunId, false);
@@ -536,7 +537,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                   : ev.status === 'poison'
                     ? 'سم '
                     : 'خستگی ';
-              pushFloating(ev.targetId, `-${ev.amount} ${icon}`, 'damage', myRunId);
+              pushFloating(ev.targetId, `-${formatFaNumber(ev.amount)} ${icon}`, 'damage', myRunId);
             }
             await sleepCancellable(300, myRunId);
             break;
@@ -570,7 +571,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                 key: vfxKey,
                 vfxId,
                 intensity: 'ko',
-                label: 'K.O!',
+                label: 'ضربه نهایی!',
               },
             });
             triggerScreenShake('ko', myRunId);
@@ -589,8 +590,8 @@ export const useBattleStore = create<BattleStore>((set, get) => {
             }
             set({
               bannerText: isMine
-                ? `نوبت ${ev.turn} — نوبت شماست!`
-                : `نوبت ${ev.turn} — نوبت حریف`,
+                ? `نوبت ${formatFaNumber(ev.turn)} — نوبت شماست!`
+                : `نوبت ${formatFaNumber(ev.turn)} — نوبت حریف`,
             });
             await sleepCancellable(220, myRunId);
             break;
@@ -751,10 +752,10 @@ export const useBattleStore = create<BattleStore>((set, get) => {
         errorToast: null,
         isAnimating: false,
         bannerText: reconnected
-          ? `اتصال بازیابی شد! نوبت ${state.turn}`
+          ? `اتصال بازیابی شد! نوبت ${formatFaNumber(state.turn)}`
           : state.activeSide === yourSide
-            ? `نوبت ${state.turn} — نوبت شماست!`
-            : `نوبت ${state.turn} — نوبت حریف...`,
+            ? `نوبت ${formatFaNumber(state.turn)} — نوبت شماست!`
+            : `نوبت ${formatFaNumber(state.turn)} — نوبت حریف...`,
       });
       if (isNewMatch && !reconnected && state.activeSide === yourSide && !state.winner) {
         soundManager.playSfx('turn_start');

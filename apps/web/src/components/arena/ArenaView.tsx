@@ -15,7 +15,8 @@ import {
 } from '@manhwa-arena/shared';
 import { useBattleStore } from '../../store/battleStore';
 import { useSettingsStore } from '../../store/settingsStore';
-import { getBackgroundUrl, getCharacterPortraitUrl } from '../../utils/assets';
+import { getBackgroundUrl, getCharacterPortraitUrl, getCharacterStandUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
 import {
@@ -124,6 +125,7 @@ export function ArenaView({
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
   const [emoteCooldownLeft, setEmoteCooldownLeft] = useState(0);
   const [showVsOverlay, setShowVsOverlay] = useState(false);
+  const [vsOverlayClosing, setVsOverlayClosing] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
   const activeArenaThemeDef = useMemo(
@@ -131,16 +133,25 @@ export function ArenaView({
     [arenaThemeId],
   );
 
-  // نمایش کارت رویارویی سینمایی ۲ ثانیه‌ای در شروع هر نبرد جدید (نه ریکانکت)
+  // نمایش کارت رویارویی سینمایی ۲ ثانیه‌ای با محو شدن نرم ۲۰۰ms در شروع هر نبرد جدید (نه ریکانکت)
   useEffect(() => {
     setConfirmLeaveOpen(false);
     if (!matchId || wasReconnected) {
       setShowVsOverlay(false);
+      setVsOverlayClosing(false);
       return;
     }
     setShowVsOverlay(true);
-    const t = window.setTimeout(() => setShowVsOverlay(false), 2000);
-    return () => window.clearTimeout(t);
+    setVsOverlayClosing(false);
+    const fadeTimer = window.setTimeout(() => setVsOverlayClosing(true), 1800);
+    const hideTimer = window.setTimeout(() => {
+      setShowVsOverlay(false);
+      setVsOverlayClosing(false);
+    }, 2000);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
   }, [matchId, wasReconnected]);
 
   const pendingLeaveTimerRef = useRef<number | null>(null);
@@ -321,7 +332,7 @@ export function ArenaView({
   };
 
   return (
-    <div className="relative flex flex-col h-full w-full overflow-hidden select-none bg-transparent">
+    <div className="arena-stage-enter relative flex flex-col h-full w-full overflow-hidden select-none bg-transparent">
       {/* فضای بالای سینی مهارت‌ها (Battle Stage + Top HUD) — کل پس‌زمینه اینجا نمایش داده می‌شود و پشت SkillDock هدر نمی‌رود */}
       <section
         ref={stageRef}
@@ -340,9 +351,8 @@ export function ArenaView({
               className="absolute inset-0 w-full h-full object-cover object-bottom z-0 pointer-events-none"
               fallback={
                 <>
-                  <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(124,58,237,0.28),_rgba(15,23,42,0.7)_52%,_rgba(6,7,14,1)_100%)] pointer-events-none" />
-                  <div className="absolute inset-x-0 bottom-0 z-0 h-[36%] bg-gradient-to-t from-[#090a14] via-[#13152a]/80 to-transparent border-t border-violet-500/15 arena-floor-grid pointer-events-none" />
-                  <div className="absolute top-1/3 left-1/2 z-0 -translate-x-1/2 w-[520px] h-[180px] rounded-full bg-violet-600/10 blur-[80px] pointer-events-none" />
+                  <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(56,68,92,0.28),_rgba(17,21,30,0.75)_52%,_rgba(9,11,16,1)_100%)] pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 z-0 h-[36%] bg-gradient-to-t from-[#090B10] via-[#11151E]/85 to-transparent border-t border-[#262F42] arena-floor-grid pointer-events-none" />
                 </>
               }
             />
@@ -378,102 +388,6 @@ export function ArenaView({
             intensity={activeFinisherVfx.intensity}
             label={activeFinisherVfx.label}
           />
-        )}
-
-        {/* کارت رویارویی ۲ ثانیه‌ای شروع نبرد (VS Overlay) */}
-        {showVsOverlay && (
-          <div
-            dir="rtl"
-            className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
-          >
-            <div className="w-full max-w-[780px] flex items-center justify-between gap-3">
-              {/* کارت بازیکن */}
-              <div className="relative flex-1 overflow-hidden rounded-xl border-2 border-amber-400/70 px-4 py-5 shadow-[0_0_30px_rgba(250,204,21,0.3)]">
-                <BannerBackground bannerId={playerBannerId} />
-                <div className="relative z-10 flex items-center gap-3">
-                  <AvatarFrame
-                    frameId={playerFrameId}
-                    collectorAvatarId={playerCollectorAvatarId}
-                    sizeClass="h-14 w-14"
-                  >
-                    {vsPlayerHeroId ? (
-                      <SmartImage
-                        src={getCharacterPortraitUrl(vsPlayerHeroId)}
-                        alt={playerName}
-                        className="h-full w-full object-cover object-top"
-                        fallback={
-                          <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
-                            <GameIcon name="crown" className="h-7 w-7" />
-                          </div>
-                        }
-                      />
-                    ) : (
-                      <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
-                        <GameIcon name="crown" className="h-7 w-7" />
-                      </div>
-                    )}
-                  </AvatarFrame>
-                  <div className="min-w-0 flex flex-col gap-1">
-                    <div className="text-base font-display text-amber-50 game-title-stroke truncate">
-                      {playerName}
-                    </div>
-                    <PlayerTitleBadge titleId={playerTitleId} compact />
-                    <div className="text-[10px] font-bold text-amber-200 flex items-center gap-1 num-live">
-                      <GameIcon name="trophy" className="h-3 w-3" />
-                      <span>{playerTrophies.toLocaleString('fa-IR')}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* نشان VS وسط */}
-              <div className="shrink-0 flex flex-col items-center justify-center px-2">
-                <GameIcon name="swords" className="h-8 w-8 mb-1" />
-                <span className="text-3xl font-display italic tracking-widest text-amber-300 game-title-stroke drop-shadow-[0_0_16px_rgba(250,204,21,0.8)]">
-                  VS
-                </span>
-              </div>
-
-              {/* کارت حریف */}
-              <div className="relative flex-1 overflow-hidden rounded-xl border-2 border-rose-400/70 px-4 py-5 shadow-[0_0_30px_rgba(244,63,94,0.3)]">
-                <BannerBackground bannerId={opponentBannerId} />
-                <div className="relative z-10 flex flex-row-reverse items-center gap-3 text-left">
-                  <AvatarFrame
-                    frameId={opponentFrameId}
-                    collectorAvatarId={opponentCollectorAvatarId}
-                    sizeClass="h-14 w-14"
-                  >
-                    {vsOpponentHeroId ? (
-                      <SmartImage
-                        src={getCharacterPortraitUrl(vsOpponentHeroId)}
-                        alt={opponentName}
-                        className="h-full w-full object-cover object-top"
-                        fallback={
-                          <div className="h-full w-full bg-[#241023] flex items-center justify-center">
-                            <GameIcon name="boss" className="h-7 w-7" />
-                          </div>
-                        }
-                      />
-                    ) : (
-                      <div className="h-full w-full bg-[#241023] flex items-center justify-center">
-                        <GameIcon name="boss" className="h-7 w-7" />
-                      </div>
-                    )}
-                  </AvatarFrame>
-                  <div className="min-w-0 flex flex-col items-end gap-1">
-                    <div className="text-base font-display text-rose-50 game-title-stroke truncate">
-                      {opponentName}
-                    </div>
-                    <PlayerTitleBadge titleId={opponentTitleId} compact />
-                    <div className="text-[10px] font-bold text-rose-200 flex items-center gap-1 num-live">
-                      <GameIcon name="trophy" className="h-3 w-3" />
-                      <span>{opponentTrophies.toLocaleString('fa-IR')}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
         )}
 
         {/* الف) نوار بالای حجاری‌شده (تاج وسط آویزان + پلاک‌های نامتقارن چپ و راست) */}
@@ -540,19 +454,18 @@ export function ArenaView({
           </div>
         )}
 
-        {/* بنر اکشن میانی / راهنمای هدف‌گیری */}
+        {/* بنر اکشن میانی / راهنمای هدف‌گیری (زیر لایه z-[45] منوهای بالا) */}
         <div
           dir="rtl"
-          className="absolute top-[74px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2"
+          className="absolute top-[74px] left-1/2 -translate-x-1/2 z-[25] flex items-center gap-2"
         >
           {selectedSkill ? (
             <div
               className="flex items-center gap-2 px-3.5 py-1 text-[11px] font-black text-amber-100 game-title-stroke"
               style={{
                 clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%)',
-                background: 'linear-gradient(180deg, rgba(146,64,14,0.92), rgba(69,26,3,0.95))',
-                filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.9))',
-                borderBottom: '2px solid #fbbf24',
+                backgroundColor: '#1E150A',
+                borderBottom: '2px solid #E6A83A',
               }}
             >
               <span>
@@ -581,9 +494,8 @@ export function ArenaView({
                 className="px-4 py-1 text-[11px] font-black text-amber-50 game-title-stroke"
                 style={{
                   clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%)',
-                  background: 'linear-gradient(180deg, rgba(28,25,40,0.92), rgba(10,10,18,0.94))',
-                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.88))',
-                  borderBottom: '1.5px solid rgba(217,175,92,0.55)',
+                  backgroundColor: '#0E121B',
+                  borderBottom: '1.5px solid #E6A83A',
                 }}
               >
                 {bannerText}
@@ -600,61 +512,61 @@ export function ArenaView({
                 className={`px-3 py-1 text-[10px] font-black text-white game-num ${state.suddenDeath ? 'animate-pulse' : ''}`}
                 style={{
                   clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%)',
-                  background: state.suddenDeath
-                    ? 'linear-gradient(180deg, #ef4444, #991b1b)'
-                    : 'linear-gradient(180deg, #d97706, #92400e)',
-                  filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.9))',
+                  backgroundColor: state.suddenDeath ? '#8E1131' : '#7C470B',
                 }}
               >
                 {state.suddenDeath ? 'مرگ ناگهانی! ' : 'تشدید نبرد: '}
-                +{dmgPct}٪ دمیج / -{healDropPct}٪ درمان
-                {fatiguePct > 0 ? ` / ${fatiguePct}٪ خستگی` : ''}
+                +{formatFaNumber(dmgPct)}٪ آسیب / -{formatFaNumber(healDropPct)}٪ درمان
+                {fatiguePct > 0 ? ` / ${formatFaNumber(fatiguePct)}٪ خستگی` : ''}
               </span>
             );
           })()}
         </div>
 
-        {/* سمت چپ: ۳ کاراکتر قدی تیم خودی — قفل‌شده روی کف صاف سنگفرش */}
-        {myPlayer.units.map((unit, idx) => {
-          const slot = ALLY_GROUND_SLOTS[idx] ?? ALLY_GROUND_SLOTS[0]!;
-          return (
-            <UnitStandee
-              key={unit.instanceId}
-              unit={unit}
-              isAlly
-              slotStyle={slot.style}
-              zClass={slot.zClass}
-              isTargetable={validAllyTargetIds.has(unit.instanceId)}
-              isDimmedTarget={isTargetingAlly && !validAllyTargetIds.has(unit.instanceId)}
-              shakeState={shakingUnits[unit.instanceId]}
-              isCasting={castingUnitId === unit.instanceId}
-              vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
-              floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
-              onClick={() => handleAllyClick(unit)}
-            />
-          );
-        })}
+        {/* لایه کاراکترها (مقید به z-20 تا هرگز روی منوی استیکر یا صدا در z-[45] نیفتند) */}
+        <div className="absolute inset-0 z-20 pointer-events-none">
+          {/* سمت چپ: ۳ کاراکتر قدی تیم خودی — قفل‌شده روی کف صاف سنگفرش */}
+          {myPlayer.units.map((unit, idx) => {
+            const slot = ALLY_GROUND_SLOTS[idx] ?? ALLY_GROUND_SLOTS[0]!;
+            return (
+              <UnitStandee
+                key={unit.instanceId}
+                unit={unit}
+                isAlly
+                slotStyle={slot.style}
+                zClass={slot.zClass}
+                isTargetable={validAllyTargetIds.has(unit.instanceId)}
+                isDimmedTarget={isTargetingAlly && !validAllyTargetIds.has(unit.instanceId)}
+                shakeState={shakingUnits[unit.instanceId]}
+                isCasting={castingUnitId === unit.instanceId}
+                vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
+                floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
+                onClick={() => handleAllyClick(unit)}
+              />
+            );
+          })}
 
-        {/* سمت راست: ۳ کاراکتر قدی تیم حریف — قفل‌شده روی کف صاف سنگفرش */}
-        {enemyPlayer.units.map((unit, idx) => {
-          const slot = ENEMY_GROUND_SLOTS[idx] ?? ENEMY_GROUND_SLOTS[0]!;
-          return (
-            <UnitStandee
-              key={unit.instanceId}
-              unit={unit}
-              isAlly={false}
-              slotStyle={slot.style}
-              zClass={slot.zClass}
-              isTargetable={validEnemyTargetIds.has(unit.instanceId)}
-              isDimmedTarget={isTargetingEnemy && !validEnemyTargetIds.has(unit.instanceId)}
-              shakeState={shakingUnits[unit.instanceId]}
-              isCasting={castingUnitId === unit.instanceId}
-              vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
-              floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
-              onClick={() => handleEnemyClick(unit)}
-            />
-          );
-        })}
+          {/* سمت راست: ۳ کاراکتر قدی تیم حریف — قفل‌شده روی کف صاف سنگفرش */}
+          {enemyPlayer.units.map((unit, idx) => {
+            const slot = ENEMY_GROUND_SLOTS[idx] ?? ENEMY_GROUND_SLOTS[0]!;
+            return (
+              <UnitStandee
+                key={unit.instanceId}
+                unit={unit}
+                isAlly={false}
+                slotStyle={slot.style}
+                zClass={slot.zClass}
+                isTargetable={validEnemyTargetIds.has(unit.instanceId)}
+                isDimmedTarget={isTargetingEnemy && !validEnemyTargetIds.has(unit.instanceId)}
+                shakeState={shakingUnits[unit.instanceId]}
+                isCasting={castingUnitId === unit.instanceId}
+                vfxItems={vfxItems.filter((v) => v.targetId === unit.instanceId)}
+                floatingTexts={floatingTexts.filter((f) => f.targetId === unit.instanceId)}
+                onClick={() => handleEnemyClick(unit)}
+              />
+            );
+          })}
+        </div>
 
         {/* لایه افکت‌های بصری تمام‌صحنه (فلش کریت، هاله جناح مهاجم، موج ضربه اولتیمیت) */}
         <CombatVfxLayer
@@ -693,16 +605,248 @@ export function ArenaView({
       {/* بنر سینمایی افقی تمام‌عرض پنل مانهوایی اولتیمیت (۳.۰ ثانیه) */}
       {activeUltPanel && <UltimatePanel panel={activeUltPanel} />}
 
+      {/* صحنه رویارویی مانهوایی ۲ ثانیه‌ای شروع نبرد — Diagonal Split Clash (۱۰۰٪ CSS و بدون backdrop-blur) */}
+      {showVsOverlay && (
+        <div
+          dir="rtl"
+          className={[
+            'absolute inset-0 z-[60] bg-[#090B10]/96 overflow-hidden flex items-center justify-center p-4',
+            vsOverlayClosing ? 'vs-backdrop-out pointer-events-none' : 'ui-backdrop-in',
+          ].join(' ')}
+        >
+          {/* بافت خطی مورب پس‌زمینه */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 surface-hatch opacity-85" />
+
+          {/* نوار نورانی قطری سبز-سیان سمت بازیکن (راست در RTL) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(235deg, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.14) 24%, transparent 52%)',
+            }}
+          />
+
+          {/* نوار نورانی قطری سرخ سمت حریف (چپ در RTL) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(55deg, rgba(225, 29, 72, 0.26) 0%, rgba(190, 18, 60, 0.10) 26%, transparent 54%)',
+            }}
+          />
+
+          {/* هاله قطری نرم پشت خط برش مرکزی */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[78px] h-[160%] rotate-[15deg]"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(230, 168, 58, 0.22) 50%, transparent 100%)',
+            }}
+          />
+
+          {/* خط برش مورب طلایی-سرخ در مرکز صحنه */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[3px] h-[160%] rotate-[15deg]"
+            style={{
+              background:
+                'linear-gradient(180deg, transparent 0%, #E11D48 26%, #FDE68A 50%, #E6A83A 64%, #10B981 82%, transparent 100%)',
+              boxShadow: '0 0 18px rgba(230, 168, 58, 0.45)',
+            }}
+          />
+
+          <div className="relative z-10 w-full max-w-[920px] flex items-center justify-center">
+            {/* کارت بازیکن (راست در RTL) با برش مورب تهاجمی */}
+            <div
+              className="vs-card-right relative flex-1 min-w-0 p-[2px]"
+              style={{
+                clipPath: 'polygon(44px 0, 100% 0, calc(100% - 20px) 100%, 0 100%)',
+                background: 'linear-gradient(135deg, #10B981 0%, #38BDF8 58%, #1E293B 100%)',
+              }}
+            >
+              <div
+                className="relative min-h-[168px] overflow-hidden bg-[#0D111A] pr-7 pl-14 py-6 flex items-center"
+                style={{
+                  clipPath: 'polygon(43px 0, 100% 0, calc(100% - 20px) 100%, 1px 100%)',
+                }}
+              >
+                <BannerBackground bannerId={playerBannerId} />
+
+                {/* واترمارک قدی قهرمان اول تیم بازیکن */}
+                {vsPlayerHeroId && (
+                  <SmartImage
+                    src={getCharacterStandUrl(vsPlayerHeroId)}
+                    alt=""
+                    className="pointer-events-none absolute -bottom-2 left-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 select-none"
+                    fallback={null}
+                  />
+                )}
+
+                {/* نوار سبز تفکیک لبه داخلی */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-gradient-to-b from-[#10B981] via-[#38BDF8] to-[#10B981]"
+                />
+
+                <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                  <div className="shrink-0 rounded-full ring-2 ring-[#10B981]/80">
+                    <AvatarFrame
+                      frameId={playerFrameId}
+                      collectorAvatarId={playerCollectorAvatarId}
+                      sizeClass="h-16 w-16"
+                    >
+                      {vsPlayerHeroId ? (
+                        <SmartImage
+                          src={getCharacterPortraitUrl(vsPlayerHeroId)}
+                          alt={playerName}
+                          className="h-full w-full object-cover object-top"
+                          fallback={
+                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                              <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                          <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                        </div>
+                      )}
+                    </AvatarFrame>
+                  </div>
+                  <div className="min-w-0 flex flex-col items-start gap-1.5">
+                    <span className="text-[9.5px] font-bold tracking-wide text-[#38BDF8] px-1.5 py-[1px] bg-[#0F1D2E] border border-[#38BDF8]/45">
+                      شما
+                    </span>
+                    <div className="font-display text-2xl text-[#F1EFEA] truncate leading-none pt-0.5 max-w-[210px]">
+                      {playerName}
+                    </div>
+                    <PlayerTitleBadge titleId={playerTitleId} compact className="w-fit" />
+                    <div className="text-[11px] font-bold text-[#E6A83A] flex items-center gap-1 num-live">
+                      <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                      <span>{formatFaNumber(playerTrophies)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* نشان برخورد هندسی مرکز صحنه (Hex Clash Crest) */}
+            <div className="vs-badge-slam relative z-20 shrink-0 -mx-7 flex items-center justify-center">
+              <div
+                className="w-[122px] h-[116px] p-[2.5px]"
+                style={{
+                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                  background: 'linear-gradient(155deg, #FDE68A 0%, #E6A83A 46%, #E11D48 100%)',
+                }}
+              >
+                <div
+                  className="h-full w-full flex flex-col items-center justify-center gap-0.5 px-2"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                    background: 'radial-gradient(circle at 50% 42%, #241914 0%, #11151E 58%, #090B10 100%)',
+                  }}
+                >
+                  <GameIcon name="swords" className="h-7 w-7 text-[#E6A83A]" />
+                  <span
+                    className="font-display text-[26px] text-[#FFF8E7] leading-none whitespace-nowrap pt-0.5"
+                    style={{ textShadow: '0 2px 0 #472404' }}
+                  >
+                    در برابر
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* کارت حریف (چپ در RTL) با برش مورب تهاجمی */}
+            <div
+              className="vs-card-left relative flex-1 min-w-0 p-[2px]"
+              style={{
+                clipPath: 'polygon(20px 0, 100% 0, calc(100% - 44px) 100%, 0 100%)',
+                background: 'linear-gradient(225deg, #E11D48 0%, #9F1239 58%, #1E293B 100%)',
+              }}
+            >
+              <div
+                className="relative min-h-[168px] overflow-hidden bg-[#0D111A] pl-7 pr-14 py-6 flex items-center justify-end"
+                style={{
+                  clipPath: 'polygon(20px 0, calc(100% - 1px) 0, calc(100% - 43px) 100%, 0 100%)',
+                }}
+              >
+                <BannerBackground bannerId={opponentBannerId} />
+
+                {/* واترمارک قدی قهرمان اول تیم حریف */}
+                {vsOpponentHeroId && (
+                  <SmartImage
+                    src={getCharacterStandUrl(vsOpponentHeroId)}
+                    alt=""
+                    className="pointer-events-none absolute -bottom-2 right-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 scale-x-[-1] select-none"
+                    fallback={null}
+                  />
+                )}
+
+                {/* نوار سرخ تفکیک لبه داخلی */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-[#E11D48] via-[#FB7185] to-[#E11D48]"
+                />
+
+                <div className="relative z-10 flex flex-row-reverse items-center gap-3.5 text-left min-w-0">
+                  <div className="shrink-0 rounded-full ring-2 ring-[#E11D48]/80">
+                    <AvatarFrame
+                      frameId={opponentFrameId}
+                      collectorAvatarId={opponentCollectorAvatarId}
+                      sizeClass="h-16 w-16"
+                    >
+                      {vsOpponentHeroId ? (
+                        <SmartImage
+                          src={getCharacterPortraitUrl(vsOpponentHeroId)}
+                          alt={opponentName}
+                          className="h-full w-full object-cover object-top"
+                          fallback={
+                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                              <GameIcon name="boss" className="h-7 w-7 text-[#E11D48]" />
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                          <GameIcon name="boss" className="h-7 w-7 text-[#E11D48]" />
+                        </div>
+                      )}
+                    </AvatarFrame>
+                  </div>
+                  <div className="min-w-0 flex flex-col items-end gap-1.5">
+                    <span className="text-[9.5px] font-bold tracking-wide text-[#FDA4AF] px-1.5 py-[1px] bg-[#260D15] border border-[#E11D48]/45">
+                      {matchMode === 'pve' ? 'باس مرحله' : 'حریف'}
+                    </span>
+                    <div className="font-display text-2xl text-[#F1EFEA] truncate leading-none pt-0.5 max-w-[210px]">
+                      {opponentName}
+                    </div>
+                    <PlayerTitleBadge titleId={opponentTitleId} compact className="w-fit" />
+                    <div className="text-[11px] font-bold text-[#FDA4AF] flex items-center gap-1 num-live">
+                      <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E11D48]" />
+                      <span>{formatFaNumber(opponentTrophies)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* مودال تأیید خروج از نبرد (بدون backdrop-blur برای حفظ ۶۰ FPS) */}
       {confirmLeaveOpen && !state.winner && (
         <div
           dir="rtl"
-          className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
+          className="ui-backdrop-in absolute inset-0 z-50 bg-[#090B10]/90 flex items-center justify-center p-4"
         >
           <GamePanel
             variant="crimson"
             chamfer="lg"
-            className="w-full max-w-sm"
+            className="ui-modal-pop w-full max-w-sm"
             contentClassName="p-5 text-center space-y-4"
           >
             <div className="mx-auto h-12 w-12 rounded-full bg-rose-500/20 border border-rose-400/50 flex items-center justify-center">
@@ -751,33 +895,36 @@ export function ArenaView({
 
       {/* مودال پایان مبارزه */}
       {state.winner && !isAnimating && (
-        <div className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-6">
+        <div className="ui-backdrop-in absolute inset-0 z-50 bg-[#090B10]/90 flex items-center justify-center p-6">
           <GamePanel
             variant={state.winner === yourSide ? 'gold' : 'crimson'}
             chamfer="lg"
-            className="w-full max-w-sm"
-            contentClassName="p-6 text-center space-y-4"
+            className="ui-modal-pop w-full max-w-sm"
+            contentClassName="p-6 text-center space-y-4 bg-[#0D111A]"
           >
-            <div className="text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]">
-              <GameIcon name={state.winner === yourSide ? 'trophy' : 'skull'} className="h-12 w-12" />
+            <div className="flex justify-center">
+              <GameIcon
+                name={state.winner === yourSide ? 'trophy' : 'skull'}
+                className={`h-12 w-12 ${state.winner === yourSide ? 'text-[#E6A83A]' : 'text-[#E11D48]'}`}
+              />
             </div>
             <h2
               className={[
-                'text-2xl font-black game-num-lg',
-                state.winner === yourSide ? 'text-amber-300' : 'text-rose-400',
+                'font-display text-3xl leading-none pt-1',
+                state.winner === yourSide ? 'text-[#FDE68A]' : 'text-[#FDA4AF]',
               ].join(' ')}
             >
-              {state.winner === yourSide ? 'پیروزی در آرنا!' : 'شکست خوردید!'}
+              {state.winner === yourSide ? 'پیروزی!' : 'شکست'}
             </h2>
-            <p className="text-xs text-neutral-300 font-bold">
-              مبارزه در نوبت <span className="game-num text-amber-200">{state.turn}</span> به پایان رسید.
+            <p className="text-xs text-[#96A0B5] font-medium">
+              مبارزه در نوبت <span className="game-num text-[#F1EFEA]">{formatFaNumber(state.turn)}</span> به پایان رسید.
               {matchMode === 'practice' && ' (حالت تمرینی)'}
               {matchMode === 'friendly' && ' — نبرد دوستانه (بدون تغییر کاپ)'}
-              {matchMode === 'tournament' && ' — نبرد تورنمنت (لول برابر ۵)'}
+              {matchMode === 'tournament' && ` — نبرد تورنمنت (سطح برابر ${formatFaNumber(5)})`}
               {matchMode === 'pve' && pveStageDef && (
                 <>
                   {' '}
-                  — برج چالش، مرحله {pveStageDef.stage}: «{pveStageDef.titleFa}»
+                  — برج چالش، مرحله {formatFaNumber(pveStageDef.stage)}: «{pveStageDef.titleFa}»
                 </>
               )}
             </p>
@@ -795,17 +942,17 @@ export function ArenaView({
                       }
                     >
                       <GameIcon name="trophy" className="h-3.5 w-3.5 inline ml-0.5" /> {lastReward.trophyDelta > 0 ? '+' : ''}
-                      {lastReward.trophyDelta} کاپ
+                      {formatFaNumber(lastReward.trophyDelta)} کاپ
                     </span>
                   )}
                   {lastReward.goldEarned > 0 && (
                     <span className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-400/45">
-                      <GameIcon name="gold" className="h-3.5 w-3.5 inline ml-0.5" /> +{lastReward.goldEarned} سکه
+                      <GameIcon name="gold" className="h-3.5 w-3.5 inline ml-0.5" /> +{formatFaNumber(lastReward.goldEarned)} سکه
                     </span>
                   )}
                   {Boolean(lastReward.crystalsEarned && lastReward.crystalsEarned > 0) && (
                     <span className="px-2.5 py-1 rounded bg-sky-500/20 text-sky-200 border border-sky-400/45">
-                      <GameIcon name="crystal" className="h-3.5 w-3.5 inline ml-0.5" /> +{lastReward.crystalsEarned} کریستال
+                      <GameIcon name="crystal" className="h-3.5 w-3.5 inline ml-0.5" /> +{formatFaNumber(lastReward.crystalsEarned ?? 0)} کریستال
                     </span>
                   )}
                 </div>
@@ -833,7 +980,7 @@ export function ArenaView({
 
                 {lastReward.pveStageUnlockedNext && lastReward.pveMaxStageUnlocked && (
                   <div className="bg-emerald-500/20 border border-emerald-400/45 px-3 py-1.5 text-emerald-200 rounded">
-                    <GameIcon name="unlock" className="h-3.5 w-3.5 inline ml-0.5" /> مرحله {lastReward.pveMaxStageUnlocked} برج چالش باز شد!
+                    <GameIcon name="unlock" className="h-3.5 w-3.5 inline ml-0.5" /> مرحله {formatFaNumber(lastReward.pveMaxStageUnlocked)} برج چالش باز شد!
                   </div>
                 )}
 
@@ -846,8 +993,9 @@ export function ArenaView({
                   )}
 
                 {lastReward.chestAwarded && (
-                  <div className="bg-violet-500/20 border border-violet-400/45 px-3 py-1.5 text-violet-200 rounded">
-                    <GameIcon name="gift" className="h-3.5 w-3.5 inline ml-0.5" /> {CHEST_LABELS_FA[lastReward.chestAwarded.chestType]} به جایگاه {lastReward.chestAwarded.slotIndex + 1} اضافه شد!
+                  <div className="bg-[#0F1D2E] border border-[#38BDF8]/50 px-3 py-1.5 text-[#E0F2FE] text-[11px]">
+                    <GameIcon name="gift" className="h-3.5 w-3.5 inline ml-1 text-[#38BDF8]" />
+                    {CHEST_LABELS_FA[lastReward.chestAwarded.chestType]} به جایگاه {formatFaNumber(lastReward.chestAwarded.slotIndex + 1)} اضافه شد!
                   </div>
                 )}
 
@@ -864,7 +1012,7 @@ export function ArenaView({
                 )}
 
                 {lastReward.mode === 'friendly' && (
-                  <div className="bg-violet-500/20 border border-violet-400/45 px-3 py-1.5 text-violet-100 rounded text-[11px]">
+                  <div className="bg-[#0F1D2E] border border-[#38BDF8]/45 px-3 py-1.5 text-[#E0F2FE] text-[11px]">
                     نبرد دوستانه (بدون تغییر کاپ) — پاداش، سکه و صندوقچه‌ای ثبت نمی‌شود.
                   </div>
                 )}
@@ -872,7 +1020,7 @@ export function ArenaView({
                 {lastReward.mode === 'tournament' && lastReward.tournamentResult && (
                   <div className="space-y-1.5">
                     <div className="bg-amber-500/20 border border-amber-400/45 px-3 py-1.5 text-amber-100 rounded text-[11px]">
-                      نبرد تورنمنت (لول برابر ۵) — رکورد فعلی:{' '}
+                      نبرد تورنمنت (سطح برابر {formatFaNumber(5)}) — رکورد فعلی:{' '}
                       <strong className="game-num text-amber-300">
                         {lastReward.tournamentResult.currentWins.toLocaleString('fa-IR')} برد
                       </strong>{' '}
@@ -889,7 +1037,7 @@ export function ArenaView({
                           ? ` + ${lastReward.tournamentResult.milestoneReward.crystalsEarned.toLocaleString('fa-IR')} کریستال`
                           : ''}
                         {lastReward.tournamentResult.milestoneReward.passXpEarned > 0
-                          ? ` + ${lastReward.tournamentResult.milestoneReward.passXpEarned.toLocaleString('fa-IR')} XP بتل‌پس`
+                          ? ` + ${formatFaNumber(lastReward.tournamentResult.milestoneReward.passXpEarned)} امتیاز فصل`
                           : ''}
                         {lastReward.tournamentResult.milestoneReward.cardDrop
                           ? ` + ${lastReward.tournamentResult.milestoneReward.cardDrop.cardsAdded.toLocaleString('fa-IR')} کارت`
@@ -926,7 +1074,7 @@ export function ArenaView({
                       onNextPveStage(pveStage + 1);
                     }}
                   >
-                    <GameIcon name="swords" className="h-4 w-4" /> مرحله بعدی ({pveStage + 1}/{PVE_TOTAL_STAGES})
+                    <GameIcon name="swords" className="h-4 w-4" /> مرحله بعدی ({formatFaNumber(pveStage + 1)}/{formatFaNumber(PVE_TOTAL_STAGES)})
                   </GameButton>
                 )}
               {(matchMode === 'practice' || matchMode === 'pve') && (

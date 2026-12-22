@@ -421,13 +421,29 @@ export function useArenaSocket() {
     const onFriendChallengeReceived = (
       payload: Parameters<ServerToClientEvents['friend:challenge_received']>[0],
     ) => {
-      useFriendStore.getState().setIncomingChallenge(payload);
+      const localRemainingMs =
+        typeof payload.remainingMs === 'number' && payload.remainingMs > 0
+          ? payload.remainingMs
+          : payload.timeoutMs;
+      const normalizedExpiresAt = Date.now() + localRemainingMs;
+      useFriendStore.getState().setIncomingChallenge({
+        ...payload,
+        expiresAt: normalizedExpiresAt,
+      });
     };
 
     const onFriendChallengeSent = (
       payload: Parameters<ServerToClientEvents['friend:challenge_sent']>[0],
     ) => {
-      useFriendStore.getState().setOutgoingChallenge(payload);
+      const localRemainingMs =
+        typeof payload.remainingMs === 'number' && payload.remainingMs > 0
+          ? payload.remainingMs
+          : payload.timeoutMs;
+      const normalizedExpiresAt = Date.now() + localRemainingMs;
+      useFriendStore.getState().setOutgoingChallenge({
+        ...payload,
+        expiresAt: normalizedExpiresAt,
+      });
       useGameStore
         .getState()
         .showToast(`چالش دوستانه برای ${payload.target.username} ارسال شد.`, 'info');

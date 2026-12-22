@@ -81,13 +81,13 @@ export function ClanProfileModal() {
 
   return (
     <div
-      className="absolute inset-0 z-[60] bg-[#090B10]/90 flex items-center justify-center p-3"
+      className="ui-backdrop-in absolute inset-0 z-[60] bg-[#090B10]/90 flex items-center justify-center p-3"
       onClick={closeClanProfile}
     >
       <GamePanel
         variant="obsidian"
         chamfer="lg"
-        className="w-full h-full max-w-[940px] max-h-[515px] flex flex-col"
+        className="ui-modal-pop w-full h-full max-w-[940px] max-h-[515px] flex flex-col"
         contentClassName="flex flex-col h-full min-h-0 p-3.5"
         onClick={(e) => e.stopPropagation()}
       >

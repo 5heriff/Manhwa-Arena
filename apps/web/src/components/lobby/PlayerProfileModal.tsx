@@ -1,4 +1,5 @@
-import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ProfileModalErrorBoundary } from './ProfileModalErrorBoundary';
 import {
   CHARACTERS_CATALOG,
   CHARACTER_BY_ID,
@@ -94,72 +95,6 @@ function formatJoinDate(iso?: string | null): string {
 function safeFaNum(value: unknown, fallback = 0): string {
   const num = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   return num.toLocaleString('fa-IR');
-}
-
-interface ProfileModalErrorBoundaryProps {
-  children: ReactNode;
-  resetKey: string;
-  onRetry: () => void;
-  onClose: () => void;
-}
-
-interface ProfileModalErrorBoundaryState {
-  hasError: boolean;
-}
-
-class ProfileModalErrorBoundary extends Component<
-  ProfileModalErrorBoundaryProps,
-  ProfileModalErrorBoundaryState
-> {
-  override state: ProfileModalErrorBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): ProfileModalErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  override componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[PlayerProfileModal render error]', error, info);
-  }
-
-  override componentDidUpdate(prevProps: ProfileModalErrorBoundaryProps): void {
-    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false });
-    }
-  }
-
-  override render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-4">
-          <GameIcon name="ban" className="h-8 w-8 text-rose-400" />
-          <div className="space-y-1">
-            <div className="text-sm font-black text-rose-200">
-              خطا در نمایش اطلاعات پروفایل
-            </div>
-            <div className="text-xs text-slate-300">
-              بخشی از اطلاعات دریافت‌شده ناقص است یا هنگام رندر خطایی رخ داد.
-            </div>
-          </div>
-          <div className="flex items-center gap-2 pt-1">
-            <GameButton
-              variant="gold"
-              size="sm"
-              onClick={() => {
-                this.setState({ hasError: false });
-                this.props.onRetry();
-              }}
-            >
-              تلاش مجدد
-            </GameButton>
-            <GameButton variant="stone" size="sm" onClick={this.props.onClose}>
-              بستن
-            </GameButton>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
 }
 
 export function PlayerProfileModal() {
@@ -354,11 +289,11 @@ export function PlayerProfileModal() {
       role="dialog"
       aria-modal="true"
       aria-label="پرونده بازیکن"
-      className="absolute inset-0 z-[70] bg-[#090B10]/90 flex items-center justify-center p-3"
+      className="ui-backdrop-in absolute inset-0 z-[70] bg-[#090B10]/90 flex items-center justify-center p-3"
       onClick={closePlayerProfile}
     >
       <div
-        className={`relative w-full h-full max-w-[960px] max-h-[520px] flex flex-col rounded-xl select-none profile-skin-metallic-sheen ${getProfileSkinClass(activeSkinId)}`}
+        className={`ui-modal-pop relative w-full h-full max-w-[960px] max-h-[520px] flex flex-col rounded-xl select-none profile-skin-metallic-sheen ${getProfileSkinClass(activeSkinId)}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative z-10 flex flex-col h-full min-h-0 p-2.5">
@@ -740,7 +675,7 @@ export function PlayerProfileModal() {
                         </div>
                         {showcaseDeckInfo && (
                           <span className="text-[11px] game-num text-amber-300 bg-black/65 border border-amber-400/45 rounded px-1.5 py-0.5 shrink-0">
-                            Lv.{safeFaNum(showcaseDeckInfo.level, 1)}
+                            سطح {safeFaNum(showcaseDeckInfo.level, 1)}
                           </span>
                         )}
                       </div>
@@ -808,13 +743,13 @@ export function PlayerProfileModal() {
                   />
                   <StatCard
                     icon="flame"
-                    label="بهترین نوار برد PvP"
+                    label="بهترین نوار برد رقابتی"
                     value={safeFaNum(profile.bestWinStreak)}
                     sub="برد متوالی"
                   />
                   <StatCard
                     icon="tower"
-                    label="بالاترین طبقه برج PvE"
+                    label="بالاترین طبقه برج چالش"
                     value={`طبقه ${safeFaNum(profile.highestPveStage)}`}
                     sub="بیشترین پیشروی"
                   />
@@ -1006,31 +941,6 @@ export function PlayerProfileModal() {
                   className="w-full flex-1 resize-none rounded-md border border-amber-500/30 bg-[#090910] px-2.5 py-2 text-xs text-amber-50 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 game-scroll"
                 />
               </div>
-
-              {/* دکمه‌های ذخیره و انصراف همیشه در دسترس */}
-              <div className="shrink-0 flex items-center gap-2 pt-1">
-                <GameButton
-                  variant="emerald"
-                  size="sm"
-                  fullWidth
-                  disabled={isSaving}
-                  onClick={() => void handleSave()}
-                >
-                  <GameIcon name="check" className="h-4 w-4" />
-                  <span>{isSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</span>
-                </GameButton>
-                <GameButton
-                  variant="stone"
-                  size="sm"
-                  disabled={isSaving}
-                  onClick={() => {
-                    soundManager.playSfx('ui_click');
-                    setEditMode(false);
-                  }}
-                >
-                  انصراف
-                </GameButton>
-              </div>
             </div>
 
             {/* ستون چپ (۷ ستون): تب‌بندی انتخاب آواتار، قهرمان محبوب و قاب */}
@@ -1088,7 +998,7 @@ export function PlayerProfileModal() {
                 </GameButton>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto game-scroll pl-1 pb-4">
+              <div key={editTab} className="ui-tab-fade flex-1 min-h-0 overflow-y-auto game-scroll pl-1 pb-4">
                 {editTab === 'avatar' && (
                   <div className="grid grid-cols-5 gap-2">
                     {ownedHeroes.map(({ characterId, def }) => {
@@ -1214,9 +1124,9 @@ export function PlayerProfileModal() {
 
                 {editTab === 'customize' && cosmetics && (
                   <div className="space-y-2.5">
-                    {/* بنر VS */}
+                    {/* بنر رویارویی */}
                     <div className="space-y-1">
-                      <div className="text-[10px] font-bold text-[#96A0B5]">بنر پروفایل و VS</div>
+                      <div className="text-[10px] font-bold text-[#96A0B5]">بنر پروفایل و رویارویی</div>
                       <div className="grid grid-cols-5 gap-1.5">
                         {(cosmetics.banners ?? []).filter((b) => b.owned || b.unlockedByDefault).map((b) => (
                           <button
@@ -1289,7 +1199,7 @@ export function PlayerProfileModal() {
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[10px] font-bold text-[#38BDF8]">افکت فینیشر KO</div>
+                          <div className="text-[10px] font-bold text-[#38BDF8]">افکت ضربه نهایی</div>
                           <button
                             type="button"
                             onClick={() => {
@@ -1320,7 +1230,7 @@ export function PlayerProfileModal() {
                               }`}
                               title={v.nameFa}
                             >
-                              <FinisherVfxOverlay vfxId={v.id} staticPreview label="K.O" className="!z-10" />
+                              <FinisherVfxOverlay vfxId={v.id} staticPreview label="ضربه نهایی" className="!z-10" />
                             </button>
                           ))}
                         </div>
@@ -1330,7 +1240,7 @@ export function PlayerProfileModal() {
                               key={`${draftFinisherVfxId}_${finisherPreviewKey}`}
                               vfxId={draftFinisherVfxId}
                               intensity="ko"
-                              label="K.O!"
+                              label="ضربه نهایی!"
                             />
                             <button
                               type="button"

@@ -8,6 +8,7 @@ interface GameButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: GameButtonVariant;
   size?: GameButtonSize;
   fullWidth?: boolean;
+  disabledTone?: 'default' | 'readable';
 }
 
 const BUTTON_PALETTE: Record<
@@ -22,12 +23,12 @@ const BUTTON_PALETTE: Record<
   }
 > = {
   gold: {
-    face: 'linear-gradient(180deg, #E6A83A 0%, #B86D14 100%)',
-    border: '#FDE68A',
-    bottomLip: '#6E3B06',
-    topHighlight: 'rgba(253, 230, 138, 0.72)',
-    text: 'text-[#1A1002]',
-    hoverClass: 'hover:brightness-105',
+    face: 'linear-gradient(180deg, #A96818 0%, #7C470B 100%)',
+    border: '#E6A83A',
+    bottomLip: '#472404',
+    topHighlight: 'rgba(253, 230, 138, 0.55)',
+    text: 'text-[#FFF8E7]',
+    hoverClass: 'hover:brightness-110',
   },
   stone: {
     face: 'linear-gradient(180deg, #181E2B 0%, #11151E 100%)',
@@ -75,6 +76,7 @@ export function GameButton({
   variant = 'gold',
   size = 'md',
   fullWidth = false,
+  disabledTone = 'default',
   disabled,
   className = '',
   type = 'button',
@@ -88,6 +90,8 @@ export function GameButton({
   const innerCut = Math.max(3, cut - 1);
   const clipInner = `polygon(${innerCut}px 0, calc(100% - ${innerCut}px) 0, 100% ${innerCut}px, 100% calc(100% - ${innerCut}px), calc(100% - ${innerCut}px) 100%, ${innerCut}px 100%, 0 calc(100% - ${innerCut}px), 0 ${innerCut}px)`;
 
+  const isReadableDisabled = Boolean(disabled && disabledTone === 'readable');
+
   return (
     <button
       type={type}
@@ -97,26 +101,28 @@ export function GameButton({
         'group relative inline-flex items-center justify-center select-none transition-[transform,filter] duration-100',
         fullWidth ? 'w-full' : '',
         disabled
-          ? 'opacity-45 grayscale cursor-not-allowed'
+          ? isReadableDisabled
+            ? 'opacity-70 cursor-not-allowed'
+            : 'opacity-45 grayscale cursor-not-allowed'
           : `cursor-pointer ${pal.hoverClass} active:translate-y-[1px]`,
         className,
       ].join(' ')}
     >
       {/* قاب مویی 1px با لبه پایینی عمیق (Tactile Bevel) */}
       <span
-        className="relative flex w-full items-center justify-center p-[1px]"
+        className="relative flex h-full w-full items-center justify-center p-[1px]"
         style={{
           clipPath: clipOuter,
-          backgroundColor: disabled ? '#262F42' : pal.border,
+          backgroundColor: disabled ? (isReadableDisabled ? '#38445C' : '#262F42') : pal.border,
           paddingBottom: disabled ? '1px' : '2px',
         }}
       >
         <span
           className={[
-            'relative flex w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-tight border-b-2',
+            'relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-tight border-b-2',
             sz.pad,
             sz.text,
-            disabled ? 'text-[#647087] border-[#090B10]' : pal.text,
+            disabled ? (isReadableDisabled ? 'text-[#96A0B5] border-[#090B10]' : 'text-[#647087] border-[#090B10]') : pal.text,
           ].join(' ')}
           style={{
             clipPath: clipInner,
@@ -139,15 +145,11 @@ export function GameButton({
           <span
             className={[
               'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold',
-              variant === 'gold'
-                ? 'game-btn-gold-content'
-                : variant === 'stone'
-                  ? ''
-                  : 'game-btn-colored-content',
+              variant === 'gold' || variant === 'stone' ? '' : 'game-btn-colored-content',
             ].join(' ')}
             style={
               variant === 'gold'
-                ? { textShadow: '0 1px 0 rgba(253, 230, 138, 0.35)' }
+                ? { textShadow: '0 1px 1px rgba(7, 8, 13, 0.85)' }
                 : { textShadow: '0 1px 0 rgba(7, 8, 13, 0.5)' }
             }
           >

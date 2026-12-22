@@ -51,7 +51,6 @@ import {
   ClanBadge,
   GameButton,
   GameIcon,
-  GamePanel,
   LeagueBadge,
   PlayerTitleBadge,
   SmoothImage,
@@ -67,22 +66,22 @@ function renderClanRoleBadge(role?: ClanRole | null) {
   if (!role) return null;
   if (role === 'LEADER') {
     return (
-      <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded border border-amber-400/65 bg-amber-950/90 text-[9px] font-black text-amber-200 leading-none shrink-0">
-        <GameIcon name="crown" className="h-2.5 w-2.5 text-amber-300" />
+      <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] border border-[#E6A83A]/55 bg-[#2A1C0A] text-[9px] font-bold text-[#FDE68A] leading-none shrink-0">
+        <GameIcon name="crown" className="h-2.5 w-2.5 text-[#E6A83A]" />
         <span>رهبر</span>
       </span>
     );
   }
   if (role === 'CO_LEADER') {
     return (
-      <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded border border-slate-300/50 bg-gradient-to-l from-violet-950/95 to-slate-800/90 text-[9px] font-black text-violet-100 leading-none shrink-0">
-        <GameIcon name="star" className="h-2.5 w-2.5 text-violet-200" />
+      <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] border border-[#38BDF8]/45 bg-[#0F1D2E] text-[9px] font-bold text-[#E0F2FE] leading-none shrink-0">
+        <GameIcon name="star" className="h-2.5 w-2.5 text-[#38BDF8]" />
         <span>معاون</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center px-1.5 py-[1px] rounded border border-slate-500/35 bg-slate-800/75 text-[9px] font-bold text-slate-300 leading-none shrink-0">
+    <span className="inline-flex items-center px-1.5 py-[1px] border border-[#38445C] bg-[#181E2B] text-[9px] font-bold text-[#96A0B5] leading-none shrink-0">
       عضو
     </span>
   );
@@ -117,6 +116,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
   const appendClanMessage = useClanStore((s) => s.appendMessage);
   const setDonationState = useClanStore((s) => s.setDonationState);
   const applyDonationUpdated = useClanStore((s) => s.applyDonationUpdated);
+  const applyChallengeUpdated = useClanStore((s) => s.applyChallengeUpdated);
 
   const showToast = useGameStore((s) => s.showToast);
   const token = useGameStore((s) => s.token);
@@ -432,6 +432,9 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
       const res = await emitClanRequestCard(cardId);
       if (res.ok && res.data) {
         setDonationState(res.data.donationState);
+        if (res.data.message) {
+          appendClanMessage(res.data.message);
+        }
         setRequestModalOpen(false);
         showToast('درخواست کارت در چت کلن ثبت شد.', 'success');
       }
@@ -446,7 +449,12 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
     soundManager.playSfx('ui_click');
     try {
       const res = await emitClanChallengePost();
-      if (res.ok) showToast('چالش دوستانه لول ۵ در چت کلن ارسال شد.', 'success');
+      if (res.ok) {
+        if (res.data?.message) {
+          appendClanMessage(res.data.message);
+        }
+        showToast('چالش دوستانه لول ۵ در چت کلن ارسال شد.', 'success');
+      }
     } finally {
       setActionBusy(false);
     }
@@ -466,7 +474,13 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
     if (actionBusy) return;
     setActionBusy(true);
     try {
-      await emitClanChallengeCancel(messageId);
+      const res = await emitClanChallengeCancel(messageId);
+      if (res.ok && res.data?.message) {
+        applyChallengeUpdated({
+          clanId: res.data.message.clanId,
+          message: res.data.message,
+        });
+      }
     } finally {
       setActionBusy(false);
     }
@@ -526,7 +540,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
         ].join(' ')}
         style={{ transform: transformValue }}
       >
-        {/* زبانه پخ‌دار متصل‌شده و جوش‌خورده به لبه چپ پنل چت (بدون شکاف) */}
+        {/* زبانه فولادی-ابسیدین تیز و مدرن متصل به لبه چپ پنل چت */}
         <button
           type="button"
           onPointerDown={handleTabPointerDown}
@@ -534,63 +548,39 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
           onPointerUp={handleTabPointerEnd}
           onPointerCancel={handleTabPointerEnd}
           aria-label={isOpen ? 'بستن چت' : 'باز کردن چت'}
-          className="group pointer-events-auto absolute top-1/2 right-full -mr-[2px] -translate-y-1/2 z-20 w-[46px] h-[94px] p-[2px] pr-0 cursor-grab active:cursor-grabbing touch-none focus:outline-none transition-[filter] duration-150 hover:brightness-110 active:brightness-125"
+          className="group pointer-events-auto absolute top-1/2 right-full -mr-[1px] -translate-y-1/2 z-20 w-[38px] h-[88px] cursor-grab active:cursor-grabbing touch-none focus:outline-none bg-[#0E121B] border border-[#38445C] border-r-0 hover:bg-[#141A26] transition-colors flex flex-col items-center justify-center gap-1.5 overflow-hidden"
           style={{
             clipPath:
-              'polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px), 0 12px)',
-            background:
-              'linear-gradient(180deg, #fde68a 0%, #c8922f 52%, #78480f 100%)',
-            filter: 'drop-shadow(-4px 4px 10px rgba(0, 0, 0, 0.55))',
+              'polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
           }}
         >
+          {/* نوار کناری باریک برنجی در لبه چپ */}
           <span
-            className="relative flex h-full w-full flex-col items-center justify-center gap-1 overflow-hidden text-amber-100"
-            style={{
-              clipPath:
-                'polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px), 0 11px)',
-              background:
-                'linear-gradient(180deg, #281d4a 0%, #16102c 56%, #0c0918 100%)',
-            }}
-          >
-            {/* هایلایت براق متالیک لبه بالا */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[38%]"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(255, 251, 235, 0.24) 0%, rgba(255, 255, 255, 0) 100%)',
-              }}
-            />
-            <GameIcon
-              name="chat"
-              className="relative z-10 h-6 w-6 text-amber-200 group-hover:text-white transition-colors"
-            />
-            <span className="relative z-10 text-amber-200 group-hover:text-white transition-colors">
-              <GameIcon name={isOpen ? 'caret_right' : 'caret_left'} className="h-4 w-4" />
-            </span>
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 inset-y-2 w-[2px] bg-[#E6A83A]"
+          />
+          <GameIcon
+            name="chat"
+            className="relative z-10 h-5 w-5 text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors"
+          />
+          <span className="relative z-10 text-[#96A0B5] group-hover:text-[#FDE68A] transition-colors">
+            <GameIcon name={isOpen ? 'caret_right' : 'caret_left'} className="h-3.5 w-3.5" />
           </span>
           {!isOpen && totalUnread > 0 && (
-            <span className="absolute top-1 left-1 z-30 min-w-[19px] h-[19px] px-1 rounded-full bg-gradient-to-b from-rose-500 to-rose-700 border-2 border-[#090910] text-[10px] font-bold text-white flex items-center justify-center shadow-md num-live">
+            <span className="absolute top-1 left-1 z-30 min-w-[16px] h-[16px] px-1 bg-[#E11D48] border border-[#090B10] text-[9px] font-bold text-[#FFF1F2] flex items-center justify-center leading-none num-live">
               {formatFaNumber(totalUnread)}
             </span>
           )}
         </button>
 
-        {/* بدنه اصلی کشوی چت: پس از اتمام انیمیشن بسته شدن در DOM آنمانت می‌شود */}
+        {/* بدنه اصلی کشوی چت: پنل لبه-به-لبه Obsidian Ink */}
         {(isBodyMounted || isOpen || isDragging) && (
-        <div className="relative z-10 h-full w-full py-1.5 pl-0 pr-1.5 pointer-events-auto">
-          <GamePanel
-            variant="obsidian"
-            className="h-full"
-            contentClassName="h-full flex flex-col overflow-hidden"
-          >
-            {/* هدر و تب‌ها */}
-            <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 border-b border-amber-500/25 bg-[#161028]/90">
-              <div className="flex items-center gap-1.5 flex-1">
-                <GameButton
-                  variant={activeTab === 'global' ? 'gold' : 'stone'}
-                  size="xs"
-                  className="flex-1 justify-center"
+        <div className="relative z-10 h-full w-full pointer-events-auto flex flex-col bg-[#0B0F17] border-l border-[#262F42] overflow-hidden">
+            {/* هدر و تب‌های خط زیرین برنجی */}
+            <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 h-[44px] border-b border-[#262F42] bg-[#0E121B]">
+              <div className="flex items-stretch h-full gap-1 flex-1 min-w-0">
+                <button
+                  type="button"
                   onClick={() => {
                     soundManager.playSfx('ui_click');
                     setActiveTab('global');
@@ -598,14 +588,18 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     setStickerOpen(false);
                     setPinEditing(false);
                   }}
+                  className={[
+                    'relative flex-1 inline-flex items-center justify-center gap-1.5 px-1.5 text-[11px] font-bold transition-colors cursor-pointer border-b-2',
+                    activeTab === 'global'
+                      ? 'border-[#E6A83A] text-[#F1EFEA]'
+                      : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+                  ].join(' ')}
                 >
-                  <GameIcon name="chat" className="h-3.5 w-3.5" />
-                  <span>چت جهانی</span>
-                </GameButton>
-                <GameButton
-                  variant={activeTab === 'clan' ? 'gold' : 'stone'}
-                  size="xs"
-                  className="flex-1 justify-center"
+                  <GameIcon name="chat" className={`h-3.5 w-3.5 ${activeTab === 'global' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
+                  <span>جهانی</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     soundManager.playSfx('ui_click');
                     setActiveTab('clan');
@@ -613,19 +607,23 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     setStickerOpen(false);
                     setPinEditing(false);
                   }}
+                  className={[
+                    'relative flex-1 inline-flex items-center justify-center gap-1.5 px-1.5 text-[11px] font-bold transition-colors cursor-pointer border-b-2',
+                    activeTab === 'clan'
+                      ? 'border-[#E6A83A] text-[#F1EFEA]'
+                      : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+                  ].join(' ')}
                 >
-                  <GameIcon name="shield" className="h-3.5 w-3.5" />
+                  <GameIcon name="shield" className={`h-3.5 w-3.5 ${activeTab === 'clan' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
                   <span>کلن</span>
                   {clanUnreadCount > 0 && (
-                    <span className="px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold num-live">
+                    <span className="px-1 min-w-[16px] h-[16px] bg-[#E11D48] text-[#FFF1F2] text-[9px] font-bold num-live inline-flex items-center justify-center leading-none">
                       {formatFaNumber(clanUnreadCount)}
                     </span>
                   )}
-                </GameButton>
-                <GameButton
-                  variant={activeTab === 'friends' ? 'gold' : 'stone'}
-                  size="xs"
-                  className="flex-1 justify-center"
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     soundManager.playSfx('ui_click');
                     setActiveTab('friends');
@@ -633,15 +631,21 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     setStickerOpen(false);
                     setPinEditing(false);
                   }}
+                  className={[
+                    'relative flex-1 inline-flex items-center justify-center gap-1.5 px-1.5 text-[11px] font-bold transition-colors cursor-pointer border-b-2',
+                    activeTab === 'friends'
+                      ? 'border-[#E6A83A] text-[#F1EFEA]'
+                      : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+                  ].join(' ')}
                 >
-                  <GameIcon name="users" className="h-3.5 w-3.5" />
+                  <GameIcon name="users" className={`h-3.5 w-3.5 ${activeTab === 'friends' ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`} />
                   <span>دوستان</span>
                   {dmUnreadCount > 0 && (
-                    <span className="px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold num-live">
+                    <span className="px-1 min-w-[16px] h-[16px] bg-[#E11D48] text-[#FFF1F2] text-[9px] font-bold num-live inline-flex items-center justify-center leading-none">
                       {formatFaNumber(dmUnreadCount)}
                     </span>
                   )}
-                </GameButton>
+                </button>
               </div>
               <button
                 type="button"
@@ -650,15 +654,15 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                   setOpen(false);
                 }}
                 aria-label="بستن چت"
-                className="p-1 rounded hover:bg-white/10 text-amber-200 cursor-pointer"
+                className="h-7 w-7 inline-flex items-center justify-center border border-[#262F42] bg-[#11151E] hover:border-[#38445C] text-[#96A0B5] hover:text-[#F1EFEA] cursor-pointer shrink-0 transition-colors"
               >
-                <GameIcon name="close" className="h-4 w-4" />
+                <GameIcon name="close" className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {!socketConnected && (
-              <div className="shrink-0 flex items-center justify-center gap-1.5 border-b border-amber-400/35 bg-amber-950/75 px-2.5 py-1 text-[10px] font-bold text-amber-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" aria-hidden="true" />
+              <div className="shrink-0 flex items-center justify-center gap-1.5 border-b border-[#E6A83A]/35 bg-[#1F170B] px-2.5 py-1 text-[10px] font-bold text-[#FDE68A]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E6A83A] animate-pulse" aria-hidden="true" />
                 <span>در حال اتصال مجدد به سرور چت...</span>
               </div>
             )}
@@ -669,12 +673,12 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
             ) : (
             <>
             {activeTab === 'global' ? (
-              <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-white/10 bg-black/35">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#262F42] bg-[#0D111A]">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <select
                     value={currentRoomId ?? ''}
                     onChange={(e) => void handleSwitchRoom(e.target.value)}
-                    className="rounded bg-[#130f22] border border-amber-500/35 px-2 py-1 text-[11px] font-semibold text-amber-100 focus:outline-none"
+                    className="bg-[#11151E] border border-[#262F42] focus:border-[#38BDF8] px-2 py-1 text-[11px] font-semibold text-[#F1EFEA] focus:outline-none"
                   >
                     {rooms.length === 0 ? (
                       <option value="">در حال اتصال...</option>
@@ -687,14 +691,14 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     )}
                   </select>
                   {currentRoom?.frozen && (
-                    <span className="shrink-0 inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
-                      <GameIcon name="lock" className="h-2.5 w-2.5" />
+                    <span className="shrink-0 inline-flex items-center gap-0.5 border border-[#E11D48]/50 bg-[#260D15] px-1.5 py-0.5 text-[9px] font-bold text-[#FFE4E6]">
+                      <GameIcon name="lock" className="h-2.5 w-2.5 text-[#E11D48]" />
                       <span>قفل</span>
                     </span>
                   )}
                   {currentRoom && (currentRoom.slowModeSec ?? 0) > 0 && (
-                    <span className="shrink-0 inline-flex items-center gap-0.5 rounded border border-amber-500/45 bg-amber-950/70 px-1.5 py-0.5 text-[9px] font-bold text-amber-200 game-num">
-                      <GameIcon name="clock" className="h-2.5 w-2.5" />
+                    <span className="shrink-0 inline-flex items-center gap-0.5 border border-[#E6A83A]/45 bg-[#24190A] px-1.5 py-0.5 text-[9px] font-bold text-[#FDE68A] game-num">
+                      <GameIcon name="clock" className="h-2.5 w-2.5 text-[#E6A83A]" />
                       <span>{formatFaNumber(currentRoom.slowModeSec ?? 0)}ث</span>
                     </span>
                   )}
@@ -707,13 +711,13 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     onClick={() => void handleRecruitClan()}
                   >
                     <GameIcon name="users" className="h-3 w-3" />
-                    <span>کارت جذب کلن</span>
+                    <span>جذب کلن</span>
                   </GameButton>
                 )}
               </div>
             ) : (
               clan && (
-                <div className="shrink-0 px-2.5 py-1.5 border-b border-amber-500/20 bg-amber-950/25">
+                <div className="shrink-0 px-2.5 py-1.5 border-b border-[#262F42] bg-[#0D111A] border-r-2 border-r-[#E6A83A]">
                   {pinEditing ? (
                     <div className="flex items-center gap-1.5">
                       <input
@@ -722,7 +726,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                         value={pinDraft}
                         onChange={(e) => setPinDraft(e.target.value)}
                         placeholder="متن پیام سنجاق‌شده..."
-                        className="flex-1 rounded bg-black/60 border border-amber-400/40 px-2 py-1 text-[11px] text-amber-50 focus:outline-none"
+                        className="flex-1 bg-[#11151E] border border-[#38445C] px-2 py-1 text-[11px] text-[#F1EFEA] focus:outline-none focus:border-[#E6A83A]"
                       />
                       <GameButton
                         variant="emerald"
@@ -738,9 +742,9 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex items-center gap-1.5 text-[10px] text-amber-100">
-                        <GameIcon name="sparkle" className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate font-semibold">
+                      <div className="min-w-0 flex items-center gap-1.5 text-[10px] text-[#F1EFEA]">
+                        <GameIcon name="sparkle" className="h-3.5 w-3.5 shrink-0 text-[#E6A83A]" />
+                        <span className="truncate font-medium">
                           {clan.pinnedMessage
                             ? `${clan.pinnedMessage} (${clan.pinnedByUsername ?? 'رهبر'})`
                             : 'پیام سنجاق‌شده‌ای ثبت نشده است.'}
@@ -753,7 +757,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                             setPinDraft(clan.pinnedMessage ?? '');
                             setPinEditing(true);
                           }}
-                          className="shrink-0 text-[10px] font-semibold text-amber-300 hover:text-amber-100 px-1.5 py-0.5 rounded border border-amber-400/30 cursor-pointer"
+                          className="shrink-0 text-[10px] font-bold text-[#E6A83A] hover:text-[#FDE68A] px-1.5 py-0.5 border border-[#38445C] bg-[#11151E] cursor-pointer"
                         >
                           ویرایش
                         </button>
@@ -782,18 +786,18 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                       return (
                         <div
                           key={msg.id}
-                          className="rounded-lg border border-amber-400/80 bg-gradient-to-l from-amber-950/95 via-rose-950/90 to-[#1a0d1c] p-2.5"
+                          className="border border-[#E6A83A]/55 border-r-2 border-r-[#E6A83A] bg-[#1C160C] p-2.5"
                         >
                           <div className="flex items-center gap-1.5 mb-1">
-                            <GameIcon name="megaphone" className="h-3.5 w-3.5 text-amber-300" />
-                            <span className="inline-flex items-center px-1.5 py-[1px] rounded border border-amber-400/70 bg-amber-500/20 text-[9px] font-black text-amber-200 leading-none">
+                            <GameIcon name="megaphone" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                            <span className="inline-flex items-center px-1.5 py-[1px] border border-[#E6A83A]/55 bg-[#2A1C0A] text-[9px] font-bold text-[#FDE68A] leading-none">
                               مدیریت
                             </span>
-                            <span className="text-[11px] font-black text-amber-100">
+                            <span className="text-[11px] font-bold text-[#F1EFEA]">
                               {msg.sender.username}
                             </span>
                           </div>
-                          <p className="text-xs font-bold leading-relaxed text-amber-50 break-words whitespace-pre-wrap">
+                          <p className="text-xs font-medium leading-relaxed text-[#F1EFEA] break-words whitespace-pre-wrap">
                             {msg.content}
                           </p>
                         </div>
@@ -805,7 +809,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                       return (
                         <div
                           key={msg.id}
-                          className="rounded-lg border border-amber-400/45 bg-gradient-to-l from-[#241645]/95 to-[#120d22]/95 p-2.5 flex items-center gap-2.5"
+                          className="border border-[#262F42] border-r-2 border-r-[#E6A83A] bg-[#11151E] p-2.5 flex items-center gap-2.5"
                         >
                           <button
                             type="button"
@@ -821,14 +825,14 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-bold text-amber-100 group-hover:text-amber-300 truncate transition-colors">
+                                <span className="text-xs font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] truncate transition-colors">
                                   {rc.name}
                                 </span>
-                                <span className="text-[9px] latin-code text-amber-300/80">
+                                <span className="text-[9px] latin-code text-[#96A0B5]">
                                   [{rc.tag}]
                                 </span>
                               </div>
-                              <div className="text-[10px] text-neutral-300 flex items-center gap-2 mt-0.5 num-live">
+                              <div className="text-[10px] text-[#96A0B5] flex items-center gap-2 mt-0.5 num-live">
                                 <span>
                                   اعضا: {formatFaNumber(rc.memberCount)}/{formatFaNumber(rc.maxMembers)}
                                 </span>
@@ -863,10 +867,17 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     return (
                       <div key={msg.id} className="relative">
                         <div
-                          className="w-full text-right rounded-lg border px-2.5 py-1.5 transition-colors hover:brightness-110"
+                          className={[
+                            'w-full text-right border px-2.5 py-1.5 transition-colors',
+                            isMine ? 'border-r-2 border-r-[#E6A83A]' : '',
+                          ].join(' ')}
                           style={{
-                            backgroundColor: styleDef?.bubbleBg ?? 'rgba(18,14,34,0.88)',
-                            borderColor: styleDef?.bubbleBorder ?? 'rgba(255,255,255,0.12)',
+                            backgroundColor: isMine
+                              ? '#161A24'
+                              : (styleDef?.bubbleBg ?? '#11151E'),
+                            borderColor: isMine
+                              ? '#38445C'
+                              : (styleDef?.bubbleBorder ?? '#262F42'),
                           }}
                         >
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -893,16 +904,16 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                                     alt={msg.sender.username}
                                     className="h-full w-full object-cover object-top"
                                     fallback={
-                                      <div className="h-full w-full bg-[#1a1233] flex items-center justify-center">
-                                        <span className="text-[10px] font-black text-amber-200">
+                                      <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                        <span className="text-[10px] font-bold text-[#FDE68A]">
                                           {msg.sender.username.slice(0, 1)}
                                         </span>
                                       </div>
                                     }
                                   />
                                 ) : (
-                                  <div className="h-full w-full bg-[#1a1233] flex items-center justify-center">
-                                    <span className="text-[10px] font-black text-amber-200">
+                                  <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                    <span className="text-[10px] font-bold text-[#FDE68A]">
                                       {msg.sender.username.slice(0, 1)}
                                     </span>
                                   </div>
@@ -967,7 +978,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                         </div>
 
                         {selectedMsg?.id === msg.id && (
-                          <div className="mt-1 rounded-lg border border-amber-400/45 bg-[#120d22]/98 p-1.5 flex flex-wrap gap-1 shadow-xl">
+                          <div className="mt-1 border border-[#38445C] bg-[#0D111A] p-1.5 flex flex-wrap gap-1">
                             <GameButton
                               variant="stone"
                               size="xs"
@@ -1053,12 +1064,12 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     return (
                       <div
                         key={msg.id}
-                        className="rounded-lg border border-sky-400/45 bg-gradient-to-l from-[#10253f]/95 to-[#120d22]/95 p-2.5 flex flex-col gap-1.5"
+                        className="border border-[#262F42] border-r-2 border-r-[#38BDF8] bg-[#11151E] p-2.5 flex flex-col gap-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-200">
-                            <GameIcon name="swords" className="h-4 w-4" />
-                            <span>چالش دوستانه لول ۵</span>
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#38BDF8]">
+                            <GameIcon name="swords" className="h-4 w-4 text-[#38BDF8]" />
+                            <span>چالش دوستانه سطح ۵</span>
                           </div>
                           {msg.userId ? (
                             <button
@@ -1067,19 +1078,19 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                                 soundManager.playSfx('ui_click');
                                 openPlayerProfile(msg.userId!);
                               }}
-                              className="text-[10px] font-semibold text-amber-200 hover:underline cursor-pointer"
+                              className="text-[10px] font-semibold text-[#FDE68A] hover:underline cursor-pointer"
                             >
                               {msg.username ?? 'بازیکن'}
                             </button>
                           ) : (
-                            <span className="text-[10px] font-semibold text-amber-200">
+                            <span className="text-[10px] font-semibold text-[#FDE68A]">
                               {msg.username ?? 'بازیکن'}
                             </span>
                           )}
                         </div>
                         {status === 'OPEN' && (
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] text-neutral-300">منتظر حریف هم‌کلنی...</span>
+                            <span className="text-[10px] text-[#96A0B5]">منتظر حریف هم‌کلنی...</span>
                             {isMine ? (
                               <GameButton
                                 variant="crimson"
@@ -1096,23 +1107,23 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                                 disabled={actionBusy}
                                 onClick={() => void handleAcceptChallenge(msg.id)}
                               >
-                                پذیرش نبرد لول ۵
+                                پذیرش نبرد سطح ۵
                               </GameButton>
                             )}
                           </div>
                         )}
                         {status === 'IN_PROGRESS' && (
-                          <div className="text-[10px] font-semibold text-amber-300">
+                          <div className="text-[10px] font-semibold text-[#FDE68A]">
                             در حال نبرد با {msg.challengeOpponentName ?? 'حریف'}...
                           </div>
                         )}
                         {status === 'COMPLETED' && (
-                          <div className="text-[10px] font-bold text-emerald-300">
+                          <div className="text-[10px] font-bold text-[#10B981]">
                             برنده: {msg.challengeWinnerName ?? 'نامشخص'}
                           </div>
                         )}
                         {status === 'CANCELLED' && (
-                          <div className="text-[10px] text-neutral-400">این چالش لغو شد.</div>
+                          <div className="text-[10px] text-[#647087]">این چالش لغو شد.</div>
                         )}
                       </div>
                     );
@@ -1121,7 +1132,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     return (
                       <div
                         key={msg.id}
-                        className="text-center text-[10px] text-amber-200/80 bg-amber-950/25 border border-amber-500/20 rounded px-2 py-1"
+                        className="text-center text-[10px] text-[#96A0B5] bg-[#0D111A] border border-[#262F42] px-2 py-1"
                       >
                         {msg.content}
                       </div>
@@ -1150,10 +1161,16 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                   const resolvedRole: ClanRole | null =
                     msg.senderRole ?? msg.userRole ?? memberInfo?.role ?? null;
 
+                  const isClanMine = msg.userId === profile.id;
                   return (
                     <div
                       key={msg.id}
-                      className="rounded-lg border border-white/10 bg-[#151326]/90 px-2.5 py-1.5"
+                      className={[
+                        'border px-2.5 py-1.5',
+                        isClanMine
+                          ? 'bg-[#161A24] border-[#38445C] border-r-2 border-r-[#E6A83A]'
+                          : 'bg-[#11151E] border-[#262F42]',
+                      ].join(' ')}
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {msg.userId ? (
@@ -1178,14 +1195,14 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                                     alt={msg.username ?? 'عضو کلن'}
                                     className="h-full w-full object-cover object-top"
                                     fallback={
-                                      <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#3b1f6e,_#120c24)] flex items-center justify-center">
-                                        <GameIcon name="star" className="h-3.5 w-3.5 text-slate-300" />
+                                      <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                        <GameIcon name="star" className="h-3.5 w-3.5 text-[#96A0B5]" />
                                       </div>
                                     }
                                   />
                                 ) : (
-                                  <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#3b1f6e,_#120c24)] flex items-center justify-center">
-                                    <GameIcon name="star" className="h-3.5 w-3.5 text-slate-300" />
+                                  <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                    <GameIcon name="star" className="h-3.5 w-3.5 text-[#96A0B5]" />
                                   </div>
                                 )}
                               </AvatarFrame>
@@ -1240,9 +1257,9 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* انتخابگر استیکر (هر ۱۰ استیکر برش‌آزاد) */}
+            {/* انتخابگر استیکر */}
             {stickerOpen && (
-              <div className="shrink-0 border-t border-amber-500/30 bg-[#120d22]/98 p-2 grid grid-cols-5 gap-1.5 max-h-[220px] overflow-y-auto game-scroll">
+              <div className="shrink-0 border-t border-[#262F42] bg-[#0D111A] p-2 grid grid-cols-5 gap-1.5 max-h-[220px] overflow-y-auto game-scroll">
                 {STICKERS.map((st) => {
                   const unlocked = unlockedStickerIdSet.has(st.id);
                   return (
@@ -1253,10 +1270,10 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                       title={unlocked ? `${st.nameFa} — ${st.calloutText}` : `${st.nameFa} (از فروشگاه آزاد کنید)`}
                       onClick={() => void handleSendSticker(st.id)}
                       className={[
-                        'relative flex flex-col items-center gap-0.5 rounded-md border p-1 transition-colors',
+                        'relative flex flex-col items-center gap-0.5 border p-1 transition-colors',
                         unlocked
-                          ? 'border-white/10 bg-black/35 hover:border-amber-400/75 hover:bg-amber-950/20 cursor-pointer active:scale-95'
-                          : 'border-white/5 bg-black/25 opacity-45 cursor-not-allowed grayscale-[35%]',
+                          ? 'border-[#262F42] bg-[#11151E] hover:border-[#E6A83A] cursor-pointer active:scale-95'
+                          : 'border-[#1E2534] bg-[#0B0F17] opacity-40 cursor-not-allowed grayscale-[40%]',
                       ].join(' ')}
                     >
                       <AnimatedSticker
@@ -1265,11 +1282,11 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                         animateEnter={false}
                         hoverOnly
                       />
-                      <span className="text-[8px] font-bold text-amber-100/90 leading-tight truncate w-full text-center">
+                      <span className="text-[8px] font-bold text-[#F1EFEA] leading-tight truncate w-full text-center">
                         {st.nameFa}
                       </span>
                       {!unlocked && (
-                        <span className="absolute top-0.5 left-0.5 rounded-full bg-black/75 p-[2px] text-amber-300">
+                        <span className="absolute top-0.5 left-0.5 bg-[#090B10]/85 p-[2px] text-[#E6A83A]">
                           <GameIcon name="lock" className="h-2.5 w-2.5" />
                         </span>
                       )}
@@ -1281,17 +1298,17 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
 
             {/* نوار اکشن‌های سریع کلن */}
             {activeTab === 'clan' && clan && (
-              <div className="shrink-0 flex items-center gap-1.5 px-2.5 pt-2 bg-[#120d22]/90">
+              <div className="shrink-0 flex items-center gap-1.5 px-2.5 pt-2 bg-[#0E121B] border-t border-[#262F42]">
                 <ClanCardRequestButton
                   size="xs"
-                  className="flex-1 justify-center"
+                  className="flex-1 justify-center h-[30px]"
                   disabled={actionBusy}
                   onClick={() => setRequestModalOpen(true)}
                 />
                 <GameButton
                   variant="arcane"
                   size="xs"
-                  className="flex-1 justify-center"
+                  className="flex-1 justify-center h-[30px]"
                   disabled={actionBusy}
                   onClick={() => void handlePostChallenge()}
                 >
@@ -1303,15 +1320,15 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
 
             {/* نوار اعلان خطای خوانا داخل کشوی چت */}
             {globalError && (activeTab === 'global' || clan) && (
-              <div className="shrink-0 mx-2.5 mt-2 flex items-center justify-between gap-2 rounded-lg border border-rose-400/55 bg-gradient-to-l from-rose-950/90 to-[#240a16]/95 px-2.5 py-1.5 text-[11px] font-semibold text-rose-100 shadow-md">
+              <div className="shrink-0 mx-2.5 mt-2 flex items-center justify-between gap-2 border border-[#E11D48]/55 bg-[#260D15] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFE4E6]">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <GameIcon name="ban" className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                  <GameIcon name="ban" className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
                   <span className="whitespace-normal break-words leading-snug">{globalError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setGlobalError(null)}
-                  className="shrink-0 rounded p-0.5 text-rose-200 hover:bg-white/10 cursor-pointer"
+                  className="shrink-0 p-0.5 text-[#FFE4E6] hover:bg-white/10 cursor-pointer"
                   aria-label="بستن خطا"
                 >
                   <GameIcon name="close" className="h-3.5 w-3.5" />
@@ -1321,16 +1338,16 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
 
             {/* نوار ارسال پیام پایین */}
             {(activeTab === 'global' || clan) && (
-              <div className="shrink-0 flex items-center gap-1.5 p-2.5 border-t border-amber-500/25 bg-[#120d22]/95">
+              <div className="shrink-0 flex items-center gap-1.5 p-2.5 border-t border-[#262F42] bg-[#0E121B]">
                 <button
                   type="button"
                   disabled={isGlobalRoomLockedForUser}
                   onClick={() => setStickerOpen((o) => !o)}
                   className={[
-                    'p-1.5 rounded border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
+                    'h-[32px] w-[32px] inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0',
                     stickerOpen
-                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                      : 'border-white/15 bg-black/40 text-amber-100 hover:border-amber-400/50',
+                      ? 'border-[#E6A83A] bg-[#24190A] text-[#FDE68A]'
+                      : 'border-[#262F42] bg-[#11151E] text-[#96A0B5] hover:border-[#38445C] hover:text-[#F1EFEA]',
                   ].join(' ')}
                   aria-label="استیکرهای مانهوایی"
                 >
@@ -1352,21 +1369,21 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                         ? 'پیام در چت جهانی...'
                         : 'پیام در چت کلن...'
                   }
-                  className="flex-1 min-w-0 rounded bg-black/60 border border-white/15 px-2.5 py-1.5 text-xs text-amber-50 placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 disabled:opacity-55"
+                  className="flex-1 min-w-0 h-[32px] bg-[#11151E] border border-[#262F42] px-2.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none focus:border-[#E6A83A] disabled:opacity-55"
                 />
                 <GameButton
                   variant="gold"
                   size="xs"
+                  className="h-[32px] px-3 shrink-0"
                   disabled={sending || isGlobalRoomLockedForUser || inputText.trim().length === 0}
                   onClick={() => void handleSendText()}
                 >
-                  <GameIcon name="send" className="h-3.5 w-3.5" />
+                  <GameIcon name="send" className="h-3.5 w-3.5 text-[#FFF8E7]" />
                 </GameButton>
               </div>
             )}
             </>
             )}
-          </GamePanel>
         </div>
         )}
       </div>

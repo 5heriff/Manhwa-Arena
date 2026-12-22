@@ -35,12 +35,12 @@ interface DmPanelProps {
 
 function getPresenceMeta(status: 'offline' | 'online' | 'in_match') {
   if (status === 'in_match') {
-    return { label: 'در نبرد', dotClass: 'bg-amber-400', textClass: 'text-amber-300' };
+    return { label: 'در نبرد', dotClass: 'bg-[#E6A83A]', textClass: 'text-[#E6A83A]' };
   }
   if (status === 'online') {
-    return { label: 'آنلاین', dotClass: 'bg-emerald-400', textClass: 'text-emerald-300' };
+    return { label: 'آنلاین', dotClass: 'bg-[#10B981]', textClass: 'text-[#10B981]' };
   }
-  return { label: 'آفلاین', dotClass: 'bg-slate-500', textClass: 'text-slate-400' };
+  return { label: 'آفلاین', dotClass: 'bg-[#647087]', textClass: 'text-[#647087]' };
 }
 
 function formatTimeFa(iso: string): string {
@@ -216,17 +216,17 @@ export function DmPanel({ profile }: DmPanelProps) {
 
   if (!activeFriendId) {
     return (
-      <div className="flex flex-1 flex-col min-h-0">
-        <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1.5">
+      <div className="flex flex-1 flex-col min-h-0 bg-[#0B0F17]">
+        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1.5">
           {isLoadingConversations && conversations.length === 0 ? (
-            <div className="flex items-center justify-center py-10 text-xs text-slate-400">
+            <div className="flex items-center justify-center py-10 text-xs text-[#96A0B5]">
               در حال دریافت لیست دوستان...
             </div>
           ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 px-4 text-center">
-              <GameIcon name="users" className="h-8 w-8 text-slate-500" />
-              <p className="text-xs font-bold text-slate-300">هنوز دوستی برای گفت‌وگو ندارید</p>
-              <p className="text-[11px] text-slate-400">
+              <GameIcon name="users" className="h-8 w-8 text-[#647087]" />
+              <p className="text-xs font-bold text-[#F1EFEA]">هنوز دوستی برای گفت‌وگو ندارید</p>
+              <p className="text-[11px] text-[#96A0B5]">
                 از بخش «دوستان» بازیکن‌های دیگر را اضافه کنید تا بتوانید خصوصی چت کنید.
               </p>
             </div>
@@ -243,7 +243,7 @@ export function DmPanel({ profile }: DmPanelProps) {
                     soundManager.playSfx('ui_click');
                     setActiveFriendId(conv.friend.userId);
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg border border-slate-700/70 bg-slate-900/90 hover:bg-slate-800/90 px-2.5 py-2 text-right transition-colors"
+                  className="w-full flex items-center gap-2.5 border border-[#262F42] bg-[#11151E] hover:bg-[#181E2B] hover:border-[#38445C] px-2.5 py-2 text-right transition-colors cursor-pointer"
                 >
                   <div className="relative shrink-0">
                     <AvatarFrame
@@ -258,16 +258,16 @@ export function DmPanel({ profile }: DmPanelProps) {
                       />
                     </AvatarFrame>
                     <span
-                      className={`absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full border border-slate-950 ${p.dotClass}`}
+                      className={`absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full border border-[#090B10] ${p.dotClass}`}
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-black text-slate-100">
+                      <span className="truncate text-xs font-bold text-[#F1EFEA]">
                         {conv.friend.username}
                       </span>
                       {conv.friend.clanTag && (
-                        <span className="text-[9px] font-bold text-amber-300/90">
+                        <span className="text-[9px] font-bold text-[#96A0B5] latin-code">
                           [{conv.friend.clanTag}]
                         </span>
                       )}
@@ -275,7 +275,7 @@ export function DmPanel({ profile }: DmPanelProps) {
                         {p.label}
                       </span>
                     </div>
-                    <p className="truncate text-[10px] text-slate-400 mt-0.5">
+                    <p className="truncate text-[10px] text-[#96A0B5] mt-0.5">
                       {conv.lastMessage
                         ? conv.lastMessage.type === 'STICKER'
                           ? `استیکر: ${conv.lastMessage.content}`
@@ -284,7 +284,7 @@ export function DmPanel({ profile }: DmPanelProps) {
                     </p>
                   </div>
                   {conv.unreadCount > 0 && (
-                    <span className="shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-black text-white">
+                    <span className="shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-[#E11D48] text-[9.5px] font-bold text-[#FFF1F2] num-live leading-none">
                       {formatFaNumber(Math.min(99, conv.unreadCount))}
                     </span>
                   )}
@@ -302,9 +302,9 @@ export function DmPanel({ profile }: DmPanelProps) {
   const heroId = friend?.avatarHeroId || friend?.fallbackHeroId || 'sung_jinwoo';
 
   return (
-    <div className="flex flex-1 flex-col min-h-0">
+    <div className="flex flex-1 flex-col min-h-0 bg-[#0B0F17]">
       {/* Header گفت‌وگوی فعال */}
-      <div className="flex items-center gap-2 border-b border-slate-700/80 bg-slate-950/90 px-2 py-1.5 shrink-0">
+      <div className="flex items-center gap-2 border-b border-[#262F42] bg-[#0D111A] px-2.5 py-1.5 shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -312,7 +312,7 @@ export function DmPanel({ profile }: DmPanelProps) {
             setActiveFriendId(null);
             setStickerOpen(false);
           }}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 shrink-0"
+          className="inline-flex h-7 w-7 items-center justify-center border border-[#262F42] bg-[#11151E] text-[#96A0B5] hover:border-[#38445C] hover:text-[#F1EFEA] shrink-0 cursor-pointer transition-colors"
           title="بازگشت به لیست مکالمات"
         >
           <GameIcon name="caret_right" className="h-3.5 w-3.5" />
@@ -322,7 +322,7 @@ export function DmPanel({ profile }: DmPanelProps) {
           <button
             type="button"
             onClick={() => openPlayerProfile(friend.userId)}
-            className="flex min-w-0 flex-1 items-center gap-2 text-right hover:opacity-90"
+            className="flex min-w-0 flex-1 items-center gap-2 text-right hover:opacity-90 cursor-pointer"
           >
             <AvatarFrame
               frameId={friend.avatarFrameId}
@@ -336,8 +336,8 @@ export function DmPanel({ profile }: DmPanelProps) {
               />
             </AvatarFrame>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-black text-slate-100">{friend.username}</div>
-              <div className={`text-[9px] font-bold ${presence.textClass}`}>
+              <div className="truncate text-xs font-bold text-[#F1EFEA]">{friend.username}</div>
+              <div className={`text-[9px] font-bold ${isFriendTyping ? 'text-[#38BDF8]' : presence.textClass}`}>
                 {isFriendTyping ? 'در حال نوشتن...' : presence.label}
               </div>
             </div>
@@ -345,28 +345,28 @@ export function DmPanel({ profile }: DmPanelProps) {
         )}
 
         <GameButton
-          variant="stone"
-          size="sm"
+          variant="arcane"
+          size="xs"
           onClick={handleQuickChallenge}
           disabled={!friend || friend.presenceStatus !== 'online'}
-          className="shrink-0 px-2 py-1 text-[10px]"
-          title="نبرد دوستانه لول ۵"
+          className="shrink-0 h-[28px]"
+          title="نبرد دوستانه سطح ۵"
         >
-          <GameIcon name="swords" className="h-3.5 w-3.5 text-amber-300" />
-          <span>نبرد دوستانه</span>
+          <GameIcon name="swords" className="h-3.5 w-3.5 text-[#38BDF8]" />
+          <span>چالش</span>
         </GameButton>
       </div>
 
       {/* لیست پیام‌ها */}
       <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2">
         {isLoadingMessages && messages.length === 0 ? (
-          <div className="flex items-center justify-center py-8 text-xs text-slate-400">
+          <div className="flex items-center justify-center py-8 text-xs text-[#96A0B5]">
             در حال بارگذاری پیام‌ها...
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1.5 py-10 text-center">
-            <GameIcon name="chat" className="h-7 w-7 text-slate-600" />
-            <p className="text-[11px] text-slate-400">اولین پیام را ارسال کنید!</p>
+            <GameIcon name="chat" className="h-7 w-7 text-[#647087]" />
+            <p className="text-[11px] text-[#96A0B5]">اولین پیام را ارسال کنید!</p>
           </div>
         ) : (
           messages.map((msg) => {
@@ -378,10 +378,10 @@ export function DmPanel({ profile }: DmPanelProps) {
                 className={`flex flex-col ${isMine ? 'items-start' : 'items-end'}`}
               >
                 <div
-                  className={`group relative max-w-[82%] rounded-xl px-2.5 py-1.5 border ${
+                  className={`group relative max-w-[82%] px-2.5 py-1.5 border ${
                     isMine
-                      ? 'bg-amber-950/80 border-amber-500/40 text-amber-50'
-                      : 'bg-slate-800/95 border-slate-700/80 text-slate-100'
+                      ? 'bg-[#1D1810] border-[#E6A83A]/40 border-r-2 border-r-[#E6A83A] text-[#FFF8E7]'
+                      : 'bg-[#181E2B] border-[#262F42] text-[#F1EFEA]'
                   }`}
                 >
                   {msg.type === 'STICKER' && stickerDef ? (
@@ -394,16 +394,16 @@ export function DmPanel({ profile }: DmPanelProps) {
                     </p>
                   )}
                   <div
-                    className={`mt-1 flex items-center gap-1.5 text-[9px] text-slate-400 ${
+                    className={`mt-1 flex items-center gap-1.5 text-[9px] text-[#647087] ${
                       isMine ? 'justify-start' : 'justify-end'
                     }`}
                   >
                     <span>{formatTimeFa(msg.createdAt)}</span>
                     {isMine && (
-                      <span className={msg.readAt ? 'text-sky-400' : 'text-slate-500'}>
+                      <span className={msg.readAt ? 'text-[#38BDF8]' : 'text-[#647087]'}>
                         <GameIcon
                           name={msg.readAt ? 'checks' : 'check'}
-                          className={`h-3 w-3 inline ${msg.readAt ? 'text-sky-400' : 'text-slate-500'}`}
+                          className={`h-3 w-3 inline ${msg.readAt ? 'text-[#38BDF8]' : 'text-[#647087]'}`}
                         />
                       </span>
                     )}
@@ -412,7 +412,7 @@ export function DmPanel({ profile }: DmPanelProps) {
                         type="button"
                         disabled={reportingMsgId === msg.id}
                         onClick={() => handleReport(msg.id, msg.senderId)}
-                        className="opacity-70 hover:opacity-100 text-rose-400 hover:text-rose-300"
+                        className="opacity-70 hover:opacity-100 text-[#E11D48] cursor-pointer"
                         title="گزارش پیام"
                       >
                         <GameIcon name="flag" className="h-2.5 w-2.5" />
@@ -429,13 +429,13 @@ export function DmPanel({ profile }: DmPanelProps) {
 
       {/* پنل استیکر */}
       {stickerOpen && (
-        <div className="border-t border-slate-700/80 bg-slate-950 px-2 py-2 grid grid-cols-5 gap-1.5 shrink-0 max-h-32 overflow-y-auto">
+        <div className="border-t border-[#262F42] bg-[#0D111A] px-2 py-2 grid grid-cols-5 gap-1.5 shrink-0 max-h-32 overflow-y-auto">
           {unlockedStickers.map((st) => (
             <button
               key={st.id}
               type="button"
               onClick={() => handleSendSticker(st.id)}
-              className="flex flex-col items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900 hover:bg-slate-800 p-1"
+              className="flex flex-col items-center justify-center border border-[#262F42] bg-[#11151E] hover:border-[#E6A83A] p-1 cursor-pointer transition-colors"
               title={st.labelFa}
             >
               <AnimatedSticker stickerId={st.id} sizeClass="h-8 w-8" hoverOnly />
@@ -445,20 +445,20 @@ export function DmPanel({ profile }: DmPanelProps) {
       )}
 
       {error && (
-        <div className="px-2.5 py-1 bg-rose-950/90 border-t border-rose-500/40 text-[10px] font-bold text-rose-200 shrink-0">
+        <div className="px-2.5 py-1 bg-[#260D15] border-t border-[#E11D48]/45 text-[10px] font-bold text-[#FFE4E6] shrink-0">
           {error}
         </div>
       )}
 
       {/* نوار ارسال پیام */}
-      <div className="flex items-center gap-1.5 border-t border-slate-700/80 bg-slate-950 px-2 py-2 shrink-0">
+      <div className="flex items-center gap-1.5 border-t border-[#262F42] bg-[#0E121B] p-2.5 shrink-0">
         <button
           type="button"
           onClick={() => setStickerOpen((v) => !v)}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border shrink-0 ${
+          className={`inline-flex h-[32px] w-[32px] items-center justify-center border shrink-0 cursor-pointer transition-colors ${
             stickerOpen
-              ? 'border-amber-400/70 bg-amber-950/80 text-amber-300'
-              : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+              ? 'border-[#E6A83A] bg-[#24190A] text-[#FDE68A]'
+              : 'border-[#262F42] bg-[#11151E] text-[#96A0B5] hover:border-[#38445C] hover:text-[#F1EFEA]'
           }`}
           title="استیکرها"
         >
@@ -476,16 +476,16 @@ export function DmPanel({ profile }: DmPanelProps) {
             }
           }}
           placeholder="پیام خصوصی به دوست..."
-          className="flex-1 min-w-0 h-8 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400/70 focus:outline-none"
+          className="flex-1 min-w-0 h-[32px] border border-[#262F42] bg-[#11151E] px-2.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:border-[#E6A83A] focus:outline-none"
         />
         <GameButton
           variant="gold"
-          size="sm"
+          size="xs"
           disabled={sending || !draft.trim()}
           onClick={handleSendText}
-          className="h-8 px-2.5 text-xs shrink-0"
+          className="h-[32px] px-3 shrink-0"
         >
-          ارسال
+          <GameIcon name="send" className="h-3.5 w-3.5 text-[#FFF8E7]" />
         </GameButton>
       </div>
     </div>

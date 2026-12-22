@@ -6,15 +6,8 @@ import type {
 } from '@manhwa-arena/shared';
 import { api } from '../lib/api';
 import { soundManager } from '../utils/soundManager';
-import { useAdminStore } from './adminStore';
 import { useBattleStore } from './battleStore';
 import { useChatDrawerStore } from './chatDrawerStore';
-import { useClanStore } from './clanStore';
-import { useDmStore } from './dmStore';
-import { useFriendStore } from './friendStore';
-import { useRetentionStore } from './retentionStore';
-import { useShopStore } from './shopStore';
-import { useTournamentStore } from './tournamentStore';
 
 export type LobbyTab = 'battle' | 'heroes' | 'shop' | 'clan';
 
@@ -125,15 +118,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
   logout: () => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     useBattleStore.getState().resetBattle();
-    useClanStore.getState().clear();
     useChatDrawerStore.getState().reset();
-    useDmStore.getState().reset();
-    useFriendStore.getState().reset();
-    useAdminStore.getState().reset();
-    useTournamentStore.getState().reset();
-    useRetentionStore.getState().reset();
-    useShopStore.getState().reset();
-    // Dynamic import to avoid circular dependency with gameStore (prevents split store instances under Vite HMR)
+    // Dynamic imports break circular dependencies with gameStore (prevents split store instances under Vite HMR)
+    void import('./clanStore').then((m) => m.useClanStore.getState().clear());
+    void import('./dmStore').then((m) => m.useDmStore.getState().reset());
+    void import('./friendStore').then((m) => m.useFriendStore.getState().reset());
+    void import('./adminStore').then((m) => m.useAdminStore.getState().reset());
+    void import('./tournamentStore').then((m) => m.useTournamentStore.getState().reset());
+    void import('./retentionStore').then((m) => m.useRetentionStore.getState().reset());
+    void import('./shopStore').then((m) => m.useShopStore.getState().reset());
     void import('./profileInspectStore').then((m) =>
       m.useProfileInspectStore.getState().closePlayerProfile(),
     );

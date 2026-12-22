@@ -198,7 +198,7 @@
     {
       "id": "han_yoojin",
       "nameFa": "هان یو-جین",
-      "titleFa": "مربی کلاس Sها",
+      "titleFa": "مربی قهرمانان ویژه",
       "sourceWork": "The S-Classes That I Raised",
       "faction": "hunters",
       "rarity": "common",
@@ -233,8 +233,8 @@
         },
         "ultimate": {
           "id": "yoojin_ult",
-          "nameFa": "پیمان مربی کلاس S",
-          "descriptionFa": "کل تیم را درمان می‌کند و برای ۲ نوبت افکت بازسازی جان (Regen ۵٪) روی همه می‌گذارد.",
+          "nameFa": "پیمان مربی رده ویژه",
+          "descriptionFa": "کل تیم را درمان می‌کند و برای ۲ نوبت افکت بازسازی ۵٪ جان روی همه می‌گذارد.",
           "ultPanelQuote": "تا وقتی زیر بال و پر منید، هیچ‌کدومتون آسیب نمی‌بینه!",
           "energyCost": 0,
           "auraCost": 100,
@@ -365,7 +365,7 @@
         "basic": {
           "id": "muwon_basic",
           "nameFa": "تیغه گل برفی",
-          "descriptionFa": "برش عمیق با شمشیر گل برفی (Snow Flower) با احتمال ۶۵٪ ایجاد خونریزی روی دشمن.",
+          "descriptionFa": "برش عمیق با شمشیر گل برفی با احتمال ۶۵٪ ایجاد خونریزی روی دشمن.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
@@ -430,7 +430,7 @@
         "tactical": {
           "id": "taekyung_tactical",
           "nameFa": "چیِ سوزان یانگ",
-          "descriptionFa": "با انرژی پادشاه آتش سپر می‌گیرد و برای ۲ نوبت تمام حملات تکی را به سمت خودش می‌کشد (Taunt).",
+          "descriptionFa": "با انرژی پادشاه آتش سپر می‌گیرد و برای ۲ نوبت تمام حملات تکی را به سمت خودش می‌کشد (تمسخر).",
           "energyCost": 2,
           "cooldown": 3,
           "auraGain": 35,
@@ -481,7 +481,7 @@
         "tactical": {
           "id": "arthur_tactical",
           "nameFa": "صفر مطلق",
-          "descriptionFa": "با جادوی انحرافی یخ به یک دشمن آسیب می‌زند و با احتمال ۷۰٪ او را ۱ نوبت منجمد (Freeze) می‌کند.",
+          "descriptionFa": "با جادوی انحرافی یخ به یک دشمن آسیب می‌زند و با احتمال ۷۰٪ او را ۱ نوبت منجمد می‌کند.",
           "energyCost": 3,
           "cooldown": 3,
           "auraGain": 35,
@@ -493,7 +493,7 @@
         },
         "ultimate": {
           "id": "arthur_ult",
-          "nameFa": "قلب قلمرو (Realmheart)",
+          "nameFa": "قلب قلمرو",
           "descriptionFa": "آزادسازی اراده اژدها؛ آسیب گروهی به تمام دشمنان، کاهش دفاع آن‌ها و افزایش حمله آرتور.",
           "ultPanelQuote": "قوانین مانا اینجا به دستور من عمل می‌کنن!",
           "energyCost": 0,
@@ -546,7 +546,7 @@
         },
         "ultimate": {
           "id": "khun_ult",
-          "nameFa": "هسته اِنا (Enna Core)",
+          "nameFa": "هسته اِنا",
           "descriptionFa": "ترکیب فانوس‌ها برای ساخت سپر قدرتمند روی کل تیم و افزایش ۲۰٪ حمله همه یاران.",
           "ultPanelQuote": "همه‌چیز دقیقاً طبق نقشه من پیش می‌ره!",
           "energyCost": 0,
@@ -599,7 +599,7 @@
         "ultimate": {
           "id": "lloyd_ult",
           "nameFa": "قرارداد بردگی مادام‌العمر",
-          "descriptionFa": "به یک دشمن آسیب می‌زند، او را ۱ نوبت استان (Stun) می‌کند و به کل تیم سپر می‌دهد.",
+          "descriptionFa": "به یک دشمن آسیب می‌زند، او را ۱ نوبت گیج می‌کند و به کل تیم سپر می‌دهد.",
           "ultPanelQuote": "آب خوبه، لوید آبه... پس همین الان امضا کن!",
           "energyCost": 0,
           "auraCost": 100,
@@ -639,7 +639,7 @@
         "tactical": {
           "id": "hanbin_tactical",
           "nameFa": "روحیه مبارزه والترا",
-          "descriptionFa": "با مقاومت افسانه‌ای والترا، دفاعش را بالا برده و تمام ضربات تکی را ۲ نوبت جذب می‌کند (Taunt).",
+          "descriptionFa": "با مقاومت افسانه‌ای والترا، دفاعش را بالا برده و تمام ضربات تکی را ۲ نوبت جذب می‌کند (تمسخر).",
           "energyCost": 2,
           "cooldown": 3,
           "auraGain": 35,
@@ -651,8 +651,8 @@
         },
         "ultimate": {
           "id": "hanbin_ult",
-          "nameFa": "برش متقاطع (Cross Impact)",
-          "descriptionFa": "ضربه هاله‌ای سهمگین به سبک بارولت با احتمال ۸۰٪ استان کردن و علامت‌گذاری هدف.",
+          "nameFa": "برش متقاطع",
+          "descriptionFa": "ضربه هاله‌ای سهمگین به سبک بارولت با احتمال ۸۰٪ گیج کردن و علامت‌گذاری هدف.",
           "ultPanelQuote": "لول ۵ بودن مهم نیست... همین شمشیر برای خرد کردنت کافیه!",
           "energyCost": 0,
           "auraCost": 100,
@@ -691,7 +691,7 @@
         "tactical": {
           "id": "zhuofan_tactical",
           "nameFa": "شعله لاجوردی روح‌سوز",
-          "descriptionFa": "روح دشمن را می‌سوزاند، درمان او را ۶۰٪ مختل کرده (Heal Block) و ۱۵٪ نوار بیداری او را کم می‌کند.",
+          "descriptionFa": "روح دشمن را می‌سوزاند، درمان او را ۶۰٪ مختل کرده و ۱۵٪ نوار بیداری او را کم می‌کند.",
           "energyCost": 2,
           "cooldown": 2,
           "auraGain": 35,
@@ -784,7 +784,7 @@
         "basic": {
           "id": "yangkai_basic",
           "nameFa": "تیغه ماه فضایی",
-          "descriptionFa": "تکنیک Space Dao (Moon Blade) که ۱۵٪ دفاع دشمن را نادیده می‌گیرد.",
+          "descriptionFa": "تکنیک تیغه ماه فضایی که ۱۵٪ دفاع دشمن را نادیده می‌گیرد.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
@@ -848,7 +848,7 @@
         "tactical": {
           "id": "tangsan_tactical",
           "nameFa": "قفس علف نقره‌ای آبی",
-          "descriptionFa": "دشمن را در علف‌های نقره‌ای به دام می‌اندازد و با احتمال ۶۵٪ او را ۱ نوبت استان (Stun) می‌کند.",
+          "descriptionFa": "دشمن را در علف‌های نقره‌ای به دام می‌اندازد و با احتمال ۶۵٪ او را ۱ نوبت گیج می‌کند.",
           "energyCost": 2,
           "cooldown": 3,
           "auraGain": 35,

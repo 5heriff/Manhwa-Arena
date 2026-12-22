@@ -7,6 +7,7 @@ import {
 import { useGameStore } from '../../store/gameStore';
 import { useShopStore } from '../../store/shopStore';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import {
   AnimatedSticker,
@@ -45,7 +46,7 @@ const COSMETIC_FILTERS: Array<{ key: CosmeticFilterKey; labelFa: string }> = [
   { key: 'showcase_aura', labelFa: 'هاله قهرمان' },
   { key: 'profile_badge', labelFa: 'پین‌ها' },
   { key: 'profile_skin', labelFa: 'پوسته پروفایل' },
-  { key: 'banner', labelFa: 'بنر VS' },
+  { key: 'banner', labelFa: 'بنر نبرد' },
   { key: 'title', labelFa: 'القاب' },
   { key: 'chat_style', labelFa: 'استایل چت' },
   { key: 'finisher_vfx', labelFa: 'افکت نبرد' },
@@ -75,7 +76,7 @@ const SECTION_META: Array<{ key: ShopItemDTO['category']; titleFa: string; subti
   {
     key: 'crystals',
     titleFa: 'بسته‌های تستی کریستال',
-    subtitleFa: 'پرداخت شبیه‌سازی‌شده کرونکو با idempotencyKey',
+    subtitleFa: 'پرداخت آزمایشی کرونکو با کلید ضدتکرار',
   },
   {
     key: 'gold',
@@ -129,55 +130,56 @@ export function ShopTab({ profile }: ShopTabProps) {
 
   return (
     <div className="h-full w-full flex flex-col gap-2.5 overflow-hidden select-none">
-      {/* تب‌های ۳ بخش فروشگاه */}
-      <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-amber-400/25">
-        <div className="flex items-center gap-1.5">
-          <GameButton
-            variant={section === 'daily' ? 'gold' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setSection('daily');
-            }}
-          >
-            <GameIcon name="gift" className="h-3.5 w-3.5" />
-            پیشنهادهای روزانه
-          </GameButton>
-          <GameButton
-            variant={section === 'cosmetics' ? 'arcane' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setSection('cosmetics');
-            }}
-          >
-            <GameIcon name="frame" className="h-3.5 w-3.5" />
-            ویترین کازمتیک‌ها
-          </GameButton>
-          <GameButton
-            variant={section === 'currency' ? 'emerald' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setSection('currency');
-            }}
-          >
-            <GameIcon name="crystal" className="h-3.5 w-3.5" />
-            کریستال و سکه
-          </GameButton>
+      {/* تب‌های ۳ بخش فروشگاه با طراحی مدرن */}
+      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-[#262F42] bg-[#0D111A] px-2 h-[40px]">
+        <div className="flex items-stretch h-full gap-1">
+          {(
+            [
+              { key: 'daily' as const, icon: 'gift' as const, label: 'پیشنهادهای روزانه' },
+              { key: 'cosmetics' as const, icon: 'frame' as const, label: 'ویترین کازمتیک‌ها' },
+              { key: 'currency' as const, icon: 'crystal' as const, label: 'کریستال و سکه' },
+            ]
+          ).map((t) => {
+            const active = section === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  setSection(t.key);
+                }}
+                className={[
+                  'inline-flex items-center gap-1.5 px-3 text-[11px] font-bold border-b-2 transition-colors cursor-pointer',
+                  active
+                    ? 'border-[#E6A83A] text-[#F1EFEA]'
+                    : 'border-transparent text-[#96A0B5] hover:text-[#F1EFEA]',
+                ].join(' ')}
+              >
+                <GameIcon
+                  name={t.icon}
+                  className={`h-3.5 w-3.5 ${active ? 'text-[#E6A83A]' : 'text-[#96A0B5]'}`}
+                />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {section === 'daily' && dailyOffers?.resetsAt && (
-          <span className="text-[10px] font-bold text-amber-200/80 flex items-center gap-1.5">
-            <GameIcon name="clock" className="h-3.5 w-3.5" />
-            ریست روزانه:
-            <CountdownText targetIso={dailyOffers.resetsAt} className="game-num text-amber-300" />
+          <span className="text-[10px] font-bold text-[#96A0B5] flex items-center gap-1.5 px-2 py-1 bg-[#11151E] border border-[#262F42]">
+            <GameIcon name="clock" className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <span>ریست روزانه:</span>
+            <CountdownText targetIso={dailyOffers.resetsAt} className="game-num text-[#F1EFEA]" />
           </span>
         )}
       </div>
 
       {/* محتوای اسکرول‌شونده بخش فعال */}
-      <div className="flex-1 min-h-0 overflow-y-auto game-scroll scroll-contain pl-1 space-y-3">
+      <div
+        key={section}
+        className="ui-tab-fade flex-1 min-h-0 overflow-y-auto game-scroll scroll-contain pl-1 space-y-3"
+      >
         {section === 'daily' && (
           <div className="space-y-3">
             <div className="grid grid-cols-4 gap-2.5">
@@ -192,45 +194,61 @@ export function ShopTab({ profile }: ShopTabProps) {
                       ? profile.crystals >= offer.costAmount
                       : profile.gold >= offer.costAmount;
 
+                const topAccent =
+                  offer.claimed
+                    ? 'bg-[#262F42]'
+                    : offer.kind === 'free_gift'
+                      ? 'bg-[#10B981]'
+                      : charDef?.rarity === 'legendary'
+                        ? 'bg-[#E6A83A]'
+                        : charDef?.rarity === 'epic'
+                          ? 'bg-[#38BDF8]'
+                          : 'bg-[#38445C]';
+
                 return (
                   <div
                     key={offer.slotIndex}
                     className={[
-                      'relative p-3 border flex flex-col justify-between gap-2.5',
+                      'relative p-3 border flex flex-col justify-between gap-3 bg-[#11151E] overflow-hidden',
                       offer.claimed
-                        ? 'bg-black/40 border-white/10 opacity-70'
+                        ? 'border-[#1E2534] opacity-65'
                         : offer.kind === 'free_gift'
-                          ? 'bg-gradient-to-b from-emerald-950/60 to-[#0e101b] border-emerald-400/55'
-                          : 'bg-gradient-to-b from-amber-950/45 to-[#0f0f1c] border-amber-400/45',
+                          ? 'border-[#10B981]/50'
+                          : 'border-[#262F42] hover:border-[#38445C] transition-colors',
                     ].join(' ')}
-                    style={{
-                      clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
-                    }}
                   >
+                    {/* نوار کمیابی ظریف در بالا */}
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${topAccent}`}
+                    />
+
                     {offer.discountPercent && !offer.claimed && (
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-black">
-                        {offer.discountPercent}%-
+                      <span className="absolute top-2.5 left-2 px-1.5 py-0.5 bg-[#E11D48] text-[#FFF1F2] text-[9px] font-bold game-num leading-none">
+                        {formatFaNumber(offer.discountPercent)}٪-
                       </span>
                     )}
 
-                    <div className="flex flex-col items-center text-center gap-1.5">
-                      <div className="h-14 w-14 rounded-lg bg-black/50 border border-amber-400/35 overflow-hidden flex items-center justify-center">
+                    <div className="flex flex-col items-center text-center gap-2 pt-1 min-w-0">
+                      <div className="h-16 w-16 bg-[#090B10] border border-[#38445C] overflow-hidden flex items-center justify-center shrink-0">
                         {offer.rewardCharacterId ? (
                           <SmoothImage
                             src={getCharacterPortraitUrl(offer.rewardCharacterId)}
                             alt={charDef?.nameFa ?? ''}
                             className="w-full h-full object-cover object-top"
-                            fallback={<GameIcon name="card" className="h-8 w-8" />}
+                            fallback={<GameIcon name="card" className="h-7 w-7 text-[#96A0B5]" />}
                           />
                         ) : (
-                          <GameIcon name="gold_vault" className="h-9 w-9" />
+                          <GameIcon name="gold_vault" className="h-8 w-8 text-[#FACC15]" />
                         )}
                       </div>
-                      <div className="text-xs font-black text-amber-50 game-title-stroke">
-                        {offer.titleFa}
-                      </div>
-                      <div className="text-[10px] text-neutral-300 leading-snug">
-                        {offer.descriptionFa}
+                      <div className="min-w-0 w-full space-y-1">
+                        <div className="text-xs font-bold text-[#F1EFEA] leading-snug">
+                          {offer.titleFa}
+                        </div>
+                        <div className="text-[10px] text-[#96A0B5] leading-relaxed min-h-[30px]">
+                          {offer.descriptionFa}
+                        </div>
                       </div>
                     </div>
 
@@ -246,18 +264,21 @@ export function ShopTab({ profile }: ShopTabProps) {
                       fullWidth
                       disabled={offer.claimed || isBusy || !canAfford}
                       onClick={() => void claimDailyOffer(offer.slotIndex)}
+                      className="h-[30px] shrink-0"
                     >
                       {offer.claimed ? (
                         'دریافت شد'
                       ) : offer.costCurrency === 'free' ? (
                         'دریافت رایگان'
                       ) : (
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1.5 game-num">
                           <GameIcon
                             name={offer.costCurrency === 'crystals' ? 'crystal' : 'gold'}
-                            className="h-3 w-3"
+                            className={`h-3.5 w-3.5 ${
+                              offer.costCurrency === 'crystals' ? 'text-[#38BDF8]' : 'text-[#FACC15]'
+                            }`}
                           />
-                          {offer.costAmount}
+                          <span>{formatFaNumber(offer.costAmount)}</span>
                         </span>
                       )}
                     </GameButton>
@@ -266,42 +287,49 @@ export function ShopTab({ profile }: ShopTabProps) {
               })}
             </div>
 
-            {/* کارت تبلیغ جایزه‌دار برای سکه رایگان (فقط در صورت فعال بودن از سرور) */}
+            {/* کارت تبلیغ جایزه‌دار تمیز با خط کناری سبز */}
             {adStatus?.enabled && (
-              <div className="p-3 rounded-lg border border-violet-400/45 bg-gradient-to-l from-violet-950/60 to-[#0f101f] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 rounded-lg bg-black/50 border border-violet-400/40 flex items-center justify-center">
-                    <GameIcon name="play" className="h-6 w-6" />
+              <div className="p-3 border border-[#262F42] border-r-[3px] border-r-[#10B981] bg-[#11151E] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-11 w-11 bg-[#090B10] border border-[#10B981]/45 flex items-center justify-center shrink-0">
+                    <GameIcon name="play" className="h-5 w-5 text-[#10B981]" />
                   </div>
-                  <div>
-                    <div className="text-xs font-black text-amber-100 game-title-stroke">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#F1EFEA]">
                       بسته سکه رایگان با تبلیغ جایزه‌دار
                     </div>
-                    <div className="text-[10px] text-neutral-300 mt-0.5 flex items-center gap-2">
-                      <span>جایزه: +{adStatus.freeGoldReward} سکه</span>
-                      <span>•</span>
+                    <div className="text-[10.5px] text-[#96A0B5] mt-0.5 flex flex-wrap items-center gap-2 game-num">
+                      <span className="inline-flex items-center gap-1 text-[#10B981] font-bold">
+                        <GameIcon name="gold" className="h-3 w-3 text-[#FACC15]" />
+                        <span>+{formatFaNumber(adStatus.freeGoldReward)} سکه</span>
+                      </span>
+                      <span className="text-[#38445C]">•</span>
                       <span>
-                        سهمیه امروز: {adStatus.remainingToday}/{adStatus.dailyLimit}
+                        سهمیه امروز: {formatFaNumber(adStatus.remainingToday)}/{formatFaNumber(adStatus.dailyLimit)}
                       </span>
                       {adStatus.cooldownRemainingSec > 0 && (
-                        <span className="text-amber-300">
-                          • انتظار: {adStatus.cooldownRemainingSec}s
-                        </span>
+                        <>
+                          <span className="text-[#38445C]">•</span>
+                          <span className="text-[#E6A83A]">
+                            انتظار: {formatFaNumber(adStatus.cooldownRemainingSec)} ثانیه
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
                 </div>
 
                 <GameButton
-                  variant={adStatus.canWatch ? 'arcane' : 'stone'}
+                  variant={adStatus.canWatch ? 'emerald' : 'stone'}
                   size="sm"
                   disabled={!adStatus.canWatch || isBusy}
                   onClick={() => void startAd('free_gold')}
+                  className="shrink-0"
                 >
                   {adStatus.remainingToday <= 0
                     ? 'سهمیه تمام شد'
                     : adStatus.cooldownRemainingSec > 0
-                      ? `صبر (${adStatus.cooldownRemainingSec}s)`
+                      ? `صبر (${formatFaNumber(adStatus.cooldownRemainingSec)}ث)`
                       : 'تماشای تبلیغ'}
                 </GameButton>
               </div>
@@ -328,11 +356,12 @@ export function ShopTab({ profile }: ShopTabProps) {
               ))}
             </div>
 
-            {(cosmeticFilter === 'all' || cosmeticFilter === 'frame') && (
+            <div key={cosmeticFilter} className="ui-tab-fade space-y-4">
+              {(cosmeticFilter === 'all' || cosmeticFilter === 'frame') && (
               <section className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 pb-1">
                   <span className="text-xs font-black text-amber-300">
-                    قاب‌های پروفایل ({cosmetics.frames.length})
+                    قاب‌های پروفایل ({formatFaNumber(cosmetics.frames.length)})
                   </span>
                   <span className="text-[10px] text-[#94A3B8]">
                     {COSMETIC_CATEGORY_DESC_FA.avatar_frame}
@@ -346,11 +375,11 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'cosmetic-card p-2.5 rounded-lg border flex flex-col items-center text-center gap-2',
                         frame.equipped
                           ? 'bg-emerald-950/35 border-emerald-400/60'
-                          : 'bg-[#161526]/90 border-white/10',
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
                       <AvatarFrame frameId={frame.id} sizeClass="h-12 w-12">
-                        <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
+                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
                           <GameIcon name="crown" className="h-6 w-6" />
                         </div>
                       </AvatarFrame>
@@ -385,7 +414,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(frame.id)}
                         >
                           <span className="inline-flex items-center gap-1">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {frame.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(frame.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -399,7 +428,7 @@ export function ShopTab({ profile }: ShopTabProps) {
               <section className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-400/20 pb-1">
                   <span className="text-xs font-black text-rose-300">
-                    بنرهای پروفایل و کارت VS ({cosmetics.banners.length})
+                    بنرهای پروفایل و کارت رویارویی ({formatFaNumber(cosmetics.banners.length)})
                   </span>
                   <span className="text-[10px] text-[#94A3B8]">
                     {COSMETIC_CATEGORY_DESC_FA.banner}
@@ -413,7 +442,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'p-2.5 rounded-lg border flex flex-col gap-2',
                         banner.equipped
                           ? 'bg-emerald-950/35 border-emerald-400/60'
-                          : 'bg-[#161526]/90 border-white/10',
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
                       <div className="relative h-14 w-full overflow-hidden rounded-md border border-white/15">
@@ -450,7 +479,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(banner.id)}
                         >
                           <span className="inline-flex items-center gap-1">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {banner.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(banner.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -480,7 +509,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           'p-2.5 rounded-lg border flex flex-col items-center text-center gap-2',
                           title.equipped
                             ? 'bg-emerald-950/35 border-emerald-400/60'
-                            : 'bg-[#161526]/90 border-white/10',
+                            : 'bg-[#11151E] border-[#262F42]',
                         ].join(' ')}
                       >
                         <div className="min-h-[40px] flex items-center justify-center">
@@ -520,7 +549,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                             onClick={() => void purchaseCosmetic(title.id)}
                           >
                             <span className="inline-flex items-center gap-1">
-                              خرید <GameIcon name="crystal" className="h-3 w-3" /> {title.priceCrystals}
+                              خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(title.priceCrystals)}
                             </span>
                           </GameButton>
                         )}
@@ -549,7 +578,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'p-2.5 rounded-lg border flex flex-col gap-2',
                         cs.equipped
                           ? 'bg-emerald-950/35 border-emerald-400/60'
-                          : 'bg-[#161526]/90 border-white/10',
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
                       <ChatStylePreview chatStyleId={cs.id} sampleName={profile.username} compact />
@@ -579,7 +608,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(cs.id)}
                         >
                           <span className="inline-flex items-center gap-1">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {cs.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(cs.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -591,9 +620,9 @@ export function ShopTab({ profile }: ShopTabProps) {
 
             {(cosmeticFilter === 'all' || cosmeticFilter === 'finisher_vfx') && (
               <section className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-fuchsia-400/20 pb-1">
-                  <span className="text-xs font-black text-fuchsia-300">
-                    افکت آلتیمیت و فینیشر KO ({cosmetics.finisherVfxs.length})
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262F42] pb-1">
+                  <span className="text-xs font-bold text-[#38BDF8]">
+                    افکت اولتیمیت و ضربه نهایی ({formatFaNumber(cosmetics.finisherVfxs.length)})
                   </span>
                   <span className="text-[10px] text-[#94A3B8]">
                     {COSMETIC_CATEGORY_DESC_FA.finisher_vfx}
@@ -607,11 +636,11 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'p-2.5 rounded-lg border flex flex-col gap-2',
                         vfx.equipped
                           ? 'bg-emerald-950/35 border-emerald-400/60'
-                          : 'bg-[#161526]/90 border-white/10',
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
-                      <div className="relative h-14 w-full overflow-hidden rounded-md border border-white/15 bg-[#090a14]">
-                        <FinisherVfxOverlay vfxId={vfx.id} staticPreview label="K.O" className="!z-10" />
+                      <div className="relative h-14 w-full overflow-hidden border border-[#262F42] bg-[#090B10]">
+                        <FinisherVfxOverlay vfxId={vfx.id} staticPreview label="ضربه نهایی" className="!z-10" />
                         <button
                           type="button"
                           onClick={() => {
@@ -656,7 +685,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(vfx.id)}
                         >
                           <span className="inline-flex items-center gap-1">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {vfx.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(vfx.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -684,17 +713,17 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'p-2.5 rounded-lg border flex flex-col gap-2',
                         theme.equipped
                           ? 'bg-emerald-950/35 border-emerald-400/60'
-                          : 'bg-[#161526]/90 border-white/10',
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
-                      <div className="relative h-14 w-full overflow-hidden rounded-md border border-white/15 bg-[#0b0d1b]">
+                      <div className="relative h-14 w-full overflow-hidden border border-[#262F42] bg-[#090B10]">
                         {theme.backgroundImageUrl && (
                           <SmoothImage
                             src={theme.backgroundImageUrl}
                             alt={theme.nameFa}
                             className="h-full w-full object-cover object-bottom opacity-80"
                             wrapperClassName="!absolute inset-0"
-                            fallback={<div className="absolute inset-0 bg-[#0b0d1b]" />}
+                            fallback={<div className="absolute inset-0 bg-[#090B10]" />}
                           />
                         )}
                         <ArenaThemeOverlay themeId={theme.id} className="!z-10" />
@@ -748,7 +777,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(theme.id)}
                         >
                           <span className="inline-flex items-center gap-1">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {theme.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(theme.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -774,7 +803,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'rounded-xl border p-2 flex flex-col items-center gap-1.5 text-center transition-colors card-cv',
                         av.equipped
                           ? 'border-emerald-400/80 bg-emerald-950/35 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
-                          : 'border-white/10 bg-slate-950/70',
+                          : 'border-[#262F42] bg-[#11151E]',
                       ].join(' ')}
                     >
                       <AvatarFrame
@@ -824,7 +853,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(av.id)}
                         >
                           <span className="inline-flex items-center gap-1 num-live">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {av.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(av.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -836,9 +865,9 @@ export function ShopTab({ profile }: ShopTabProps) {
 
             {(cosmeticFilter === 'all' || cosmeticFilter === 'showcase_aura') && (
               <section className="space-y-2">
-                <div className="flex items-center justify-between border-b border-indigo-400/20 pb-1">
-                  <span className="text-xs font-black text-indigo-200 font-display tracking-wide">
-                    هاله پس‌زمینه قهرمان امضا
+                <div className="flex items-center justify-between border-b border-[#262F42] pb-1">
+                  <span className="text-xs font-bold text-[#38BDF8]">
+                    هاله پس‌زمینه قهرمان محبوب
                   </span>
                   <span className="text-[10px] text-[#94A3B8]">{COSMETIC_CATEGORY_DESC_FA.showcase_aura}</span>
                 </div>
@@ -850,7 +879,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'rounded-xl border p-2 flex flex-col gap-1.5 transition-colors card-cv',
                         aura.equipped
                           ? 'border-emerald-400/80 bg-emerald-950/35'
-                          : 'border-white/10 bg-slate-950/70',
+                          : 'border-[#262F42] bg-[#11151E]',
                       ].join(' ')}
                     >
                       <div className="relative h-20 w-full rounded-lg overflow-hidden border border-white/10 flex items-start">
@@ -887,7 +916,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(aura.id)}
                         >
                           <span className="inline-flex items-center gap-1 num-live">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {aura.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(aura.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -917,7 +946,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           'rounded-xl border p-2 flex flex-col items-center gap-1.5 text-center transition-colors card-cv',
                           isEquipped
                             ? 'border-emerald-400/80 bg-emerald-950/35'
-                            : 'border-white/10 bg-slate-950/70',
+                            : 'border-[#262F42] bg-[#11151E]',
                         ].join(' ')}
                       >
                         <div className="py-1">
@@ -957,7 +986,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                             onClick={() => void purchaseCosmetic(badge.id)}
                           >
                             <span className="inline-flex items-center gap-1 num-live">
-                              خرید <GameIcon name="crystal" className="h-3 w-3" /> {badge.priceCrystals}
+                              خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(badge.priceCrystals)}
                             </span>
                           </GameButton>
                         )}
@@ -970,8 +999,8 @@ export function ShopTab({ profile }: ShopTabProps) {
 
             {(cosmeticFilter === 'all' || cosmeticFilter === 'profile_skin') && (
               <section className="space-y-2">
-                <div className="flex items-center justify-between border-b border-fuchsia-400/20 pb-1">
-                  <span className="text-xs font-black text-fuchsia-200 font-display tracking-wide">
+                <div className="flex items-center justify-between border-b border-[#262F42] pb-1">
+                  <span className="text-xs font-bold text-[#E6A83A]">
                     پوسته کارت پروفایل
                   </span>
                   <span className="text-[10px] text-[#94A3B8]">{COSMETIC_CATEGORY_DESC_FA.profile_skin}</span>
@@ -984,7 +1013,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         'rounded-xl border p-2 flex flex-col gap-1.5 transition-colors card-cv',
                         skin.equipped
                           ? 'border-emerald-400/80 bg-emerald-950/35'
-                          : 'border-white/10 bg-slate-950/70',
+                          : 'border-[#262F42] bg-[#11151E]',
                       ].join(' ')}
                     >
                       <div
@@ -1031,7 +1060,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(skin.id)}
                         >
                           <span className="inline-flex items-center gap-1 num-live">
-                            خرید <GameIcon name="crystal" className="h-3 w-3" /> {skin.priceCrystals}
+                            خرید <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" /> {formatFaNumber(skin.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -1043,17 +1072,17 @@ export function ShopTab({ profile }: ShopTabProps) {
 
             {(cosmeticFilter === 'all' || cosmeticFilter === 'sticker') && (
               <section className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-400/20 pb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262F42] pb-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black text-violet-200">
+                    <span className="text-xs font-bold text-[#F1EFEA]">
                       استیکرهای کمیک وسط بازی
                     </span>
-                    <span className="text-[10px] text-[#94A3B8]">
+                    <span className="text-[10px] text-[#96A0B5]">
                       {COSMETIC_CATEGORY_DESC_FA.sticker}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-300">
-                    فعال: {cosmetics.equippedStickerIds.length}/6
+                  <span className="text-[10px] text-[#96A0B5] game-num">
+                    فعال: {formatFaNumber(cosmetics.equippedStickerIds.length)}/{formatFaNumber(6)}
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-2">
@@ -1065,8 +1094,8 @@ export function ShopTab({ profile }: ShopTabProps) {
                       className={[
                         'group min-w-0 overflow-hidden p-2 rounded-lg border flex flex-col items-center text-center gap-1.5 cursor-pointer transition-colors hover:border-amber-400/60 card-cv',
                         sticker.owned && sticker.equipped
-                          ? 'bg-violet-950/45 border-violet-400/70'
-                          : 'bg-[#151423]/90 border-white/10',
+                          ? 'bg-[#0F1D2E] border-[#38BDF8]/70'
+                          : 'bg-[#11151E] border-[#262F42]',
                       ].join(' ')}
                     >
                       <AnimatedSticker
@@ -1101,7 +1130,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                           onClick={() => void purchaseCosmetic(sticker.id)}
                         >
                           <span className="inline-flex items-center gap-0.5">
-                            <GameIcon name="crystal" className="h-2.5 w-2.5" /> {sticker.priceCrystals}
+                            <GameIcon name="crystal" className="h-2.5 w-2.5 text-[#38BDF8]" /> {formatFaNumber(sticker.priceCrystals)}
                           </span>
                         </GameButton>
                       )}
@@ -1110,6 +1139,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                 </div>
               </section>
             )}
+            </div>
           </div>
         )}
 
@@ -1148,10 +1178,10 @@ export function ShopTab({ profile }: ShopTabProps) {
                     return (
                       <div
                         key={item.id}
-                        className="relative p-3 rounded-lg border border-amber-400/35 bg-[#151424]/95 flex flex-col justify-between gap-2"
+                        className="relative p-3 border border-[#262F42] bg-[#11151E] hover:border-[#38445C] transition-colors flex flex-col justify-between gap-2"
                       >
                         <div className="flex items-start gap-2.5">
-                          <div className="h-10 w-10 rounded bg-black/55 border border-amber-400/35 flex items-center justify-center shrink-0">
+                          <div className="h-10 w-10 bg-[#090B10] border border-[#38445C] flex items-center justify-center shrink-0">
                             <GameIcon name={item.icon} className="h-6 w-6" />
                           </div>
                           <div className="min-w-0">
@@ -1203,11 +1233,11 @@ export function ShopTab({ profile }: ShopTabProps) {
       {/* مودال پیش‌نمایش زنده افکت نبرد و تم آب‌وهوای آرنا */}
       {previewItem && (
         <div
-          className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
+          className="ui-backdrop-in absolute inset-0 z-50 bg-[#090B10]/90 flex items-center justify-center p-4"
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="relative w-full max-w-[560px] h-[300px] overflow-hidden rounded-xl border-2 border-amber-400/70 bg-[#0b0d1b] shadow-2xl"
+            className="ui-modal-pop relative w-full max-w-[560px] h-[300px] overflow-hidden border border-[#E6A83A]/65 bg-[#090B10]"
             onClick={(e) => e.stopPropagation()}
           >
             {previewItem.kind === 'theme' && previewItem.backgroundImageUrl && (
@@ -1217,7 +1247,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                 className="h-full w-full object-cover object-bottom"
                 wrapperClassName="!absolute inset-0"
                 fallback={
-                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_#1e1b4b,_#090a14)]" />
+                  <div className="absolute inset-0 bg-[#090B10]" />
                 }
               />
             )}
@@ -1228,7 +1258,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                 key={`${previewItem.id}_${previewVfxIntensity}_${previewVfxReplayKey}`}
                 vfxId={previewItem.id}
                 intensity={previewVfxIntensity}
-                label={previewVfxIntensity === 'ko' ? 'K.O!' : 'ULT!'}
+                label={previewVfxIntensity === 'ko' ? 'ضربه نهایی!' : 'اولتیمیت!'}
               />
             )}
             <div className="absolute top-3 inset-x-3 z-50 flex items-center justify-between gap-2">
@@ -1258,7 +1288,7 @@ export function ShopTab({ profile }: ShopTabProps) {
                         setPreviewVfxReplayKey((k) => k + 1);
                       }}
                     >
-                      K.O!
+                      ضربه نهایی!
                     </GameButton>
                     <GameButton
                       variant="emerald"

@@ -207,13 +207,13 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
 
   return (
     <div
-      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-3"
+      className="ui-backdrop-in absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-3"
       onClick={handleClose}
     >
       <GamePanel
         variant="obsidian"
         chamfer="lg"
-        className="w-full h-full max-w-[1060px] max-h-[590px] flex flex-col"
+        className="ui-modal-pop w-full h-full max-w-[1060px] max-h-[590px] flex flex-col"
         contentClassName="flex flex-col h-full min-h-0 p-3"
         onClick={(e) => e.stopPropagation()}
       >

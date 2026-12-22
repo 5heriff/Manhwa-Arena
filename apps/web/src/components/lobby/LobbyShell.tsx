@@ -9,6 +9,7 @@ import { openPlayerProfile, useProfileInspectStore } from '../../store/profileIn
 import { useRetentionStore } from '../../store/retentionStore';
 import { useShopStore } from '../../store/shopStore';
 import { getBackgroundUrl, getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
 import {
@@ -184,18 +185,18 @@ export function LobbyShell({
     activeTab === 'heroes'
       ? {
           title: 'تالار قهرمانان',
-          ghost: 'HEROES',
+          ghost: 'قهرمانان',
           icon: <GameIcon name="shield" className="h-5 w-5 text-[#E6A83A]" />,
         }
       : activeTab === 'shop'
         ? {
             title: 'بازار سلطنتی',
-            ghost: 'MARKET',
+            ghost: 'بازار',
             icon: <GameIcon name="cart" className="h-5 w-5 text-[#E6A83A]" />,
           }
         : {
             title: profile.clanName ? `کلن ${profile.clanName}` : 'کلن‌ها و اهدای کارت',
-            ghost: 'CLAN',
+            ghost: 'کلن',
             icon: profile.clanId ? (
               <ClanBadge badgeId={profile.clanBadgeId} sizeClass="h-6 w-6" iconClass="h-3.5 w-3.5" />
             ) : (
@@ -476,7 +477,7 @@ export function LobbyShell({
                 soundManager.playSfx('ui_click');
                 item.onClick();
               }}
-              className="group relative flex items-center gap-2 px-2.5 h-[36px] text-right text-[#E5E7EB] hover:bg-[#181E2B]/90 hover:text-[#FDE68A] transition-colors cursor-pointer"
+              className="group relative flex items-center gap-2 px-2.5 h-[36px] text-right text-[#E5E7EB] hover:bg-[#181E2B]/90 hover:text-[#FDE68A] active:scale-[0.97] transition-[transform,background-color,border-color] cursor-pointer"
             >
               <GameIcon
                 name={item.icon}
@@ -508,7 +509,7 @@ export function LobbyShell({
               soundManager.playSfx('ui_click');
               setGiftsModalOpen(true);
             }}
-            className="group flex items-center gap-2 px-2.5 h-[32px] bg-[#0D111A]/90 border border-[#E6A83A]/55 text-[#FDE68A] hover:bg-[#181E2B] transition-colors cursor-pointer"
+            className="group flex items-center gap-2 px-2.5 h-[32px] bg-[#0D111A]/90 border border-[#E6A83A]/55 text-[#FDE68A] hover:bg-[#181E2B] active:scale-[0.97] transition-[transform,background-color,border-color] cursor-pointer"
             style={{
               clipPath: 'polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)',
             }}
@@ -532,7 +533,7 @@ export function LobbyShell({
 
         {pvpWinGoldMultiplier > 1 && (
           <div className="flex items-center justify-between px-2.5 py-1 bg-[#0D111A]/90 border border-[#262F42] border-r-2 border-r-[#E6A83A] text-[9.5px] font-bold text-[#F1EFEA]">
-            <span>سکه PvP</span>
+            <span>سکه رقابتی</span>
             <span className="game-num text-[#E6A83A]" dir="ltr">
               {pvpWinGoldMultiplier.toLocaleString('fa-IR')}×
             </span>
@@ -580,14 +581,20 @@ export function LobbyShell({
 
       {/* لایه سراسری جستجوی حریف (بالاتر از هدر، ریل چپ و چت) */}
       {queueSearching && (
-        <div className="absolute inset-0 z-[65] bg-[#090B10]/90 flex items-center justify-center p-4">
+        <div className="ui-backdrop-in absolute inset-0 z-[65] bg-[#090B10]/90 flex items-center justify-center p-4">
           <GamePanel
             variant="arcane"
             chamfer="lg"
-            className="w-full max-w-sm"
+            className="ui-modal-pop w-full max-w-sm"
             contentClassName="p-6 text-center space-y-4"
           >
-            <div className="mx-auto h-12 w-12 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+            <div className="relative mx-auto h-14 w-14 flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="ui-search-ring absolute inset-0 rounded-full border-2 border-[#38BDF8]/65 pointer-events-none"
+              />
+              <div className="h-12 w-12 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+            </div>
             <div>
               <h3 className="font-display text-2xl text-[#F1EFEA]">
                 در حال جستجوی حریف
@@ -595,8 +602,8 @@ export function LobbyShell({
               <p className="text-xs text-[#96A0B5] mt-1">
                 {queueMessageFa ?? 'در حال جستجوی حریف هم‌سطح...'}
               </p>
-              <div className="mt-2 text-2xl game-num-lg text-[#38BDF8]" dir="ltr">
-                {searchSeconds}s
+              <div className="mt-2 text-2xl game-num-lg text-[#38BDF8]" dir="rtl">
+                {formatFaNumber(searchSeconds)} ثانیه
               </div>
             </div>
             <GameButton
@@ -716,11 +723,11 @@ export function LobbyShell({
 
       {/* مودال اخطار مستقیم مدیریت */}
       {activeWarning && (
-        <div className="absolute inset-0 z-[80] bg-[#090B10]/88 flex items-center justify-center p-4">
+        <div className="ui-backdrop-in absolute inset-0 z-[80] bg-[#090B10]/88 flex items-center justify-center p-4">
           <GamePanel
             variant="crimson"
             chamfer="lg"
-            className="w-full max-w-[420px]"
+            className="ui-modal-pop w-full max-w-[420px]"
             contentClassName="p-5 flex flex-col gap-3 text-center"
           >
             <div className="flex items-center justify-center gap-2 text-[#E11D48]">
@@ -741,13 +748,13 @@ export function LobbyShell({
       {/* مودال دریافت هدایای جبرانی همگانی */}
       {giftsModalOpen && pendingGifts.length > 0 && (
         <div
-          className="absolute inset-0 z-[75] bg-[#090B10]/88 flex items-center justify-center p-4"
+          className="ui-backdrop-in absolute inset-0 z-[75] bg-[#090B10]/88 flex items-center justify-center p-4"
           onClick={() => setGiftsModalOpen(false)}
         >
           <GamePanel
             variant="obsidian"
             chamfer="lg"
-            className="w-full max-w-[460px]"
+            className="ui-modal-pop w-full max-w-[460px]"
             contentClassName="p-4 flex flex-col gap-2.5"
             onClick={(e) => e.stopPropagation()}
           >

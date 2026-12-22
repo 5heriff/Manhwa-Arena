@@ -8,6 +8,7 @@ import {
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
 import { GameButton, GameIcon } from '../game-ui';
@@ -54,36 +55,32 @@ export function ClanDonationMessageCard({
   const reward = charDef ? CLAN_DONATION_REWARD_BY_RARITY[charDef.rarity] : undefined;
 
   let disabledReason = '';
-  if (isFulfilled) disabledReason = 'تکمیل شده';
+  if (isFulfilled) disabledReason = 'تکمیل شد';
   else if (isMine) disabledReason = 'درخواست شما';
-  else if (donorLimitHit) disabledReason = 'حداکثر ۲ اهدا';
-  else if (dailyLimitHit) disabledReason = 'سقف روزانه پر';
+  else if (donorLimitHit) disabledReason = 'سقف ۲ اهدا';
+  else if (dailyLimitHit) disabledReason = 'سقف روزانه';
   else if (!hasCopy) disabledReason = 'موجودی: ۰';
 
   return (
     <div
       className={[
-        'p-2.5 border flex items-center gap-2.5',
+        'p-2.5 border flex items-center gap-2.5 bg-[#11151E]',
         isFulfilled
-          ? 'bg-emerald-950/30 border-emerald-500/35'
+          ? 'border-[#10B981]/45 border-r-2 border-r-[#10B981]'
           : isMine
-            ? 'bg-violet-950/45 border-violet-400/45'
-            : 'bg-[#191b2e]/95 border-amber-400/45',
+            ? 'border-[#38445C] border-r-2 border-r-[#E6A83A]'
+            : 'border-[#262F42] border-r-2 border-r-[#38BDF8]',
       ].join(' ')}
-      style={{
-        clipPath:
-          'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-      }}
     >
-      <div className="relative h-12 w-12 shrink-0 rounded-lg overflow-hidden border border-amber-400/50 bg-black/60">
+      <div className="relative h-12 w-12 shrink-0 overflow-hidden border border-[#38445C] bg-[#090B10]">
         {message.cardId && (
           <SmartImage
             src={getCharacterPortraitUrl(message.cardId)}
             alt={charDef?.nameFa ?? message.cardId}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover object-top"
             fallback={
-              <div className="h-full w-full flex items-center justify-center bg-violet-950/70">
-                <GameIcon name="card" className="h-6 w-6" />
+              <div className="h-full w-full flex items-center justify-center bg-[#181E2B]">
+                <GameIcon name="card" className="h-5 w-5 text-[#96A0B5]" />
               </div>
             }
           />
@@ -92,49 +89,53 @@ export function ClanDonationMessageCard({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[11px] font-black text-amber-100 truncate game-title-stroke">
+          <div className="text-[11px] font-bold text-[#F1EFEA] truncate">
             <span>{message.username ?? 'بازیکن'}</span>
-            <span className="text-neutral-300 font-bold"> • {charDef?.nameFa ?? message.cardId}</span>
+            <span className="text-[#96A0B5] font-medium"> • {charDef?.nameFa ?? message.cardId}</span>
           </div>
           {charDef && (
-            <span className="shrink-0 text-[9px] font-black px-1.5 py-[1px] rounded bg-black/50 border border-white/15 text-sky-200">
+            <span className="shrink-0 text-[9px] font-bold px-1.5 py-[1px] bg-[#181E2B] border border-[#38445C] text-[#96A0B5]">
               {RARITY_LABEL_FA[charDef.rarity]}
             </span>
           )}
         </div>
 
         <div className="mt-1.5 flex items-center gap-2">
-          <div className="flex-1 h-2.5 rounded-full bg-black/80 border border-amber-500/30 overflow-hidden">
+          <div className="flex-1 h-2 bg-[#090B10] border border-[#262F42] overflow-hidden">
             <div
               className={[
                 'h-full transition-all duration-300',
-                isFulfilled
-                  ? 'bg-gradient-to-l from-emerald-400 to-teal-500'
-                  : 'bg-gradient-to-l from-amber-300 via-emerald-400 to-emerald-500',
+                isFulfilled ? 'bg-[#10B981]' : 'bg-[#38BDF8]',
               ].join(' ')}
               style={{ width: `${percent}%` }}
             />
           </div>
-          <span className="text-[10px] font-black game-num text-amber-200 shrink-0">
-            {donated}/{requested}
+          <span className="text-[10px] font-bold game-num text-[#F1EFEA] shrink-0">
+            {formatFaNumber(donated)}/{formatFaNumber(requested)}
           </span>
         </div>
 
-        <div className="mt-1 flex items-center justify-between text-[9px] text-neutral-300">
+        <div className="mt-1 flex items-center justify-between text-[9px] text-[#96A0B5]">
           <span>
             {reward && !isMine && !isFulfilled ? (
-              <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
-                <GameIcon name="gold" className="h-3 w-3" />+{reward.gold}
-                <span>•</span>+{reward.passXp} XP
+              <span className="inline-flex items-center gap-1 text-[#10B981] font-bold">
+                <GameIcon name="gold" className="h-3 w-3 text-[#FACC15]" />
+                <span>+{formatFaNumber(reward.gold)}</span>
+                <span className="text-[#647087]">•</span>
+                <span className="text-[#38BDF8]">+{formatFaNumber(reward.passXp)} امتیاز فصل</span>
               </span>
             ) : (
               <span>
-                {myDonatedHere > 0 ? `شما ${myDonatedHere} کارت اهدا کرده‌اید` : 'درخواست کارت کلنی'}
+                {myDonatedHere > 0
+                  ? `شما ${formatFaNumber(myDonatedHere)} کارت اهدا کرده‌اید`
+                  : 'درخواست کارت کلنی'}
               </span>
             )}
           </span>
           {!isMine && !isFulfilled && (
-            <span className="text-neutral-400 game-num">موجودی شما: {ownedCopies}</span>
+            <span className="text-[#647087] game-num">
+              موجودی شما: {formatFaNumber(ownedCopies)}
+            </span>
           )}
         </div>
       </div>
@@ -148,16 +149,16 @@ export function ClanDonationMessageCard({
             soundManager.playSfx('ui_click');
             onDonate(message.id);
           }}
-          className="min-w-[82px]"
+          className="min-w-[78px]"
         >
           {canDonate ? (
             <>
               <GameIcon name="plus" className="h-3.5 w-3.5" />
-              <span>اهدا +۱</span>
+              <span>اهدا +{formatFaNumber(1)}</span>
             </>
           ) : isFulfilled ? (
             <>
-              <GameIcon name="check" className="h-3.5 w-3.5" />
+              <GameIcon name="check" className="h-3.5 w-3.5 text-[#10B981]" />
               <span>{disabledReason}</span>
             </>
           ) : (

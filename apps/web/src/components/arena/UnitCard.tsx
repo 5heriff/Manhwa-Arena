@@ -6,6 +6,7 @@ import {
   MAX_AURA,
 } from '@manhwa-arena/shared';
 import type { FloatingTextItem } from '../../store/battleStore';
+import { formatFaNumber } from '../../utils/format';
 import { GameIcon } from '../game-ui';
 import {
   FACTION_VISUALS,
@@ -81,8 +82,8 @@ export function UnitCard({
         <span className={`text-[9px] px-1.5 py-0.5 rounded-md ${rarityVisual.badge}`}>
           {rarityDef?.nameFa}
         </span>
-        <span className="text-[9px] font-bold text-neutral-300 bg-black/45 px-1.5 py-0.5 rounded-md">
-          Lv.{unit.level}
+        <span className="text-[9px] font-bold text-neutral-300 bg-black/45 px-1.5 py-0.5 rounded-md game-num">
+          سطح {formatFaNumber(unit.level)}
         </span>
       </div>
 

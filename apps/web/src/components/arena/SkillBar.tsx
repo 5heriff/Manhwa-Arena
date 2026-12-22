@@ -4,6 +4,7 @@ import {
   SkillDef,
   SkillSlot,
 } from '@manhwa-arena/shared';
+import { formatFaNumber } from '../../utils/format';
 import { GameIcon } from '../game-ui';
 
 interface SkillBarProps {
@@ -153,8 +154,8 @@ export function SkillBar({
                             : 'تک‌هدف'}
                 </span>
                 {cd > 0 && (
-                  <span className="font-bold text-rose-300 bg-rose-950/90 px-1 rounded">
-                    CD {cd}
+                  <span className="font-bold text-rose-300 bg-rose-950/90 px-1 rounded game-num">
+                    {formatFaNumber(cd)} نوبت
                   </span>
                 )}
               </div>

@@ -164,7 +164,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
   return (
     <ConsolePageShell
       title={tournament?.title ?? 'تورنمنت هفتگی آرنا'}
-      ghostTitle="TOURNAMENT"
+      ghostTitle="تورنمنت"
       icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
       subtitle={
         <span className="px-2 py-0.5 bg-[#0F1D2E] border border-[#38BDF8]/50 text-[10px] font-bold text-[#38BDF8]">
@@ -181,7 +181,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
           <span className="text-xs font-bold">در حال بارگذاری اطلاعات تورنمنت...</span>
         </div>
       ) : tab === 'challenge' ? (
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+        <div key="challenge" className="ui-tab-fade flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
           {/* ستون راست: وضعیت برد/باخت فعلی + اکشن اصلی */}
           <div className="col-span-12 md:col-span-5 min-h-0 flex flex-col justify-between gap-3 bg-[#11151E] border border-[#262F42] p-4">
             <div className="space-y-4">
@@ -264,7 +264,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
               <div className="bg-[#0D111A] border border-[#262F42] px-3 py-2.5 text-[10px] text-[#96A0B5] leading-relaxed flex items-start gap-2">
                 <GameIcon name="shield" className="h-4 w-4 text-[#38BDF8] shrink-0 mt-0.5" />
                 <span>
-                  نبرد تورنمنت روی کاپ PvP اثری ندارد. تمام قهرمانان با لول برابر وارد میدان می‌شوند و جوایز هر پله هفته‌ای یک‌بار اعطا می‌گردند.
+                  نبرد تورنمنت روی کاپ رقابتی اثری ندارد. تمام قهرمانان با سطح برابر وارد میدان می‌شوند و جوایز هر پله هفته‌ای یک‌بار اعطا می‌گردند.
                 </span>
               </div>
             </div>
@@ -379,7 +379,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
                           {m.passXp && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#090B10] border border-[#262F42] text-[#6EE7B7] game-num">
                               <GameIcon name="star" className="h-3 w-3 text-[#10B981]" />
-                              {formatFaNumber(m.passXp)} XP
+                              {formatFaNumber(m.passXp)} امتیاز فصل
                             </span>
                           )}
                         </div>
@@ -410,7 +410,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pl-1">
+        <div key="leaderboard" className="ui-tab-fade flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pl-1">
           {!leaderboard || leaderboard.entries.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-[#96A0B5]">
               <GameIcon name="trophy" className="h-9 w-9 text-[#647087]" />

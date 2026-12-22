@@ -8,9 +8,10 @@ import {
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
-import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { GameButton, GameIcon } from '../game-ui';
 
 interface ClanRequestModalProps {
   profile: UserProfileDTO;
@@ -20,10 +21,10 @@ interface ClanRequestModalProps {
 }
 
 const RARITY_BADGE: Record<RarityId, { labelFa: string; cls: string }> = {
-  common: { labelFa: 'معمولی', cls: 'bg-slate-800 text-slate-200 border-slate-500/50' },
-  rare: { labelFa: 'نادر', cls: 'bg-sky-950 text-sky-200 border-sky-400/60' },
-  epic: { labelFa: 'حماسی', cls: 'bg-violet-950 text-violet-200 border-violet-400/50' },
-  legendary: { labelFa: 'افسانه‌ای', cls: 'bg-amber-950 text-amber-200 border-amber-400/60' },
+  common: { labelFa: 'معمولی', cls: 'bg-[#181E2B] text-[#96A0B5] border-[#38445C]' },
+  rare: { labelFa: 'نادر', cls: 'bg-[#0F1D2E] text-[#38BDF8] border-[#38BDF8]/55' },
+  epic: { labelFa: 'حماسی', cls: 'bg-[#1E1528] text-[#C084FC] border-[#A855F7]/50' },
+  legendary: { labelFa: 'افسانه‌ای', cls: 'bg-[#2A1C0A] text-[#FDE68A] border-[#E6A83A]/60' },
 };
 
 export function ClanRequestModal({
@@ -61,31 +62,28 @@ export function ClanRequestModal({
 
   return (
     <div
-      className="absolute inset-0 z-[60] bg-[#06040d]/85 flex items-center justify-center p-4"
+      className="ui-backdrop-in absolute inset-0 z-[60] bg-[#090B10]/90 flex items-center justify-center p-4"
       onClick={onClose}
     >
-      <GamePanel
-        variant="obsidian"
-        chamfer="lg"
-        className="w-full max-w-[780px] max-h-[460px] flex flex-col"
-        contentClassName="flex flex-col h-full min-h-0 p-3.5"
+      <div
+        className="ui-modal-pop w-full max-w-[780px] max-h-[460px] flex flex-col bg-[#0D111A] border border-[#38445C] p-3.5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 flex items-center justify-between pb-2.5 mb-2.5 border-b border-amber-500/25">
+        <div className="shrink-0 flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#262F42]">
           <div className="flex items-center gap-2">
-            <GameIcon name="card" className="h-5 w-5" />
+            <GameIcon name="card" className="h-5 w-5 text-[#E6A83A]" />
             <div>
-              <h3 className="text-sm font-black text-amber-200 game-title-stroke">
+              <h3 className="font-display text-lg text-[#F1EFEA] leading-none pt-0.5">
                 انتخاب قهرمان برای درخواست از کلن
               </h3>
-              <p className="text-[10.5px] text-neutral-300 mt-0.5">
+              <p className="text-[10.5px] text-[#96A0B5] mt-1">
                 کارت‌های حماسی و افسانه‌ای قابل درخواست نیستند.
               </p>
             </div>
           </div>
 
           <GameButton
-            variant="crimson"
+            variant="stone"
             size="xs"
             onClick={() => {
               soundManager.playSfx('ui_click');
@@ -111,31 +109,31 @@ export function ClanRequestModal({
                   <div
                     key={ch.id}
                     aria-disabled="true"
-                    className="p-2 rounded-xl bg-[#11101a] border border-white/10 flex flex-col items-center gap-1.5 text-center grayscale opacity-40 pointer-events-none select-none"
+                    className="p-2 bg-[#090B10] border border-[#1E2534] flex flex-col items-center gap-1.5 text-center grayscale opacity-40 pointer-events-none select-none"
                   >
-                    <div className="relative h-14 w-14 rounded-lg overflow-hidden border border-white/15 bg-black/50">
+                    <div className="relative h-14 w-14 overflow-hidden border border-[#262F42] bg-[#090B10]">
                       <SmartImage
                         src={getCharacterPortraitUrl(ch.id)}
                         alt={ch.nameFa}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover object-top"
                         fallback={
-                          <div className="h-full w-full flex items-center justify-center bg-slate-900">
-                            <GameIcon name="lock" className="h-5 w-5" />
+                          <div className="h-full w-full flex items-center justify-center bg-[#181E2B]">
+                            <GameIcon name="lock" className="h-5 w-5 text-[#647087]" />
                           </div>
                         }
                       />
                       <span
-                        className={`absolute bottom-0 inset-x-0 text-[8.5px] font-black border-t ${rarityInfo.cls}`}
+                        className={`absolute bottom-0 inset-x-0 text-[8.5px] font-bold border-t ${rarityInfo.cls}`}
                       >
                         {rarityInfo.labelFa}
                       </span>
                     </div>
 
-                    <div className="text-[11px] font-black text-neutral-200 truncate w-full">
+                    <div className="text-[11px] font-bold text-[#96A0B5] truncate w-full">
                       {ch.nameFa}
                     </div>
 
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/60 border border-white/15 text-[9px] font-bold text-neutral-300">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#11151E] border border-[#262F42] text-[9px] font-bold text-[#647087]">
                       <GameIcon name="lock" className="h-2.5 w-2.5" />
                       {state === 'locked' ? 'آزاد نشده' : 'غیرقابل درخواست'}
                     </span>
@@ -152,40 +150,40 @@ export function ClanRequestModal({
                     soundManager.playSfx('ui_click');
                     onSelect(ch.id);
                   }}
-                  className="p-2 rounded-xl bg-[#151423] border border-amber-500/25 hover:border-emerald-400 hover:bg-[#1a2224] transition-colors flex flex-col items-center gap-1.5 text-center cursor-pointer disabled:opacity-50"
+                  className="p-2 bg-[#11151E] border border-[#262F42] hover:border-[#10B981] hover:bg-[#141E20] transition-colors flex flex-col items-center gap-1.5 text-center cursor-pointer disabled:opacity-50"
                 >
-                  <div className="relative h-14 w-14 rounded-lg overflow-hidden border border-amber-400/35 bg-black/50">
+                  <div className="relative h-14 w-14 overflow-hidden border border-[#38445C] bg-[#090B10]">
                     <SmartImage
                       src={getCharacterPortraitUrl(ch.id)}
                       alt={ch.nameFa}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover object-top"
                       fallback={
-                        <div className="h-full w-full flex items-center justify-center bg-violet-950/60">
-                          <GameIcon name="card" className="h-6 w-6" />
+                        <div className="h-full w-full flex items-center justify-center bg-[#181E2B]">
+                          <GameIcon name="card" className="h-6 w-6 text-[#96A0B5]" />
                         </div>
                       }
                     />
                     <span
-                      className={`absolute bottom-0 inset-x-0 text-[8.5px] font-black border-t ${rarityInfo.cls}`}
+                      className={`absolute bottom-0 inset-x-0 text-[8.5px] font-bold border-t ${rarityInfo.cls}`}
                     >
                       {rarityInfo.labelFa}
                     </span>
                   </div>
 
-                  <div className="text-[11px] font-black text-amber-50 truncate w-full">
+                  <div className="text-[11px] font-bold text-[#F1EFEA] truncate w-full">
                     {ch.nameFa}
                   </div>
 
-                  <div className="text-[9.5px] text-neutral-300 game-num">
-                    موجودی: {uc?.cardsCount ?? 0} | سقف: {maxReq}
+                  <div className="text-[9.5px] text-[#96A0B5] game-num">
+                    موجودی: {formatFaNumber(uc?.cardsCount ?? 0)} | سقف: {formatFaNumber(maxReq)}
                   </div>
 
                   {reward && (
-                    <div className="text-[9px] font-bold text-emerald-300 inline-flex items-center gap-1">
-                      <GameIcon name="gold" className="h-3 w-3" />
-                      <span>+{reward.gold}</span>
-                      <span>•</span>
-                      <span>+{reward.passXp} XP</span>
+                    <div className="text-[9px] font-bold text-[#10B981] inline-flex items-center gap-1 game-num">
+                      <GameIcon name="gold" className="h-3 w-3 text-[#FACC15]" />
+                      <span>+{formatFaNumber(reward.gold)}</span>
+                      <span className="text-[#647087]">•</span>
+                      <span className="text-[#38BDF8]">+{formatFaNumber(reward.passXp)} امتیاز فصل</span>
                     </div>
                   )}
                 </button>
@@ -193,7 +191,7 @@ export function ClanRequestModal({
             })}
           </div>
         </div>
-      </GamePanel>
+      </div>
     </div>
   );
 }

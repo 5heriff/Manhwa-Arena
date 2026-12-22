@@ -11,6 +11,7 @@ import {
   getCharacterUltPanelUrl,
   getSkillIconUrl,
 } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { SmartImage } from '../common/SmartImage';
 import { GameIcon } from '../game-ui';
 import { FACTION_VISUALS } from './constants';
@@ -320,7 +321,7 @@ export function SkillDock({
                         {cd > 0 && (
                           <div className="absolute inset-0 z-20 bg-black/78 flex flex-col items-center justify-center">
                             <span className="text-xl game-num-lg text-rose-400 leading-none">
-                              {cd}
+                              {formatFaNumber(cd)}
                             </span>
                             <span className="text-[7.5px] font-black text-neutral-200 mt-0.5 game-title-stroke">
                               نوبت

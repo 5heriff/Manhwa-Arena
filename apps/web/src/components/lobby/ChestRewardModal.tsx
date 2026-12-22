@@ -8,6 +8,7 @@ import { FACTION_VISUALS, RARITY_VISUALS } from '../arena/constants';
 import { SmartImage } from '../common/SmartImage';
 import { GameButton, GameIcon, GamePanel } from '../game-ui';
 import { getCharacterPortraitUrl, getChestImageUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 
 interface ChestRewardModalProps {
@@ -24,8 +25,8 @@ const CHEST_ICONS = {
 
 export function ChestRewardModal({ reward, onClose }: ChestRewardModalProps) {
   return (
-    <div className="absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-4">
-      <GamePanel variant="gold" chamfer="lg" className="w-full max-w-lg" contentClassName="p-5 space-y-4">
+    <div className="ui-backdrop-in absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-4">
+      <GamePanel variant="gold" chamfer="lg" className="ui-modal-pop w-full max-w-lg" contentClassName="p-5 space-y-4">
         <div className="text-center">
           <div className="mx-auto h-16 w-16 mb-1 flex items-center justify-center">
             <SmartImage
@@ -40,11 +41,11 @@ export function ChestRewardModal({ reward, onClose }: ChestRewardModalProps) {
           </h3>
           <div className="flex items-center justify-center gap-3 mt-2 text-xs font-black">
             <span className="px-3 py-1 rounded bg-amber-500/20 border border-amber-400/45 text-amber-200 game-num inline-flex items-center gap-1">
-              <GameIcon name="gold" className="h-3.5 w-3.5" /> +{reward.goldEarned} سکه
+              <GameIcon name="gold" className="h-3.5 w-3.5" /> +{formatFaNumber(reward.goldEarned)} سکه
             </span>
             {reward.crystalsSpent > 0 && (
               <span className="px-3 py-1 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 game-num inline-flex items-center gap-1">
-                <GameIcon name="crystal" className="h-3.5 w-3.5" /> -{reward.crystalsSpent} کریستال
+                <GameIcon name="crystal" className="h-3.5 w-3.5" /> -{formatFaNumber(reward.crystalsSpent)} کریستال
               </span>
             )}
           </div>
@@ -91,10 +92,10 @@ export function ChestRewardModal({ reward, onClose }: ChestRewardModalProps) {
                   </span>
                 </div>
                 <div className="mt-1.5 text-[11px] game-num text-amber-300">
-                  +{drop.cardsAdded} کارت
+                  +{formatFaNumber(drop.cardsAdded)} کارت
                 </div>
                 <div className="text-[9px] game-num text-neutral-200">
-                  لول {drop.newLevel} • ذخیره: {drop.totalCards}
+                  سطح {formatFaNumber(drop.newLevel)} • ذخیره: {formatFaNumber(drop.totalCards)}
                 </div>
               </div>
             );

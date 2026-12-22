@@ -7,6 +7,7 @@ import {
 } from '@manhwa-arena/shared';
 import type { FloatingTextItem, ShakingUnitState } from '../../store/battleStore';
 import { getCharacterStandUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { SmartImage } from '../common/SmartImage';
 import { GameIcon } from '../game-ui';
 import { UnitVfxOverlay, type CombatVfxItem } from './CombatVfxLayer';
@@ -90,7 +91,7 @@ export function UnitStandee({
     <div
       style={{ ...slotStyle, transformOrigin: 'bottom center' }}
       className={[
-        'absolute flex flex-col items-center justify-end select-none w-[132px] bg-transparent',
+        'absolute pointer-events-auto flex flex-col items-center justify-end select-none w-[132px] bg-transparent',
         isCasting ? 'z-40' : zClass,
         isDimmedTarget ? 'opacity-40' : '',
         !unit.alive ? 'opacity-35 grayscale' : '',
@@ -126,7 +127,7 @@ export function UnitStandee({
               }}
             >
               <span className="text-[10px] game-num text-amber-100 leading-none">
-                {unit.level}
+                {formatFaNumber(unit.level)}
               </span>
             </div>
           </div>
@@ -174,9 +175,9 @@ export function UnitStandee({
 
                 {/* عدد دقیق HP وسط نوار با کادر مشکی */}
                 <div className="absolute inset-0 flex items-center justify-center pr-2 pointer-events-none">
-                  <span className="text-[9px] game-num text-white leading-none">
-                    {unit.hp}/{unit.maxHp}
-                    {totalShield > 0 ? ` +${totalShield}` : ''}
+                  <span dir="ltr" className="text-[9px] game-num text-white leading-none">
+                    {formatFaNumber(unit.hp)}/{formatFaNumber(unit.maxHp)}
+                    {totalShield > 0 ? ` +${formatFaNumber(totalShield)}` : ''}
                   </span>
                 </div>
               </div>
@@ -208,11 +209,11 @@ export function UnitStandee({
               return (
                 <span
                   key={st.id}
-                  title={`${vis.labelFa} (${st.duration} نوبت)`}
+                  title={`${vis.labelFa} (${formatFaNumber(st.duration)} نوبت)`}
                   className={`inline-flex items-center gap-0.5 px-1 py-[1px] rounded-[4px] text-[8px] font-black border leading-none shadow-[0_2px_4px_rgba(0,0,0,0.9)] ${vis.chipClass}`}
                 >
                   <GameIcon name={vis.icon} className="h-2.5 w-2.5" />
-                  <span className="game-num">{st.duration}</span>
+                  <span className="game-num">{formatFaNumber(st.duration)}</span>
                 </span>
               );
             })}

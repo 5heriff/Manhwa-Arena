@@ -10,6 +10,7 @@ import {
 } from '@manhwa-arena/shared';
 import { soundManager } from '../../utils/soundManager';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { SmartImage } from '../common/SmartImage';
 import { SoundToggleButton } from '../common/SoundToggleButton';
 import { AnimatedSticker, AvatarFrame, GameButton, GameIcon, LeagueBadge, ResourceIcon } from '../game-ui';
@@ -102,12 +103,11 @@ export function ArenaTopHud({
   return (
     <header
       dir="ltr"
-      className="absolute top-0 inset-x-0 h-[72px] px-3 flex items-start justify-between z-30 pointer-events-none select-none"
+      className="absolute top-0 inset-x-0 h-[72px] px-3 flex items-start justify-between z-[45] pointer-events-none select-none"
     >
-      {/* بال چپ بالا: پلاک نامتقارن بازیکن خودی + مدالیون سینرژی */}
+      {/* بال چپ بالا: پلاک بازیکن خودی با خط سبز تفکیک */}
       <div dir="rtl" className="relative flex items-center mt-1.5 pointer-events-auto">
-        {/* مدالیون بیرونی آواتار خودی */}
-        <div className="relative z-20 -ml-3 shrink-0 rounded-full ring-2 ring-emerald-400/55 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
+        <div className="relative z-20 -ml-3 shrink-0 rounded-full ring-2 ring-[#10B981]/75">
           <AvatarFrame
             frameId={resolvedPlayerFrameId}
             collectorAvatarId={resolvedPlayerCollectorAvatarId}
@@ -119,106 +119,103 @@ export function ArenaTopHud({
                 alt={playerName}
                 className="h-full w-full object-cover object-top"
                 fallback={
-                  <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#065f46,_#031a15)] flex items-center justify-center">
-                    <GameIcon name="swords" className="h-5 w-5" />
+                  <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                    <GameIcon name="swords" className="h-5 w-5 text-[#10B981]" />
                   </div>
                 }
               />
             ) : (
-              <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#065f46,_#031a15)] flex items-center justify-center">
-                <GameIcon name="swords" className="h-5 w-5" />
+              <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                <GameIcon name="swords" className="h-5 w-5 text-[#10B981]" />
               </div>
             )}
           </AvatarFrame>
         </div>
 
-        {/* بدنه پلاک اریب نام بازیکن خودی */}
         <div
-          className="p-[2px]"
+          className="p-[1px]"
           style={{
-            clipPath: 'polygon(14px 0, 100% 0, 100% 100%, 0 100%)',
-            background: 'linear-gradient(180deg, #e3be76 0%, #8f6729 60%, #3a260b 100%)',
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.88))',
+            clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 0 100%)',
+            backgroundColor: '#38445C',
           }}
         >
           <div
-            className="pr-4 pl-5 py-1 min-w-[162px]"
+            className="relative pr-4 pl-5 py-1 min-w-[164px] bg-[#0E121B]/94 overflow-hidden"
             style={{
-              clipPath: 'polygon(12px 0, 100% 0, 100% 100%, 0 100%)',
-              background: 'linear-gradient(180deg, #162426 0%, #0d1419 60%, #080b10 100%)',
+              clipPath: 'polygon(11px 0, 100% 0, 100% 100%, 0 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
             }}
           >
+            {/* خط سبز تفکیک بازیکن خودی */}
+            <span aria-hidden="true" className="pointer-events-none absolute right-0 inset-y-0 w-[2px] bg-[#10B981]" />
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-black text-amber-50 truncate max-w-[96px] game-title-stroke">
+              <span className="text-[11px] font-bold text-[#F1EFEA] truncate max-w-[96px]">
                 {playerName}
               </span>
               <LeagueBadge trophies={playerTrophies} compact />
-              <span className="inline-flex items-center gap-0.5 text-[10px] game-num text-amber-300">
+              <span className="inline-flex items-center gap-0.5 text-[10px] game-num text-[#E6A83A]">
                 <ResourceIcon kind="trophies" className="h-3.5 w-3.5" />
-                {playerTrophies.toLocaleString('fa-IR')}
+                {formatFaNumber(playerTrophies)}
               </span>
             </div>
             <div className="flex items-center gap-1 mt-0.5">
               {mySynergyDef && mySynergyCount >= 2 ? (
-                <span
-                  className={`inline-flex items-center gap-1 text-[8.5px] font-black px-1.5 py-[1px] rounded-[4px] border ${FACTION_VISUALS[mySynergyDef.id].badgeBg}`}
-                >
-                  <GameIcon name={FACTION_VISUALS[mySynergyDef.id].icon} className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 text-[8.5px] font-bold px-1.5 py-[1px] bg-[#0F1D2E] border border-[#38BDF8]/50 text-[#38BDF8]">
+                  <GameIcon name={FACTION_VISUALS[mySynergyDef.id].icon} className="h-3 w-3 text-[#38BDF8]" />
                   <span>
-                    سینرژی {mySynergyDef.nameFa} ({mySynergyCount})
+                    سینرژی {mySynergyDef.nameFa} ({formatFaNumber(mySynergyCount)})
                   </span>
                 </span>
               ) : (
-                <span className="text-[8.5px] text-neutral-400 font-bold">بدون سینرژی فعال</span>
+                <span className="text-[8.5px] text-[#647087] font-medium">بدون سینرژی فعال</span>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* پنل آویزان بالای وسط (Top Center Hanging Crest) چسبیده به لبه بالای صفحه */}
+      {/* پنل آویزان بالای وسط (Top Center Hanging Crest) */}
       <div className="absolute left-1/2 -translate-x-1/2 top-0 flex flex-col items-center z-40 pointer-events-auto">
         <div
-          className="relative px-[3px] pb-[3px]"
+          className="relative px-[1.5px] pb-[2px]"
           style={{
-            clipPath: 'polygon(0 0, 100% 0, calc(100% - 16px) 100%, 16px 100%)',
-            background: 'linear-gradient(180deg, #f3d28e 0%, #9a6c22 52%, #4a2e0b 100%)',
-            filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.92))',
+            clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%)',
+            backgroundColor: '#38445C',
           }}
         >
           <div
             dir="rtl"
-            className="flex items-center gap-2.5 px-6 pt-1.5 pb-2"
+            className="flex items-center gap-2.5 px-6 pt-1.5 pb-2 bg-[#0E121B]/94"
             style={{
-              clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%)',
-              background: 'linear-gradient(180deg, #211d2b 0%, #12111d 55%, #090910 100%)',
-              boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.85)',
+              clipPath: 'polygon(0 0, 100% 0, calc(100% - 13px) 100%, 13px 100%)',
+              boxShadow: 'inset 0 -1px 0 rgba(230,168,58,0.4)',
             }}
           >
-            {/* دکمه سه‌بعدی اتمام نوبت */}
+            {/* دکمه اتمام نوبت */}
             <GameButton
               variant={isMyTurn && !isAnimating ? 'crimson' : 'stone'}
               size="xs"
+              disabledTone="readable"
               disabled={!isMyTurn || isAnimating}
               onClick={() => {
                 soundManager.playSfx('ui_click');
                 onEndTurn();
               }}
-              className="whitespace-nowrap min-w-[78px]"
+              className="whitespace-nowrap min-w-[78px] h-[30px]"
             >
               اتمام نوبت
             </GameButton>
 
-            {/* شمارنده درشت نوبت + نوار تایمر ۳۰ ثانیه‌ای براق فرورفته در قاب */}
-            <div className="flex flex-col items-center min-w-[106px]">
+            {/* شمارنده درشت نوبت + نوار تایمر */}
+            <div className="flex flex-col items-center min-w-[108px]">
               <div className="flex items-center gap-1.5 leading-none">
-                <span className="text-base game-num-lg text-amber-200 leading-none">
-                  {turn}/{SUDDEN_DEATH_TURN}
+                <span className="font-display text-[19px] text-[#E6A83A] leading-none pt-0.5 game-num">
+                  {formatFaNumber(turn)}/{formatFaNumber(SUDDEN_DEATH_TURN)}
                 </span>
                 <span
                   className={[
-                    'text-[10px] font-black game-title-stroke',
-                    isMyTurn ? 'text-emerald-300' : 'text-rose-300',
+                    'text-[10px] font-bold',
+                    isMyTurn ? 'text-[#10B981]' : 'text-[#E11D48]',
                   ].join(' ')}
                 >
                   {isMyTurn
@@ -229,49 +226,38 @@ export function ArenaTopHud({
                 </span>
               </div>
 
-              <div className="mt-1 w-full h-[9px] rounded-full bg-[#06060b] border border-amber-500/40 p-[1.5px] shadow-[inset_0_2px_4px_rgba(0,0,0,0.9)] overflow-hidden">
+              <div className="mt-1 w-full h-[6px] bg-[#090B10] border border-[#262F42] overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-200 relative overflow-hidden"
+                  className="h-full transition-all duration-200"
                   style={{
                     width: `${timerPercent}%`,
-                    background:
+                    backgroundColor:
                       secondsLeft <= 5
-                        ? 'linear-gradient(180deg, #fda4af 0%, #e11d48 55%, #881337 100%)'
+                        ? '#E11D48'
                         : isMyTurn
-                          ? 'linear-gradient(180deg, #a7f3d0 0%, #10b981 55%, #047857 100%)'
-                          : 'linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #92400e 100%)',
-                    boxShadow:
-                      secondsLeft <= 5
-                        ? '0 0 8px rgba(244,63,94,0.85)'
-                        : '0 0 6px rgba(52,211,153,0.65)',
+                          ? '#10B981'
+                          : '#E6A83A',
                   }}
-                >
-                  <div className="absolute inset-x-0 top-0 h-[45%] bg-white/35" />
-                </div>
+                />
               </div>
             </div>
 
-            {/* تایمر عددی کادردار */}
-            <div
-              className="min-w-[34px] h-[30px] px-1.5 flex items-center justify-center border border-amber-400/45 bg-[#090a12]"
-              style={{
-                clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
-              }}
-            >
+            {/* تایمر عددی */}
+            <div className="min-w-[34px] h-[30px] px-1.5 flex items-center justify-center border border-[#38445C] bg-[#090B10]">
               <span
                 className={[
                   'text-sm game-num leading-none',
-                  secondsLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-100',
+                  secondsLeft <= 5 ? 'text-[#E11D48] animate-pulse' : 'text-[#F1EFEA]',
                 ].join(' ')}
               >
-                {secondsLeft}
+                {formatFaNumber(secondsLeft)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* زبانه کوچک آویزان زیر تاج وسط برای دکمه ایموجی / کری‌خوانی (...) */}
-        <div className="relative -mt-[2px]">
+        {/* زبانه دکمه استیکر / کری‌خوانی */}
+        <div className="relative -mt-[1px]">
           <button
             type="button"
             onClick={() => {
@@ -280,88 +266,72 @@ export function ArenaTopHud({
             }}
             title="ایموجی و کری‌خوانی"
             className={[
-              'px-4 py-0.5 text-[10px] font-black transition cursor-pointer flex items-center gap-1 active:translate-y-[1px]',
-              isEmoteOnCooldown ? 'text-neutral-400' : emoteMenuOpen ? 'text-neutral-950' : 'text-amber-100 hover:text-amber-300',
+              'px-4 py-0.5 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 border border-t-0 border-[#38445C]',
+              isEmoteOnCooldown
+                ? 'bg-[#11151E] text-[#647087]'
+                : emoteMenuOpen
+                  ? 'bg-[#A96818] text-[#FFF8E7] border-[#E6A83A]'
+                  : 'bg-[#0E121B]/94 text-[#F1EFEA] hover:text-[#FDE68A]',
             ].join(' ')}
             style={{
-              clipPath: 'polygon(0 0, 100% 0, calc(100% - 8px) 100%, 8px 100%)',
-              background: emoteMenuOpen
-                ? 'linear-gradient(180deg, #fde047, #d97706)'
-                : 'linear-gradient(180deg, #272133, #11101a)',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.85)',
-              borderBottom: '2px solid #9a6c22',
+              clipPath: 'polygon(0 0, 100% 0, calc(100% - 7px) 100%, 7px 100%)',
             }}
           >
             <GameIcon name="emote_badge" className="h-3.5 w-3.5" />
             <span className="game-num leading-none">
-              {isEmoteOnCooldown ? `${emoteCooldownLeft}s` : '•••'}
+              {isEmoteOnCooldown ? `${formatFaNumber(emoteCooldownLeft)}ث` : '•••'}
             </span>
           </button>
 
           {emoteMenuOpen && (
             <div
               dir="rtl"
-              className="absolute top-7 left-1/2 -translate-x-1/2 p-[2px] w-[274px] z-50"
-              style={{
-                clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
-                background: 'linear-gradient(160deg, #fde68a 0%, #9a6c22 55%, #3d2608 100%)',
-                filter: 'drop-shadow(0 16px 32px rgba(0,0,0,0.95))',
-              }}
+              className="absolute top-7 left-1/2 -translate-x-1/2 w-[274px] z-50 border border-[#38445C] bg-[#0D111A] p-2.5 grid grid-cols-2 gap-1.5"
             >
-              <div
-                className="grid grid-cols-2 gap-1.5 p-2.5"
-                style={{
-                  clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-                  background: 'linear-gradient(180deg, #1b1929 0%, #0b0b13 100%)',
-                }}
-              >
-                <div className="col-span-2 flex items-center justify-between px-1 pb-1 border-b border-amber-400/20 text-[9px] font-black">
-                  <span className="text-amber-300 game-title-stroke">کری‌خوانی سریع</span>
-                  {isEmoteOnCooldown ? (
-                    <span className="text-rose-300 game-num">انتظار: {emoteCooldownLeft}s</span>
-                  ) : (
-                    <span className="text-emerald-300">آماده</span>
-                  )}
-                </div>
-                {myStickerList.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={isEmoteOnCooldown || !connected}
-                    onClick={() => onPickEmote(item.id as EmoteId)}
-                    className={[
-                      'flex items-center gap-2 px-2 py-1.5 text-right transition border',
-                      isEmoteOnCooldown || !connected
-                        ? 'bg-white/[0.03] border-white/5 text-neutral-500 cursor-not-allowed opacity-60'
-                        : 'bg-[#232136] border-amber-500/30 hover:bg-amber-500/25 hover:border-amber-300/70 text-amber-50 cursor-pointer active:scale-95',
-                    ].join(' ')}
-                    style={{
-                      clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
-                    }}
-                  >
-                    <AnimatedSticker stickerId={item.id} sizeClass="h-9 w-9" animateEnter={false} hoverOnly />
-                    <span className="flex flex-col items-start min-w-0">
-                      <span className="text-[10px] font-black leading-tight truncate game-title-stroke">
-                        {item.nameFa}
-                      </span>
-                      <span className="text-[8.5px] font-bold text-amber-200/80 leading-tight truncate">
-                        {item.calloutText}
-                      </span>
-                    </span>
-                  </button>
-                ))}
+              <div className="col-span-2 flex items-center justify-between px-1 pb-1 border-b border-[#262F42] text-[9.5px] font-bold">
+                <span className="text-[#E6A83A]">کری‌خوانی سریع</span>
+                {isEmoteOnCooldown ? (
+                  <span className="text-[#E11D48] game-num">انتظار: {formatFaNumber(emoteCooldownLeft)}ث</span>
+                ) : (
+                  <span className="text-[#10B981]">آماده</span>
+                )}
               </div>
+              {myStickerList.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isEmoteOnCooldown || !connected}
+                  onClick={() => onPickEmote(item.id as EmoteId)}
+                  className={[
+                    'flex items-center gap-2 px-2 py-1.5 text-right transition-colors border',
+                    isEmoteOnCooldown || !connected
+                      ? 'bg-[#090B10] border-[#1E2534] text-[#647087] cursor-not-allowed opacity-60'
+                      : 'bg-[#11151E] border-[#262F42] hover:border-[#E6A83A] hover:bg-[#181E2B] text-[#F1EFEA] cursor-pointer',
+                  ].join(' ')}
+                >
+                  <AnimatedSticker stickerId={item.id} sizeClass="h-9 w-9" animateEnter={false} hoverOnly />
+                  <span className="flex flex-col items-start min-w-0">
+                    <span className="text-[10px] font-bold leading-tight truncate text-[#F1EFEA]">
+                      {item.nameFa}
+                    </span>
+                    <span className="text-[8.5px] font-medium text-[#96A0B5] leading-tight truncate">
+                      {item.calloutText}
+                    </span>
+                  </span>
+                </button>
+              ))}
             </div>
           )}
         </div>
       </div>
 
-      {/* بال راست بالا: کنترل صدا + خروج + پلاک نامتقارن حریف */}
+      {/* بال راست بالا: کنترل صدا + خروج + پلاک حریف */}
       <div dir="rtl" className="relative flex items-center gap-1.5 mt-1.5 pointer-events-auto">
         <SoundToggleButton align="end" />
         <GameButton
           variant="stone"
           size="xs"
+          className="h-[30px]"
           onClick={() => {
             soundManager.playSfx('ui_click');
             onBackToLobby();
@@ -371,51 +341,48 @@ export function ArenaTopHud({
         </GameButton>
 
         <div className="relative flex items-center">
-          {/* بدنه پلاک اریب نام حریف */}
           <div
-            className="p-[2px]"
+            className="p-[1px]"
             style={{
-              clipPath: 'polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%)',
-              background: 'linear-gradient(180deg, #f4a395 0%, #9f1239 60%, #4c0519 100%)',
-              filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.88))',
+              clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%)',
+              backgroundColor: '#38445C',
             }}
           >
             <div
-              className="pl-4 pr-5 py-1 min-w-[156px] text-left"
+              className="relative pl-4 pr-5 py-1 min-w-[158px] text-left bg-[#0E121B]/94 overflow-hidden"
               style={{
-                clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%)',
-                background: 'linear-gradient(180deg, #2b131d 0%, #160a12 60%, #090509 100%)',
+                clipPath: 'polygon(0 0, calc(100% - 11px) 0, 100% 100%, 0 100%)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
               }}
             >
+              {/* خط سرخ تفکیک حریف */}
+              <span aria-hidden="true" className="pointer-events-none absolute left-0 inset-y-0 w-[2px] bg-[#E11D48]" />
               <div className="flex items-center justify-end gap-1.5">
-                <span className="inline-flex items-center gap-0.5 text-[10px] game-num text-rose-300">
+                <span className="inline-flex items-center gap-0.5 text-[10px] game-num text-[#FDA4AF]">
                   <ResourceIcon kind="trophies" className="h-3.5 w-3.5" />
-                  {opponentTrophies.toLocaleString('fa-IR')}
+                  {formatFaNumber(opponentTrophies)}
                 </span>
                 <LeagueBadge trophies={opponentTrophies} compact />
-                <span className="text-[11px] font-black text-rose-50 truncate max-w-[92px] game-title-stroke">
+                <span className="text-[11px] font-bold text-[#F1EFEA] truncate max-w-[92px]">
                   {opponentName}
                 </span>
               </div>
               <div className="flex items-center justify-end gap-1 mt-0.5">
                 {enemySynergyDef && enemySynergyCount >= 2 ? (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[8.5px] font-black px-1.5 py-[1px] rounded-[4px] border ${FACTION_VISUALS[enemySynergyDef.id].badgeBg}`}
-                  >
-                  <GameIcon name={FACTION_VISUALS[enemySynergyDef.id].icon} className="h-3 w-3" />
+                  <span className="inline-flex items-center gap-1 text-[8.5px] font-bold px-1.5 py-[1px] bg-[#260D15] border border-[#E11D48]/50 text-[#FDA4AF]">
+                    <GameIcon name={FACTION_VISUALS[enemySynergyDef.id].icon} className="h-3 w-3 text-[#FDA4AF]" />
                     <span>
-                      سینرژی {enemySynergyDef.nameFa} ({enemySynergyCount})
+                      سینرژی {enemySynergyDef.nameFa} ({formatFaNumber(enemySynergyCount)})
                     </span>
                   </span>
                 ) : (
-                  <span className="text-[8.5px] text-neutral-400 font-bold">بدون سینرژی فعال</span>
+                  <span className="text-[8.5px] text-[#647087] font-medium">بدون سینرژی فعال</span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* مدالیون بیرونی آواتار حریف */}
-          <div className="relative z-20 -mr-3 shrink-0 rounded-full ring-2 ring-rose-500/60 shadow-[0_0_14px_rgba(244,63,94,0.35)]">
+          <div className="relative z-20 -mr-3 shrink-0 rounded-full ring-2 ring-[#E11D48]/75">
             <AvatarFrame
               frameId={opponentFrameId}
               collectorAvatarId={opponentCollectorAvatarId}
@@ -427,14 +394,14 @@ export function ArenaTopHud({
                   alt={opponentName}
                   className="h-full w-full object-cover object-top"
                   fallback={
-                    <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#881337,_#1f0610)] flex items-center justify-center">
-                      <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5" />
+                    <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                      <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5 text-[#E11D48]" />
                     </div>
                   }
                 />
               ) : (
-                <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#881337,_#1f0610)] flex items-center justify-center">
-                  <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5" />
+                <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                  <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5 text-[#E11D48]" />
                 </div>
               )}
             </AvatarFrame>

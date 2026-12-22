@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatFaNumber } from '../../utils/format';
 import { GameButton, GameIcon, GamePanel } from '../game-ui';
 
 interface AdWatchModalProps {
@@ -38,11 +39,11 @@ export function AdWatchModal({
   const percent = Math.min(100, Math.round((elapsed / Math.max(1, durationSec)) * 100));
 
   return (
-    <div className="absolute inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4">
+    <div className="ui-backdrop-in absolute inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4">
       <GamePanel
         variant="arcane"
         chamfer="lg"
-        className="w-full max-w-sm"
+        className="ui-modal-pop w-full max-w-sm"
         contentClassName="p-5 text-center space-y-4"
       >
         <div className="mx-auto h-14 w-14 rounded-full bg-violet-950 border-2 border-amber-400 flex items-center justify-center">
@@ -66,7 +67,7 @@ export function AdWatchModal({
           <div className="text-[10px] game-num text-amber-200">
             {finished
               ? 'پخش کامل شد! جایزه آماده دریافت است.'
-              : `در حال پخش تبلیغ شبیه‌سازی‌شده... ${durationSec - elapsed} ثانیه`}
+              : `در حال پخش تبلیغ شبیه‌سازی‌شده... ${formatFaNumber(durationSec - elapsed)} ثانیه`}
           </div>
         </div>
 

@@ -794,6 +794,7 @@ export function registerSocketHandlers(
           challenger: challenge.challenger,
           expiresAt: challenge.expiresAt,
           timeoutMs: FRIENDLY_CHALLENGE_TIMEOUT_MS,
+          remainingMs: Math.max(1000, challenge.expiresAt - now),
         });
       } else if (challenge.challengerDbUserId === dbUserId) {
         challenge.challengerSocketId = socket.id;
@@ -1835,6 +1836,7 @@ export function registerSocketHandlers(
           payload?.messageId ?? '',
         );
         const room = ensureSocketInClanRoom(socket, result.clanId);
+        ensureAllUserSocketsInClanRoom(socket.data.dbUserId, result.clanId);
         io.to(room).emit('clan:challenge_updated', {
           clanId: result.clanId,
           message: result.message,
@@ -2285,13 +2287,15 @@ export function registerSocketHandlers(
           return;
         }
 
-        const targetSocket = findSocketByDbUserId(targetDbUserId);
-        if (!targetSocket) {
+        const targetSockets = findConnectedSocketsByDbUserId(targetDbUserId);
+        if (targetSockets.length === 0) {
           const code = 'FRIEND_OFFLINE';
           socket.emit('friend:error', { code, messageFa: ERROR_MESSAGES_FA[code] });
           ack?.({ ok: false, error: code });
           return;
         }
+        const targetSocket = targetSockets[0]!;
+        const challengerSockets = findConnectedSocketsByDbUserId(challengerDbUserId);
 
         const challengerBusy = Boolean(
           matchManager.getActiveMatchByUserId(socket.data.userId),
@@ -2355,17 +2359,29 @@ export function registerSocketHandlers(
           timer,
         });
 
+        const targetRoom = getUserRoomName(targetDbUserId);
+        const challengerRoom = getUserRoomName(challengerDbUserId);
+        for (const s of targetSockets) {
+          void s.join(targetRoom);
+        }
+        for (const s of challengerSockets) {
+          void s.join(challengerRoom);
+        }
+
+        const remainingMs = Math.max(1000, expiresAt - Date.now());
         realtimeSync.emitToUser(targetDbUserId, 'friend:challenge_received', {
           challengeId,
           challenger: challengerDto,
           expiresAt,
           timeoutMs: FRIENDLY_CHALLENGE_TIMEOUT_MS,
+          remainingMs,
         });
         realtimeSync.emitToUser(challengerDbUserId, 'friend:challenge_sent', {
           challengeId,
           target: targetDto,
           expiresAt,
           timeoutMs: FRIENDLY_CHALLENGE_TIMEOUT_MS,
+          remainingMs,
         });
 
         ack?.({ ok: true, data: { challengeId, expiresAt } });

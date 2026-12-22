@@ -610,7 +610,7 @@ export function FinisherVfxOverlay({
   const isKo = intensity === 'ko';
   const durationMs = isKo ? 1300 : 900;
   const dur = `${durationMs}ms`;
-  const displayLabel = label ?? (isKo ? 'K.O!' : '');
+  const displayLabel = label ?? (isKo ? 'ضربه نهایی!' : '');
 
   if (staticPreview) {
     return (
@@ -627,7 +627,8 @@ export function FinisherVfxOverlay({
         {displayLabel && (
           <div className="absolute inset-0 flex items-center justify-center">
             <span
-              className="font-display text-lg tracking-widest"
+              dir="rtl"
+              className="font-display text-lg leading-none"
               style={{
                 color: def.accentColor,
                 textShadow: `0 0 12px ${def.primaryColor}, 0 2px 0 #090a10`,
@@ -690,15 +691,15 @@ export function FinisherVfxOverlay({
         />
       )}
 
-      {/* تایپوگرافی لحظه‌ای K.O! با font-display */}
+      {/* تایپوگرافی لحظه‌ای ضربه نهایی با font-display */}
       {displayLabel && (
         <div
-          dir="ltr"
-          className="relative z-20 select-none font-display italic tracking-[0.12em]"
+          dir="rtl"
+          className="relative z-20 select-none font-display leading-none"
           style={{
-            fontSize: isKo ? 'clamp(2.5rem, 6vw, 4.75rem)' : 'clamp(1.6rem, 3.5vw, 2.5rem)',
+            fontSize: isKo ? 'clamp(2.4rem, 5.5vw, 4.4rem)' : 'clamp(1.7rem, 3.6vw, 2.7rem)',
             color: def.accentColor,
-            WebkitTextStroke: '2.5px #07070f',
+            WebkitTextStroke: '2px #07070f',
             textShadow: `0 0 28px ${def.primaryColor}, 0 0 54px ${def.secondaryColor}, 0 6px 0 #07070f`,
             animation: `fvfx-ko-slam ${dur} cubic-bezier(0.16,1,0.3,1) forwards`,
           }}

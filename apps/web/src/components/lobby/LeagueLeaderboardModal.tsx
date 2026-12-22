@@ -202,14 +202,14 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
   return (
     <ConsolePageShell
       title="لیگ و رده‌بندی برتر"
-      ghostTitle="LEAGUE"
+      ghostTitle="لیگ"
       icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
       headerLeft={tabSwitcher}
       onClose={onClose}
       contentClassName="p-4 gap-3"
     >
       {subTab === 'leagues' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+        <div key="leagues" className="ui-tab-fade flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           {leagueStatus && (
             <div className="shrink-0 px-4 py-3 bg-[#11151E] border border-[#262F42] border-r-2 border-r-[#38BDF8] flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -363,7 +363,7 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+        <div key="leaderboard" className="ui-tab-fade flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
           {leaderboard?.currentUser && (
             <div className="shrink-0 px-3.5 py-2.5 bg-[#0F1D2E] border border-[#38BDF8]/55 border-r-2 border-r-[#38BDF8] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">

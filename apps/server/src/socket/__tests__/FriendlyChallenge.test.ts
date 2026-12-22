@@ -185,15 +185,34 @@ describe('Friendly challenge 2-socket flow', () => {
     const challengeId = sendAck?.data?.challengeId;
     expect(challengeId).toBeTruthy();
 
-    expect(s2.emitted.some((e) => e.event === 'friend:challenge_received')).toBe(true);
-    expect(s2Tab2.emitted.some((e) => e.event === 'friend:challenge_received')).toBe(true);
-    expect(s1.emitted.some((e) => e.event === 'friend:challenge_sent')).toBe(true);
+    const recvS2 = s2.emitted.find((e) => e.event === 'friend:challenge_received')?.payload as
+      | { challengeId?: string; remainingMs?: number }
+      | undefined;
+    const recvS2Tab2 = s2Tab2.emitted.find((e) => e.event === 'friend:challenge_received')?.payload as
+      | { challengeId?: string; remainingMs?: number }
+      | undefined;
+    const sentS1 = s1.emitted.find((e) => e.event === 'friend:challenge_sent')?.payload as
+      | { challengeId?: string; remainingMs?: number }
+      | undefined;
 
-    // 2. If User 2 reconnects with a fresh socket while challenge is pending, invite is re-emitted
+    expect(recvS2?.challengeId).toBe(challengeId);
+    expect(typeof recvS2?.remainingMs).toBe('number');
+    expect((recvS2?.remainingMs ?? 0) > 0).toBe(true);
+    expect(recvS2Tab2?.challengeId).toBe(challengeId);
+    expect((recvS2Tab2?.remainingMs ?? 0) > 0).toBe(true);
+    expect(sentS1?.challengeId).toBe(challengeId);
+    expect(typeof sentS1?.remainingMs).toBe('number');
+    expect((sentS1?.remainingMs ?? 0) > 0).toBe(true);
+
+    // 2. If User 2 reconnects with a fresh socket while challenge is pending, invite is re-emitted with remainingMs
     const s2Reconnected = createMockSocket('sock_2_reconn', 'u2', 'کیان');
     socketsMap.set(s2Reconnected.id, s2Reconnected);
     onConnection?.(s2Reconnected);
-    expect(s2Reconnected.emitted.some((e) => e.event === 'friend:challenge_received')).toBe(true);
+    const recvReconn = s2Reconnected.emitted.find((e) => e.event === 'friend:challenge_received')?.payload as
+      | { challengeId?: string; remainingMs?: number }
+      | undefined;
+    expect(recvReconn?.challengeId).toBe(challengeId);
+    expect((recvReconn?.remainingMs ?? 0) > 0).toBe(true);
 
     // 3. User 2 accepts the challenge -> both players enter a friendly level-5 match
     let acceptAck: { ok: boolean; data?: { matchId: string } } | undefined;

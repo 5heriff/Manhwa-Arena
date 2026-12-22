@@ -47,7 +47,7 @@ export function ConsolePageShell({
 
   return (
     <div
-      className={`absolute inset-0 ${zIndexClass} bg-[#090B10] flex flex-col overflow-hidden select-none`}
+      className={`ui-page-in absolute inset-0 ${zIndexClass} bg-[#090B10] flex flex-col overflow-hidden select-none`}
     >
       {/* هدر ثابت ۵۶px کنسولی با واترمارک محو پس‌زمینه */}
       <header className="shrink-0 relative h-[56px] px-4 flex items-center justify-between gap-3 border-b border-[#262F42] bg-[#0D111A] surface-hatch overflow-hidden">
@@ -60,8 +60,8 @@ export function ConsolePageShell({
         {/* واترمارک محو پس‌زمینه (Ghost Title) */}
         <span
           aria-hidden="true"
-          dir="ltr"
-          className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[64px] leading-none tracking-[0.14em] text-[#F1EFEA] opacity-[0.04] whitespace-nowrap"
+          dir="rtl"
+          className="pointer-events-none select-none absolute inset-0 flex items-center justify-center pt-1.5 font-display text-[54px] leading-none text-[#F1EFEA] opacity-[0.045] whitespace-nowrap"
         >
           {ghostTitle}
         </span>

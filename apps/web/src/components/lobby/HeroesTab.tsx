@@ -12,20 +12,28 @@ import {
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { FACTION_VISUALS, RARITY_VISUALS, ROLE_LABELS_FA } from '../arena/constants';
-import { GameButton, GameIcon, GamePanel, SmoothImage } from '../game-ui';
+import { GameButton, GameIcon, SmoothImage } from '../game-ui';
 import { useGameStore } from '../../store/gameStore';
 import { getCharacterPortraitUrl, getSkillIconUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 
 interface HeroesTabProps {
   profile: UserProfileDTO;
 }
 
-const RARITY_FRAME_GRADIENT: Record<RarityId, string> = {
-  common: 'linear-gradient(160deg, #94a3b8 0%, #475569 55%, #1e293b 100%)',
-  rare: 'linear-gradient(160deg, #bae6fd 0%, #0284c7 52%, #0c4a6e 100%)',
-  epic: 'linear-gradient(160deg, #e9d5ff 0%, #9333ea 52%, #3b0764 100%)',
-  legendary: 'linear-gradient(160deg, #fef08a 0%, #f59e0b 45%, #9a3412 100%)',
+const RARITY_BORDER_TOP: Record<RarityId, string> = {
+  common: 'bg-[#647087]',
+  rare: 'bg-[#38BDF8]',
+  epic: 'bg-[#A855F7]',
+  legendary: 'bg-[#E6A83A]',
+};
+
+const RARITY_CARD_BORDER: Record<RarityId, string> = {
+  common: 'border-[#38445C]',
+  rare: 'border-[#38BDF8]/55',
+  epic: 'border-[#A855F7]/60',
+  legendary: 'border-[#E6A83A]/75',
 };
 
 export function HeroesTab({ profile }: HeroesTabProps) {
@@ -48,6 +56,17 @@ export function HeroesTab({ profile }: HeroesTabProps) {
   const previewSynergy = useMemo(
     () => computeTeamSynergy(selectedIds, CHARACTER_BY_ID, FACTION_BY_ID),
     [selectedIds],
+  );
+
+  const selectedTeamLevelSum = useMemo(
+    () =>
+      selectedIds.reduce((sum, id) => {
+        const owned = ownedMap.get(id);
+        const def = CHARACTER_BY_ID.get(id);
+        const fallback = def ? CHARACTERS_CATALOG.rarities[def.rarity].startLevel : 1;
+        return sum + (owned?.level ?? fallback);
+      }, 0),
+    [selectedIds, ownedMap],
   );
 
   const deckDirty = useMemo(() => {
@@ -77,81 +96,110 @@ export function HeroesTab({ profile }: HeroesTabProps) {
 
   return (
     <div className="h-full w-full flex flex-col overflow-hidden select-none">
-      {/* نوار پیش‌نمایش زنده تیم و سینرژی */}
-      <div
-        className="shrink-0 mb-2.5 p-[1.5px]"
-        style={{
-          clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-          background: 'linear-gradient(180deg, rgba(227,190,118,0.55), rgba(71,49,18,0.65))',
-        }}
-      >
-        <div
-          className="px-3 py-1.5 flex items-center justify-between gap-2 bg-[#0d0e18]"
-          style={{
-            clipPath: 'polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px)',
-          }}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] font-black text-amber-300 shrink-0 game-title-stroke">
-              تیم انتخابی ({selectedIds.length}/{TEAM_SIZE}):
+      {/* نوار تیم فعال ۳تایی + قدرت تیم + سینرژی با System Cyan */}
+      <div className="shrink-0 mb-2.5 px-3 py-2 flex items-center justify-between gap-3 bg-[#0D111A] border border-[#262F42]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex flex-col shrink-0">
+            <span className="text-[11px] font-bold text-[#F1EFEA] leading-none">
+              تیم فعال ({formatFaNumber(selectedIds.length)}/{formatFaNumber(TEAM_SIZE)})
             </span>
-            <div className="flex items-center gap-1.5 min-w-0">
-              {selectedIds.map((id) => {
-                const def = CHARACTER_BY_ID.get(id);
-                if (!def) return null;
-                const fVis = FACTION_VISUALS[def.faction];
+            <span className="text-[9.5px] text-[#96A0B5] game-num mt-1 leading-none">
+              قدرت تیم: <strong className="text-[#E6A83A]">{formatFaNumber(selectedTeamLevelSum)}</strong>
+            </span>
+          </div>
+
+          <span aria-hidden="true" className="h-7 w-[1px] bg-[#262F42] shrink-0" />
+
+          <div className="flex items-center gap-2 min-w-0">
+            {Array.from({ length: TEAM_SIZE }, (_, slotIdx) => {
+              const id = selectedIds[slotIdx];
+              const def = id ? CHARACTER_BY_ID.get(id) : undefined;
+              if (!def || !id) {
                 return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => toggleSelect(id)}
-                    className={`px-2 py-0.5 border text-[10px] font-black text-white flex items-center gap-1 cursor-pointer hover:brightness-125 active:scale-95 transition ${fVis.badgeBg}`}
-                    style={{
-                      clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
-                    }}
+                  <div
+                    key={`empty-${slotIdx}`}
+                    className="h-[34px] w-[112px] border border-dashed border-[#38445C] bg-[#11151E] flex items-center justify-center text-[9.5px] text-[#647087] font-medium"
                   >
-                    <span>{fVis.icon}</span>
-                    <span>{def.nameFa}</span>
-                    <span className="text-rose-300 text-[9px]">✕</span>
-                  </button>
+                    جایگاه {formatFaNumber(slotIdx + 1)}
+                  </div>
                 );
-              })}
-            </div>
+              }
+              const fVis = FACTION_VISUALS[def.faction];
+              const owned = ownedMap.get(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => toggleSelect(id)}
+                  className="group h-[34px] pr-1 pl-2 border border-[#38445C] hover:border-[#E6A83A] bg-[#11151E] flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <div className="h-6 w-6 overflow-hidden border border-[#262F42] shrink-0 bg-[#090B10]">
+                    <SmoothImage
+                      src={getCharacterPortraitUrl(id)}
+                      alt={def.nameFa}
+                      className="h-full w-full object-cover object-top"
+                      fallback={<GameIcon name={fVis.icon} className="h-3.5 w-3.5 text-[#96A0B5]" />}
+                    />
+                  </div>
+                  <div className="text-right leading-none min-w-0">
+                    <div className="text-[10px] font-bold text-[#F1EFEA] truncate max-w-[78px]">
+                      {def.nameFa}
+                    </div>
+                    <div className="text-[8.5px] text-[#96A0B5] game-num mt-0.5">
+                      سطح {formatFaNumber(owned?.level ?? 1)}
+                    </div>
+                  </div>
+                  <GameIcon name="close" className="h-3 w-3 text-[#647087] group-hover:text-[#E11D48] shrink-0" />
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {previewSynergy ? (
-              <span
-                className={`text-[9.5px] font-black px-2 py-0.5 border rounded ${FACTION_VISUALS[previewSynergy.factionId].badgeBg}`}
-              >
-                {FACTION_VISUALS[previewSynergy.factionId].icon} سینرژی {previewSynergy.factionNameFa} ({previewSynergy.count}): +{Math.round(previewSynergy.bonusPercent * 100)}% {STAT_LABELS_FA[previewSynergy.stat]}
+        <div className="flex items-center gap-2 shrink-0">
+          {previewSynergy ? (
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 h-[30px] border border-[#38BDF8]/55 bg-[#0F1D2E] text-[#38BDF8]">
+              <GameIcon
+                name={FACTION_VISUALS[previewSynergy.factionId].icon}
+                className="h-3.5 w-3.5 text-[#38BDF8]"
+              />
+              <span>
+                سینرژی {previewSynergy.factionNameFa} ({formatFaNumber(previewSynergy.count)}): +
+                {formatFaNumber(Math.round(previewSynergy.bonusPercent * 100))}٪ {STAT_LABELS_FA[previewSynergy.stat]}
               </span>
+            </span>
+          ) : (
+            <span className="text-[9.5px] font-medium text-[#647087] px-2">
+              {formatFaNumber(2)} یا {formatFaNumber(3)} هم‌جناح = سینرژی فعال
+            </span>
+          )}
+
+          <GameButton
+            variant={!isBusy && deckDirty && selectedIds.length === TEAM_SIZE ? 'emerald' : 'stone'}
+            size="xs"
+            className="h-[30px] px-3"
+            disabled={isBusy || !deckDirty || selectedIds.length !== TEAM_SIZE}
+            onClick={handleSaveDeck}
+          >
+            {deckDirty ? (
+              <span>ذخیره تیم</span>
             ) : (
-              <span className="text-[9.5px] font-bold text-neutral-400">
-                ۲ یا ۳ قهرمان هم‌جناح = سینرژی فعال
-              </span>
+              <>
+                <GameIcon name="check" className="h-3.5 w-3.5 text-[#10B981]" />
+                <span>ذخیره شده</span>
+              </>
             )}
-
-            <GameButton
-              variant={!isBusy && deckDirty && selectedIds.length === TEAM_SIZE ? 'emerald' : 'stone'}
-              size="xs"
-              disabled={isBusy || !deckDirty || selectedIds.length !== TEAM_SIZE}
-              onClick={handleSaveDeck}
-            >
-              {deckDirty ? 'ذخیره تیم' : 'ذخیره شده ✓'}
-            </GameButton>
-          </div>
+          </GameButton>
         </div>
       </div>
 
-      {/* لیست ۱۶ قهرمان با قاب‌های کلکسیونی کمیابی و نمایش کامل چهره (1:1 بدون برش) */}
+      {/* شبکه قهرمانان با پس‌زمینه #11151E و حاشیه کمیابی دقیق */}
       <div className="flex-1 overflow-y-auto game-scroll scroll-contain pl-1">
-        <div className="grid grid-cols-5 gap-2.5 pb-2 pt-1.5">
+        <div className="grid grid-cols-5 gap-2.5 pb-2 pt-1">
           {CHARACTERS.map((char) => {
             const owned = ownedMap.get(char.id);
             const isPicked = selectedIds.includes(char.id);
             const factionVis = FACTION_VISUALS[char.faction];
-            const rarityVis = RARITY_VISUALS[char.rarity];
             const rarityDef = CHARACTERS_CATALOG.rarities[char.rarity];
             const factionDef = FACTION_BY_ID.get(char.faction);
             const level = owned?.level ?? rarityDef.startLevel;
@@ -169,126 +217,131 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                 key={char.id}
                 onClick={() => toggleSelect(char.id)}
                 className={[
-                  'relative p-[2.5px] transition-transform duration-150 card-cv',
-                  owned ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110' : 'opacity-52 grayscale-[65%] cursor-default',
-                  isPicked ? 'scale-[1.015]' : '',
+                  'relative p-2 flex flex-col justify-between bg-[#11151E] border transition-colors card-cv overflow-hidden',
+                  owned ? 'cursor-pointer hover:bg-[#161B27]' : 'opacity-50 grayscale-[70%] cursor-default',
+                  isPicked ? 'border-[#E6A83A]' : RARITY_CARD_BORDER[char.rarity],
                 ].join(' ')}
-                style={{
-                  clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
-                  background: isPicked
-                    ? 'linear-gradient(160deg, #fef08a 0%, #f59e0b 50%, #b45309 100%)'
-                    : RARITY_FRAME_GRADIENT[char.rarity],
-                }}
               >
-                <div
-                  className={`h-full p-2 flex flex-col justify-between bg-gradient-to-b ${factionVis.cardGradient}`}
-                  style={{
-                    clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-                  }}
-                >
-                  <div>
-                    {/* پورتریت کلکسیونی مربعی (1:1) با نمایش کامل سر، صورت و شانه‌ها بدون بریدگی */}
-                    <div
-                      className="relative aspect-square w-full mb-1.5 bg-black/50 border border-white/15 overflow-hidden flex items-center justify-center"
-                      style={{ clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%, 0 6px)' }}
-                    >
-                      <SmoothImage
-                        src={getCharacterPortraitUrl(char.id)}
-                        alt={char.nameFa}
-                        className="w-full h-full object-cover object-center pointer-events-none"
-                        fallback={<span className="text-4xl leading-none">{factionVis.icon}</span>}
-                        overlay={
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-black/92 via-black/40 to-transparent" />
-                        }
-                      />
+                {/* نوار کمیابی ظریف در بالا */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${
+                    isPicked ? 'bg-[#E6A83A]' : RARITY_BORDER_TOP[char.rarity]
+                  }`}
+                />
 
-                      <span className={`absolute top-1 right-1 text-[8px] font-black px-1.5 py-[1px] rounded ${rarityVis.badge} shadow`}>
-                        {rarityDef.nameFa}
+                <div>
+                  {/* پورتریت مربعی ۱:۱ */}
+                  <div className="relative aspect-square w-full mb-1.5 bg-[#090B10] border border-[#262F42] overflow-hidden flex items-center justify-center">
+                    <SmoothImage
+                      src={getCharacterPortraitUrl(char.id)}
+                      alt={char.nameFa}
+                      className="w-full h-full object-cover object-center pointer-events-none"
+                      fallback={<GameIcon name={factionVis.icon} className="h-8 w-8 text-[#647087]" />}
+                      overlay={
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-[#090B10]/95 via-[#090B10]/45 to-transparent" />
+                      }
+                    />
+
+                    <span className="absolute top-1 right-1 text-[8px] font-bold px-1.5 py-[1px] bg-[#090B10]/85 border border-[#38445C] text-[#F1EFEA]">
+                      {rarityDef.nameFa}
+                    </span>
+
+                    {owned ? (
+                      <span className="absolute top-1 left-1 text-[9px] game-num text-[#FDE68A] bg-[#090B10]/85 border border-[#E6A83A]/50 px-1.5 py-[1px]">
+                        سطح {formatFaNumber(owned.level)}
                       </span>
+                    ) : (
+                      <span className="absolute top-1 left-1 text-[8px] font-bold text-[#96A0B5] bg-[#090B10]/85 border border-[#262F42] px-1.5 py-[1px] inline-flex items-center gap-0.5">
+                        <GameIcon name="lock" className="h-2.5 w-2.5" /> قفل
+                      </span>
+                    )}
 
-                      {owned ? (
-                        <span className="absolute top-1 left-1 text-[9px] game-num text-amber-300 bg-black/75 border border-amber-400/50 px-1.5 py-[1px] rounded">
-                          Lv.{owned.level}
-                        </span>
-                      ) : (
-                        <span className="absolute top-1 left-1 text-[8px] font-black text-neutral-200 bg-black/75 px-1.5 py-[1px] rounded inline-flex items-center gap-0.5">
-                          <GameIcon name="lock" className="h-2.5 w-2.5" /> قفل
-                        </span>
-                      )}
-
-                      <div className="absolute bottom-1 inset-x-1.5 flex items-end justify-between gap-1">
-                        <span className="text-[10.5px] font-black text-white truncate game-title-stroke">
-                          {char.nameFa}
-                        </span>
-                        <span className="text-[7.5px] font-bold text-neutral-200 shrink-0 game-title-stroke">
-                          {ROLE_LABELS_FA[char.role] ?? char.role}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        title="جزئیات و مهارت‌ها"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          soundManager.playSfx('ui_click');
-                          setDetailCharId(char.id);
-                        }}
-                        className="absolute bottom-5 left-1 z-20 h-5 w-5 rounded-full bg-black/80 hover:bg-amber-500 border border-amber-400/70 text-amber-200 hover:text-neutral-950 text-[10px] font-black flex items-center justify-center cursor-pointer transition shadow"
-                      >
-                        i
-                      </button>
+                    <div className="absolute bottom-1 inset-x-1.5 flex items-end justify-between gap-1">
+                      <span className="text-[10.5px] font-bold text-[#F1EFEA] truncate">
+                        {char.nameFa}
+                      </span>
+                      <span className="text-[8px] font-medium text-[#96A0B5] shrink-0">
+                        {ROLE_LABELS_FA[char.role] ?? char.role}
+                      </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[8.5px] game-num text-neutral-100 bg-black/50 border border-white/10 px-1.5 py-0.5 mb-1.5">
-                      <span className="truncate">{factionDef?.nameFa}</span>
-                      <span className="text-emerald-300 shrink-0 inline-flex items-center gap-0.5"><GameIcon name="heart" className="h-2.5 w-2.5" /> {Math.round(char.baseStats.hp * scale)}</span>
-                      <span className="text-amber-300 shrink-0 inline-flex items-center gap-0.5"><GameIcon name="swords" className="h-2.5 w-2.5" /> {Math.round(char.baseStats.atk * scale)}</span>
-                    </div>
+                    <button
+                      type="button"
+                      title="جزئیات و مهارت‌ها"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        soundManager.playSfx('ui_click');
+                        setDetailCharId(char.id);
+                      }}
+                      className="absolute bottom-6 left-1 z-20 h-5 w-5 bg-[#0D111A]/92 hover:bg-[#E6A83A] border border-[#38445C] hover:border-[#E6A83A] text-[#F1EFEA] hover:text-[#1A1002] text-[10px] font-bold flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      i
+                    </button>
                   </div>
 
-                  {owned ? (
-                    <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-between text-[9px] game-num text-neutral-200">
-                        <span>کارت:</span>
-                        <span>
-                          {reqCards !== null ? `${owned.cardsCount}/${reqCards}` : 'حداکثر'}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-black/70 border border-white/10 overflow-hidden p-[1px]">
-                        <div
-                          className={`h-full rounded-full transition-colors ${owned.canUpgrade ? 'bg-emerald-400' : rarityVis.bar}`}
-                          style={{ width: `${cardProgress}%` }}
-                        />
-                      </div>
-                      {reqCards !== null && reqGold !== null ? (
-                        <GameButton
-                          variant={owned.canUpgrade && !isBusy ? 'emerald' : 'stone'}
-                          size="xs"
-                          fullWidth
-                          disabled={isBusy || !owned.canUpgrade}
-                          onClick={() => {
-                            soundManager.playSfx('ui_click');
-                            void upgradeCharacter(char.id);
-                          }}
-                        >
-                          <span className="inline-flex items-center gap-1">ارتقا <GameIcon name="upgrade" className="h-3 w-3" /> (<GameIcon name="gold" className="h-3 w-3" /> {reqGold})</span>
-                        </GameButton>
-                      ) : (
-                        <div className="text-center text-[9px] font-black text-amber-300 py-0.5 game-title-stroke">
-                          سقف لول {rarityDef.maxLevel}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-center text-[9px] font-bold text-neutral-300 bg-black/45 py-1.5 rounded">
-                      از طریق صندوقچه‌ها باز می‌شود
-                    </div>
-                  )}
+                  {/* نوار آمار خلاصه */}
+                  <div className="flex items-center justify-between text-[8.5px] game-num text-[#96A0B5] bg-[#090B10] border border-[#262F42] px-1.5 py-1 mb-1.5">
+                    <span className="truncate font-medium">{factionDef?.nameFa}</span>
+                    <span className="text-[#10B981] shrink-0 inline-flex items-center gap-0.5">
+                      <GameIcon name="heart" className="h-2.5 w-2.5 text-[#10B981]" />
+                      {formatFaNumber(Math.round(char.baseStats.hp * scale))}
+                    </span>
+                    <span className="text-[#E6A83A] shrink-0 inline-flex items-center gap-0.5">
+                      <GameIcon name="swords" className="h-2.5 w-2.5 text-[#E6A83A]" />
+                      {formatFaNumber(Math.round(char.baseStats.atk * scale))}
+                    </span>
+                  </div>
                 </div>
 
+                {owned ? (
+                  <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between text-[9px] game-num text-[#96A0B5]">
+                      <span>کارت:</span>
+                      <span className={owned.canUpgrade ? 'text-[#10B981] font-bold' : 'text-[#F1EFEA]'}>
+                        {reqCards !== null
+                          ? `${formatFaNumber(owned.cardsCount)}/${formatFaNumber(reqCards)}`
+                          : 'حداکثر'}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-[#090B10] border border-[#262F42] overflow-hidden">
+                      <div
+                        className={`h-full transition-colors ${owned.canUpgrade ? 'bg-[#10B981]' : 'bg-[#38BDF8]'}`}
+                        style={{ width: `${cardProgress}%` }}
+                      />
+                    </div>
+                    {reqCards !== null && reqGold !== null ? (
+                      <GameButton
+                        variant={owned.canUpgrade && !isBusy ? 'emerald' : 'stone'}
+                        size="xs"
+                        fullWidth
+                        disabled={isBusy || !owned.canUpgrade}
+                        onClick={() => {
+                          soundManager.playSfx('ui_click');
+                          void upgradeCharacter(char.id);
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-1 game-num">
+                          <span>ارتقا</span>
+                          <GameIcon name="gold" className="h-3 w-3 text-[#FACC15]" />
+                          <span>{formatFaNumber(reqGold)}</span>
+                        </span>
+                      </GameButton>
+                    ) : (
+                      <div className="text-center text-[9px] font-bold text-[#E6A83A] py-0.5 border border-[#E6A83A]/35 bg-[#1F170B]">
+                        سقف سطح {formatFaNumber(rarityDef.maxLevel)}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-center text-[9px] font-medium text-[#647087] bg-[#090B10] border border-[#262F42] py-1.5">
+                    از صندوقچه‌ها آزاد می‌شود
+                  </div>
+                )}
+
                 {isPicked && (
-                  <span className="absolute -top-2 -left-1.5 h-5 w-5 rounded-full bg-amber-400 text-neutral-950 text-[10px] game-num flex items-center justify-center border-2 border-[#07070d] shadow-md z-30">
-                    {selectedIds.indexOf(char.id) + 1}
+                  <span className="absolute top-1 left-1/2 -translate-x-1/2 px-1.5 h-[16px] bg-[#E6A83A] text-[#1A1002] text-[8.5px] font-bold game-num flex items-center justify-center border border-[#090B10] z-30">
+                    در تیم ({formatFaNumber(selectedIds.indexOf(char.id) + 1)})
                   </span>
                 )}
               </div>
@@ -296,7 +349,8 @@ export function HeroesTab({ profile }: HeroesTabProps) {
           })}
         </div>
       </div>
-      {/* مودال جزئیات قهرمان با نمایش تصاویر واقعی مهارت‌ها */}
+
+      {/* مودال جزئیات و مهارت‌های قهرمان */}
       {detailCharId && (() => {
         const detailChar = CHARACTER_BY_ID.get(detailCharId);
         if (!detailChar) return null;
@@ -314,59 +368,59 @@ export function HeroesTab({ profile }: HeroesTabProps) {
 
         return createPortal(
           <div
-            className="fixed inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4"
+            className="ui-backdrop-in fixed inset-0 z-[80] bg-[#090B10]/90 flex items-center justify-center p-4"
             onClick={() => setDetailCharId(null)}
           >
-            <GamePanel
-              variant="gold"
-              chamfer="lg"
-              className="w-full max-w-[680px]"
-              contentClassName="p-4 flex flex-col gap-3"
+            <div
+              className="ui-modal-pop w-full max-w-[680px] bg-[#0D111A] border border-[#38445C] p-4 flex flex-col gap-3"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-amber-400/25 pb-3">
+              <div className="flex items-start justify-between gap-3 border-b border-[#262F42] pb-3">
                 <div className="flex items-center gap-3">
-                  <div className="h-16 w-16 shrink-0 rounded-lg overflow-hidden border-2 border-amber-400/60 bg-black/60">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden border border-[#E6A83A]/65 bg-[#090B10]">
                     <SmoothImage
                       src={getCharacterPortraitUrl(detailChar.id)}
                       alt={detailChar.nameFa}
                       className="w-full h-full object-cover object-top"
-                      fallback={<span className="text-2xl flex items-center justify-center h-full">{factionVis.icon}</span>}
+                      fallback={<GameIcon name={factionVis.icon} className="h-7 w-7 text-[#96A0B5]" />}
                     />
                   </div>
                   <div>
-                    <h3 className="text-base font-black text-amber-200 game-title-stroke">
+                    <h3 className="font-display text-xl text-[#F1EFEA] leading-none pt-0.5">
                       {detailChar.nameFa}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-bold">
-                      <span className={`px-1.5 py-0.5 rounded border ${factionVis.badgeBg}`}>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 border border-[#38445C] bg-[#181E2B] text-[#F1EFEA]">
                         {factionDef?.nameFa}
                       </span>
-                      <span className={`px-1.5 py-0.5 rounded ${RARITY_VISUALS[detailChar.rarity].badge}`}>
+                      <span className={`px-1.5 py-0.5 ${RARITY_VISUALS[detailChar.rarity].badge}`}>
                         {rarityDef.nameFa}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-black/60 border border-white/15 text-amber-200 game-num">
-                        Lv.{level}
+                      <span className="px-1.5 py-0.5 bg-[#090B10] border border-[#E6A83A]/45 text-[#FDE68A] game-num">
+                        سطح {formatFaNumber(level)}
                       </span>
-                      <span className="text-emerald-300 game-num inline-flex items-center gap-0.5">
-                        <GameIcon name="heart" className="h-3 w-3" /> {Math.round(detailChar.baseStats.hp * scale)}
+                      <span className="text-[#10B981] game-num inline-flex items-center gap-0.5">
+                        <GameIcon name="heart" className="h-3 w-3 text-[#10B981]" />
+                        {formatFaNumber(Math.round(detailChar.baseStats.hp * scale))}
                       </span>
-                      <span className="text-amber-300 game-num inline-flex items-center gap-0.5">
-                        <GameIcon name="swords" className="h-3 w-3" /> {Math.round(detailChar.baseStats.atk * scale)}
+                      <span className="text-[#E6A83A] game-num inline-flex items-center gap-0.5">
+                        <GameIcon name="swords" className="h-3 w-3 text-[#E6A83A]" />
+                        {formatFaNumber(Math.round(detailChar.baseStats.atk * scale))}
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <GameButton
-                  variant="crimson"
+                  variant="stone"
                   size="xs"
                   onClick={() => {
                     soundManager.playSfx('ui_click');
                     setDetailCharId(null);
                   }}
                 >
-                  بستن ✕
+                  <GameIcon name="close" className="h-3.5 w-3.5" />
+                  <span>بستن</span>
                 </GameButton>
               </div>
 
@@ -378,43 +432,38 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                     <div
                       key={key}
                       className={[
-                        'p-2 border flex flex-col gap-2 bg-[#12111d]',
-                        isUlt ? 'border-amber-400/60 shadow-[0_0_14px_rgba(251,191,36,0.18)]' : 'border-white/15',
+                        'p-2.5 border flex flex-col gap-2 bg-[#11151E]',
+                        isUlt ? 'border-[#E6A83A]/65' : 'border-[#262F42]',
                       ].join(' ')}
-                      style={{
-                        clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-                      }}
                     >
-                      <div className="relative aspect-square w-full overflow-hidden rounded border border-white/15 bg-black/70">
+                      <div className="relative aspect-square w-full overflow-hidden border border-[#262F42] bg-[#090B10]">
                         <SmoothImage
                           src={getSkillIconUrl(sk.id)}
                           alt={sk.nameFa}
                           className="w-full h-full object-cover object-center"
-                          fallback={
-                            <div
-                              className="w-full h-full"
-                              style={{ background: `linear-gradient(145deg, ${factionVis.vfxPrimary}55, ${factionVis.vfxDark})` }}
-                            />
-                          }
+                          fallback={<div className="w-full h-full bg-[#181E2B]" />}
                         />
                         <span
                           className={[
-                            'absolute top-1 right-1 px-1.5 py-[1px] rounded text-[8.5px] font-black',
-                            isUlt ? 'bg-amber-400 text-neutral-950' : 'bg-black/75 text-amber-100 border border-white/15',
+                            'absolute top-1 right-1 px-1.5 py-[1px] text-[8.5px] font-bold',
+                            isUlt
+                              ? 'bg-[#E6A83A] text-[#1A1002]'
+                              : 'bg-[#090B10]/85 text-[#F1EFEA] border border-[#38445C]',
                           ].join(' ')}
                         >
                           {labelFa}
                         </span>
-                        <span className="absolute top-1 left-1 px-1.5 py-[1px] rounded bg-black/80 text-[8.5px] game-num text-sky-300 border border-sky-400/35">
-                          {isUlt ? `⚡ ${sk.auraCost ?? 0}` : `💧 ${sk.energyCost}`}
+                        <span className="absolute top-1 left-1 px-1.5 py-[1px] bg-[#090B10]/90 text-[8.5px] game-num text-[#38BDF8] border border-[#38BDF8]/40 inline-flex items-center gap-0.5">
+                          <GameIcon name={isUlt ? 'flame' : 'lightning'} className="h-2.5 w-2.5 text-[#38BDF8]" />
+                          {formatFaNumber(isUlt ? (sk.auraCost ?? 0) : sk.energyCost)}
                         </span>
                       </div>
 
                       <div>
-                        <div className="text-[11px] font-black text-amber-100 game-title-stroke leading-snug">
+                        <div className="text-[11px] font-bold text-[#F1EFEA] leading-snug">
                           {sk.nameFa}
                         </div>
-                        <p className="text-[9.5px] text-neutral-300 leading-relaxed mt-1">
+                        <p className="text-[9.5px] text-[#96A0B5] leading-relaxed mt-1">
                           {sk.descriptionFa}
                         </p>
                       </div>
@@ -422,7 +471,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                   );
                 })}
               </div>
-            </GamePanel>
+            </div>
           </div>,
           document.body,
         );

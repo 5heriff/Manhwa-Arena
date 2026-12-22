@@ -55,9 +55,9 @@ export const MATCH_REWARDS = {
 } as const;
 
 export const STAT_LABELS_FA = {
-  hp: 'جان (HP)',
-  atk: 'حمله (ATK)',
-  def: 'دفاع (DEF)',
+  hp: 'جان',
+  atk: 'حمله',
+  def: 'دفاع',
   critRate: 'شانس کریت',
 } as const;
 

@@ -54,9 +54,20 @@ export function resolveSharedArenaTheme(
   return t1 ?? t2 ?? DEFAULT_ARENA_THEME_ID;
 }
 
+export const MATCH_INTRO_DELAY_MS = 2400;
 export const ROPE_PENALTY_TURN_DURATION_MS = 10_000;
 export const ROPE_PENALTY_TIMEOUT_THRESHOLD = 2;
 export const AFK_FORFEIT_TIMEOUT_THRESHOLD = 4;
+
+const BOT_FIRST_ACTION_MIN_DELAY_MS = 1300;
+const BOT_FIRST_ACTION_MAX_DELAY_MS = 2400;
+const BOT_NEXT_ACTION_MIN_DELAY_MS = 1200;
+const BOT_NEXT_ACTION_MAX_DELAY_MS = 2200;
+const BOT_ULTIMATE_ACTION_MIN_DELAY_MS = 1600;
+const BOT_ULTIMATE_ACTION_MAX_DELAY_MS = 2600;
+const BOT_END_TURN_MIN_DELAY_MS = 700;
+const BOT_END_TURN_MAX_DELAY_MS = 1300;
+const BOT_MAX_ACTIONS_PER_TURN = 12;
 
 /**
  * پاک‌سازی کامل BattleState پیش از ارسال به کلاینت:
@@ -154,9 +165,18 @@ export interface MatchManagerCallbacks {
 interface MatchRuntime {
   turnTimer?: NodeJS.Timeout;
   autoEndTurnTimer?: NodeJS.Timeout;
+  botTimer?: NodeJS.Timeout;
   disconnectTimers: Partial<Record<PlayerSide, NodeJS.Timeout>>;
   botRunId: number;
   botAbort?: AbortController;
+}
+
+export interface MatchManagerOptions {
+  reconnectGraceMs?: number;
+  /** تأخیر نمایش صفحه VS در ابتدای نبرد (میلی‌ثانیه) */
+  introDelayMs?: number;
+  /** ضریب مقیاس مکث‌های ربات (۱ در پروداکشن، ۰ برای تست‌های سریع و قطعی) */
+  botDelayScale?: number;
 }
 
 const BOT_USER_ID = 'bot_arena_ai';
@@ -169,17 +189,21 @@ export class MatchManager {
   private readonly userMatchMap = new Map<string, string>();
   private readonly callbacks: MatchManagerCallbacks;
   private readonly reconnectGraceMs: number;
+  private readonly introDelayMs: number;
+  private readonly botDelayScale: number;
 
   constructor(
     callbacks: MatchManagerCallbacks,
     store: IMatchStore = new InMemoryMatchStore(),
-    options?: { reconnectGraceMs?: number },
+    options?: MatchManagerOptions,
   ) {
     this.engine = new CombatEngine([...CHARACTERS]);
     this.botAI = new BotAI(CHARACTER_BY_ID);
     this.store = store;
     this.callbacks = callbacks;
     this.reconnectGraceMs = options?.reconnectGraceMs ?? RECONNECT_GRACE_MS;
+    this.introDelayMs = Math.max(0, options?.introDelayMs ?? MATCH_INTRO_DELAY_MS);
+    this.botDelayScale = Math.max(0, options?.botDelayScale ?? 1);
   }
 
   /** ساخت مسابقه PvE (برج چالش) بر اساس فایل کانفیگ pve_stages.json */
@@ -255,7 +279,8 @@ export class MatchManager {
       { userId: BOT_USER_ID, team: botTeam },
     );
 
-    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const firstTurnDurationMs = TURN_DURATION_MS + this.introDelayMs;
+    const turnDeadline = Date.now() + firstTurnDurationMs;
     const botDifficulty: BotDifficulty =
       options?.botDifficulty ??
       (mode === 'practice' ? 'intermediate' : mode === 'tournament' ? 'skilled' : 'skilled');
@@ -307,10 +332,10 @@ export class MatchManager {
     this.store.set(match);
     this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
     this.registerUserMappings(match);
-    this.scheduleTurnTimer(matchId);
+    this.scheduleTurnTimer(matchId, firstTurnDurationMs);
 
     if (match.isBotMatch && match.state.activeSide === match.botSide) {
-      this.triggerBotTurn(matchId);
+      this.triggerBotTurn(matchId, this.introDelayMs);
     }
 
     return { match, initialEvents: events };
@@ -340,7 +365,8 @@ export class MatchManager {
       { userId: p2.meta.userId, team: p2Team },
     );
 
-    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const firstTurnDurationMs = TURN_DURATION_MS + this.introDelayMs;
+    const turnDeadline = Date.now() + firstTurnDurationMs;
     const match: MatchRecord = {
       matchId,
       mode: 'pvp',
@@ -363,7 +389,7 @@ export class MatchManager {
     this.store.set(match);
     this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
     this.registerUserMappings(match);
-    this.scheduleTurnTimer(matchId);
+    this.scheduleTurnTimer(matchId, firstTurnDurationMs);
 
     return { match, initialEvents: events };
   }
@@ -402,7 +428,8 @@ export class MatchManager {
       { userId: p2.meta.userId, team: p2Team },
     );
 
-    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const firstTurnDurationMs = TURN_DURATION_MS + this.introDelayMs;
+    const turnDeadline = Date.now() + firstTurnDurationMs;
     const match: MatchRecord = {
       matchId,
       mode: 'friendly',
@@ -425,7 +452,7 @@ export class MatchManager {
     this.store.set(match);
     this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
     this.registerUserMappings(match);
-    this.scheduleTurnTimer(matchId);
+    this.scheduleTurnTimer(matchId, firstTurnDurationMs);
 
     return { match, initialEvents: events };
   }
@@ -464,7 +491,8 @@ export class MatchManager {
       { userId: p2.meta.userId, team: p2Team },
     );
 
-    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const firstTurnDurationMs = TURN_DURATION_MS + this.introDelayMs;
+    const turnDeadline = Date.now() + firstTurnDurationMs;
     const match: MatchRecord = {
       matchId,
       mode: 'tournament',
@@ -487,7 +515,7 @@ export class MatchManager {
     this.store.set(match);
     this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
     this.registerUserMappings(match);
-    this.scheduleTurnTimer(matchId);
+    this.scheduleTurnTimer(matchId, firstTurnDurationMs);
 
     return { match, initialEvents: events };
   }
@@ -900,7 +928,38 @@ export class MatchManager {
     }, durationMs);
   }
 
-  private triggerBotTurn(matchId: string): void {
+  private randomScaledDelay(minMs: number, maxMs: number): number {
+    if (this.botDelayScale <= 0) return 0;
+    const raw = maxMs <= minMs ? minMs : Math.floor(minMs + Math.random() * (maxMs - minMs));
+    return Math.max(0, Math.round(raw * this.botDelayScale));
+  }
+
+  private clearBotTimer(matchId: string): void {
+    const runtime = this.runtimes.get(matchId);
+    if (!runtime?.botTimer) return;
+    clearTimeout(runtime.botTimer);
+    runtime.botTimer = undefined;
+  }
+
+  private scheduleBotTimer(
+    matchId: string,
+    runId: number,
+    delayMs: number,
+    callback: () => void,
+  ): void {
+    const runtime = this.runtimes.get(matchId);
+    if (!runtime || runtime.botRunId !== runId) return;
+    this.clearBotTimer(matchId);
+    runtime.botTimer = setTimeout(() => {
+      const currentRuntime = this.runtimes.get(matchId);
+      if (!currentRuntime || currentRuntime.botRunId !== runId) return;
+      currentRuntime.botTimer = undefined;
+      if (currentRuntime.botAbort?.signal.aborted) return;
+      callback();
+    }, Math.max(0, delayMs));
+  }
+
+  private triggerBotTurn(matchId: string, initialDelayMs = 0): void {
     const match = this.store.get(matchId);
     const runtime = this.runtimes.get(matchId);
     if (!match || !runtime || !match.botSide) return;
@@ -908,35 +967,104 @@ export class MatchManager {
     const botSide = match.botSide;
     runtime.botRunId += 1;
     const currentRunId = runtime.botRunId;
+    this.clearBotTimer(matchId);
     if (runtime.botAbort) {
       runtime.botAbort.abort();
     }
     const botAbort = new AbortController();
     runtime.botAbort = botAbort;
 
-    void this.botAI.runTurn({
-      botSide,
-      difficulty: match.botDifficulty ?? 'skilled',
-      signal: botAbort.signal,
-      getState: () => this.store.get(matchId)?.state,
-      isCancelled: () => {
-        const rt = this.runtimes.get(matchId);
-        return !rt || rt.botRunId !== currentRunId || botAbort.signal.aborted;
-      },
-      executeAction: (action) => {
-        if (!this.store.get(matchId) || botAbort.signal.aborted) return false;
-        const res = this.handlePlayerAction(matchId, botSide, {
-          casterId: action.casterId,
-          skillSlot: action.skillSlot,
-          targetId: action.targetId,
-        });
-        return res.ok;
-      },
-      endTurn: () => {
-        if (!this.store.get(matchId) || botAbort.signal.aborted) return;
+    let actionsTaken = 0;
+
+    const isActiveBotTurn = (): MatchRecord | null => {
+      const current = this.store.get(matchId);
+      const rt = this.runtimes.get(matchId);
+      if (
+        !current ||
+        !rt ||
+        rt.botRunId !== currentRunId ||
+        botAbort.signal.aborted ||
+        current.state.winner ||
+        current.state.activeSide !== botSide
+      ) {
+        return null;
+      }
+      return current;
+    };
+
+    const scheduleEndTurn = (extraDelayMs = 0) => {
+      const endDelay = this.randomScaledDelay(
+        BOT_END_TURN_MIN_DELAY_MS,
+        BOT_END_TURN_MAX_DELAY_MS,
+      );
+      this.scheduleBotTimer(matchId, currentRunId, extraDelayMs + endDelay, () => {
+        if (!isActiveBotTurn()) return;
         this.handleEndTurn(matchId, botSide);
-      },
-    });
+      });
+    };
+
+    const planNextStep = (extraDelayMs = 0) => {
+      const current = isActiveBotTurn();
+      if (!current) return;
+
+      if (actionsTaken >= BOT_MAX_ACTIONS_PER_TURN) {
+        scheduleEndTurn(extraDelayMs);
+        return;
+      }
+
+      const plannedAction = this.botAI.decideNextAction(
+        current.state,
+        botSide,
+        current.botDifficulty ?? 'skilled',
+        Math.random,
+        { actionsTakenThisTurn: actionsTaken },
+      );
+      if (!plannedAction) {
+        scheduleEndTurn(extraDelayMs);
+        return;
+      }
+
+      let thinkDelayMs: number;
+      if (actionsTaken === 0) {
+        thinkDelayMs = this.randomScaledDelay(
+          BOT_FIRST_ACTION_MIN_DELAY_MS,
+          BOT_FIRST_ACTION_MAX_DELAY_MS,
+        );
+      } else if (plannedAction.skillSlot === 'ultimate') {
+        thinkDelayMs = this.randomScaledDelay(
+          BOT_ULTIMATE_ACTION_MIN_DELAY_MS,
+          BOT_ULTIMATE_ACTION_MAX_DELAY_MS,
+        );
+      } else {
+        thinkDelayMs = this.randomScaledDelay(
+          BOT_NEXT_ACTION_MIN_DELAY_MS,
+          BOT_NEXT_ACTION_MAX_DELAY_MS,
+        );
+      }
+
+      this.scheduleBotTimer(matchId, currentRunId, extraDelayMs + thinkDelayMs, () => {
+        const liveMatch = isActiveBotTurn();
+        if (!liveMatch) return;
+
+        const res = this.handlePlayerAction(matchId, botSide, {
+          casterId: plannedAction.casterId,
+          skillSlot: plannedAction.skillSlot,
+          targetId: plannedAction.targetId,
+        });
+        if (!res.ok) {
+          scheduleEndTurn(0);
+          return;
+        }
+
+        actionsTaken += 1;
+        if (!isActiveBotTurn()) return;
+        const postActionDelayMs =
+          plannedAction.skillSlot === 'ultimate' ? this.randomScaledDelay(1800, 2200) : 0;
+        planNextStep(postActionDelayMs);
+      });
+    };
+
+    planNextStep(initialDelayMs);
   }
 
   private scheduleAutoEndTurn(matchId: string, side: PlayerSide): void {
@@ -971,6 +1099,7 @@ export class MatchManager {
       runtime.turnTimer = undefined;
     }
     this.clearAutoEndTurnTimer(matchId);
+    this.clearBotTimer(matchId);
     if (runtime.botAbort) {
       runtime.botAbort.abort();
       runtime.botAbort = undefined;

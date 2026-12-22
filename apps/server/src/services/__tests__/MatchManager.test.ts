@@ -9,6 +9,7 @@ import {
 } from '@manhwa-arena/shared';
 import {
   AFK_FORFEIT_TIMEOUT_THRESHOLD,
+  MATCH_INTRO_DELAY_MS,
   MatchManager,
   ROPE_PENALTY_TURN_DURATION_MS,
   resolveSharedArenaTheme,
@@ -308,7 +309,7 @@ describe('MatchManager', () => {
   it('uses a 30-second turn duration timer', async () => {
     vi.useFakeTimers();
     const onEvents = vi.fn();
-    const mm = new MatchManager({ onEvents });
+    const mm = new MatchManager({ onEvents }, undefined, { introDelayMs: 0 });
 
     expect(TURN_DURATION_SECONDS).toBe(30);
     expect(TURN_DURATION_MS).toBe(30_000);
@@ -599,5 +600,51 @@ describe('MatchManager', () => {
     expect(match.abandonedSide).toBe('p1');
     expect(match.state.winner).toBe('p2');
     mm.cleanupMatch(match.matchId);
+  });
+
+  it('delays bot turn 1 action until after introDelayMs plus natural think delay', async () => {
+    vi.useFakeTimers();
+    const onEvents = vi.fn();
+    const mm = new MatchManager({ onEvents }, undefined, {
+      introDelayMs: MATCH_INTRO_DELAY_MS,
+      botDelayScale: 1,
+    });
+
+    expect(MATCH_INTRO_DELAY_MS).toBe(2400);
+
+    const startTime = Date.now();
+    const stage5 = PVE_STAGES[4]!;
+    const { match } = mm.createPveMatch(
+      'sock_bot_intro',
+      'user_bot_intro',
+      [
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+        { characterId: 'ryu_hanbin', level: 1 },
+      ],
+      stage5,
+    );
+
+    // در مرحله ۵ برج چالش تیم ربات سریع‌تر است و نوبت ۱ را شروع می‌کند
+    expect(match.isBotMatch).toBe(true);
+    expect(match.state.activeSide).toBe(match.botSide);
+    expect(match.turnDeadline - startTime).toBe(TURN_DURATION_MS + MATCH_INTRO_DELAY_MS);
+
+    // قبل از پایان introDelayMs هیچ اکشنی نباید اجرا شود
+    await vi.advanceTimersByTimeAsync(MATCH_INTRO_DELAY_MS - 1);
+    expect(onEvents).not.toHaveBeenCalled();
+
+    // در طول حداقل مکث فکر کردن ابتدای نوبت ربات (1300ms) نیز نباید اکشنی اجرا شود
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(onEvents).not.toHaveBeenCalled();
+
+    // پس از سپری شدن introDelayMs و سقف مکث فکر کردن ربات (2400ms)، باید اولین اکشن اجرا شده باشد
+    await vi.advanceTimersByTimeAsync(1_300);
+    expect(onEvents).toHaveBeenCalled();
+    expect(match.actedInCurrentTurn || match.state.activeSide !== match.botSide).toBe(true);
+
+    // پاک‌سازی کامل تمام تایمرهای ربات و نوبت
+    mm.cleanupMatch(match.matchId);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
