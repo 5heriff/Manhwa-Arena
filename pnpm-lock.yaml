@@ -237,6 +237,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/estedad':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/lalezar':
         specifier: ^5.3.1
         version: 5.3.1
@@ -719,6 +722,9 @@ packages:
 
   '@fastify/rate-limit@11.3.0':
     resolution: {integrity: sha512-n+gmOdTRReRA+UGI/cPAvG4bW4FCDLofInXNkTX42/rkMPy/8ii8LsLWHUU1KC+jJRdBtOD9Zs+Js8168eS/4A==}
+
+  '@fontsource/estedad@5.3.1':
+    resolution: {integrity: sha512-p5wU4o0tjYUQw4aBuJDA4ExHClKXWbLgs2xfvIXnOg4ffSWInnfN4fEjmbw4oVxCmwCjFm6Jl6qx3Z1DdFCLCQ==}
 
   '@fontsource/lalezar@5.3.1':
     resolution: {integrity: sha512-Tlu6oqTWyOfZV4FmSZ28yxSDCv8hHR79liWRIP636Ev95MLHRMiAOXuheL2cN8UAgJfJv2qH8WBVVVPjoXwisA==}
@@ -2414,6 +2420,8 @@ snapshots:
       fastify-plugin: 6.0.1
       ip-address: 10.7.7
       toad-cache: 3.7.4
+
+  '@fontsource/estedad@5.3.1': {}
 
   '@fontsource/lalezar@5.3.1': {}
 

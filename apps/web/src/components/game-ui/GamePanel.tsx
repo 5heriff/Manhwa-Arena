@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react';
+import type { CSSProperties, MouseEventHandler, ReactNode } from 'react';
 
 export type GamePanelVariant = 'obsidian' | 'gold' | 'crimson' | 'arcane' | 'stone';
 
@@ -17,78 +17,54 @@ interface GamePanelProps {
 const VARIANT_PALETTE: Record<
   GamePanelVariant,
   {
-    bgTop: string;
-    bgMid: string;
-    bgBot: string;
-    frameLight: string;
-    frameMid: string;
-    frameDark: string;
-    innerGlow: string;
-    rivetFill: string;
-    outerShadow: string;
+    bg: string;
+    border: string;
+    topEdge: string;
+    accentLine: string;
+    rivetColor: string;
   }
 > = {
   obsidian: {
-    bgTop: '#191a2a',
-    bgMid: '#0f101b',
-    bgBot: '#090910',
-    frameLight: '#e3be76',
-    frameMid: '#9a7132',
-    frameDark: '#473112',
-    innerGlow: 'rgba(227, 190, 118, 0.22)',
-    rivetFill: '#d8b064',
-    outerShadow: 'none',
+    bg: 'linear-gradient(180deg, #141925 0%, #11151E 55%, #0D1018 100%)',
+    border: '#38445C',
+    topEdge: 'rgba(255, 255, 255, 0.08)',
+    accentLine: 'rgba(56, 68, 92, 0.45)',
+    rivetColor: '#647087',
   },
   gold: {
-    bgTop: '#2a1f10',
-    bgMid: '#18110b',
-    bgBot: '#0c0907',
-    frameLight: '#fde68a',
-    frameMid: '#d99b26',
-    frameDark: '#6b420b',
-    innerGlow: 'rgba(251, 191, 36, 0.34)',
-    rivetFill: '#fcd34d',
-    outerShadow: 'none',
+    bg: 'linear-gradient(180deg, #171820 0%, #12131A 60%, #0C0E14 100%)',
+    border: 'rgba(230, 168, 58, 0.55)',
+    topEdge: 'rgba(253, 230, 138, 0.22)',
+    accentLine: 'rgba(230, 168, 58, 0.25)',
+    rivetColor: '#E6A83A',
   },
   crimson: {
-    bgTop: '#2c1119',
-    bgMid: '#170a10',
-    bgBot: '#0b0508',
-    frameLight: '#f4a395',
-    frameMid: '#a8323e',
-    frameDark: '#4a1019',
-    innerGlow: 'rgba(244, 63, 94, 0.26)',
-    rivetFill: '#e87979',
-    outerShadow: 'none',
+    bg: 'linear-gradient(180deg, #1B1218 0%, #130D12 60%, #0C080C 100%)',
+    border: 'rgba(225, 29, 72, 0.5)',
+    topEdge: 'rgba(251, 113, 133, 0.16)',
+    accentLine: 'rgba(225, 29, 72, 0.24)',
+    rivetColor: '#E11D48',
   },
   arcane: {
-    bgTop: '#1e1435',
-    bgMid: '#110c21',
-    bgBot: '#080612',
-    frameLight: '#c4b5fd',
-    frameMid: '#7c53b8',
-    frameDark: '#361f5e',
-    innerGlow: 'rgba(167, 139, 250, 0.28)',
-    rivetFill: '#c4b5fd',
-    outerShadow: 'none',
+    bg: 'linear-gradient(180deg, #101A28 0%, #0C1521 60%, #091019 100%)',
+    border: 'rgba(56, 189, 248, 0.48)',
+    topEdge: 'rgba(186, 230, 253, 0.18)',
+    accentLine: 'rgba(56, 189, 248, 0.22)',
+    rivetColor: '#38BDF8',
   },
   stone: {
-    bgTop: '#1b1d29',
-    bgMid: '#12131d',
-    bgBot: '#0a0b12',
-    frameLight: '#9ca3b8',
-    frameMid: '#596075',
-    frameDark: '#262936',
-    innerGlow: 'rgba(148, 163, 184, 0.16)',
-    rivetFill: '#94a3b8',
-    outerShadow: 'none',
+    bg: 'linear-gradient(180deg, #181E2B 0%, #131823 60%, #0F131C 100%)',
+    border: '#262F42',
+    topEdge: 'rgba(255, 255, 255, 0.08)',
+    accentLine: 'rgba(56, 68, 92, 0.35)',
+    rivetColor: '#4B5770',
   },
 };
 
 const CHAMFER_PX: Record<'sm' | 'md' | 'lg', number> = {
-  sm: 8,
-  md: 13,
-  lg: 18,
+  sm: 6,
+  md: 10,
+  lg: 14,
 };
 
 export function GamePanel({
@@ -102,12 +78,11 @@ export function GamePanel({
   dir,
   onClick,
 }: GamePanelProps) {
-  const uid = useId().replace(/:/g, '');
   const pal = VARIANT_PALETTE[variant];
   const cut = CHAMFER_PX[chamfer];
+  const innerCut = Math.max(4, cut - 1);
 
   const clipPath = `polygon(${cut}px 0, calc(100% - ${cut}px) 0, 100% ${cut}px, 100% calc(100% - ${cut}px), calc(100% - ${cut}px) 100%, ${cut}px 100%, 0 calc(100% - ${cut}px), 0 ${cut}px)`;
-  const innerCut = Math.max(4, cut - 2);
   const innerClip = `polygon(${innerCut}px 0, calc(100% - ${innerCut}px) 0, 100% ${innerCut}px, 100% calc(100% - ${innerCut}px), calc(100% - ${innerCut}px) 100%, ${innerCut}px 100%, 0 calc(100% - ${innerCut}px), 0 ${innerCut}px)`;
 
   return (
@@ -117,78 +92,59 @@ export function GamePanel({
       className={['relative select-none', className].join(' ')}
       style={style}
     >
-      {/* قاب بیرونی حجاری‌شده با خط جوهر مشکی و لبه فلزی پخ‌خورده */}
+      {/* قاب معماری Obsidian/Steel با حاشیه مویی 1px */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           clipPath,
-          background: `linear-gradient(155deg, ${pal.frameLight} 0%, ${pal.frameMid} 38%, ${pal.frameDark} 74%, ${pal.frameMid} 100%)`,
-          padding: '2.5px',
+          backgroundColor: pal.border,
+          padding: '1px',
         }}
       >
         <div
           className="h-full w-full relative overflow-hidden"
           style={{
             clipPath: innerClip,
-            background: `linear-gradient(180deg, ${pal.bgTop} 0%, ${pal.bgMid} 52%, ${pal.bgBot} 100%)`,
-            boxShadow: `inset 0 1px 0 ${pal.innerGlow}, inset 0 -10px 24px rgba(0,0,0,0.75)`,
+            background: pal.bg,
+            boxShadow: `inset 0 1px 0 ${pal.topEdge}, inset 0 -1px 0 rgba(0,0,0,0.45)`,
           }}
         >
-          {/* بافت حکاکی سنگ ابسیدین + خطوط نور پخ‌شده */}
-          <svg
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full opacity-35 pointer-events-none"
-            preserveAspectRatio="none"
-            viewBox="0 0 200 120"
-          >
-            <defs>
-              <linearGradient id={`gp-sheen-${uid}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={pal.frameLight} stopOpacity="0.32" />
-                <stop offset="22%" stopColor={pal.frameLight} stopOpacity="0.04" />
-                <stop offset="100%" stopColor="#000000" stopOpacity="0.35" />
-              </linearGradient>
-              <pattern id={`gp-grain-${uid}`} width="24" height="24" patternUnits="userSpaceOnUse">
-                <path
-                  d="M0 12 L12 0 M12 24 L24 12"
-                  stroke="#ffffff"
-                  strokeOpacity="0.035"
-                  strokeWidth="0.7"
-                />
-                <circle cx="6" cy="18" r="0.6" fill="#ffffff" fillOpacity="0.06" />
-                <circle cx="19" cy="7" r="0.5" fill="#000000" fillOpacity="0.2" />
-              </pattern>
-            </defs>
-            <rect width="200" height="120" fill={`url(#gp-grain-${uid})`} />
-            <rect width="200" height="44" fill={`url(#gp-sheen-${uid})`} />
-          </svg>
-
-          {/* خط حاشیه ظریف داخلی */}
+          {/* خط ظریف روشنایی بالایی */}
+          <div
+            className="absolute inset-x-0 top-0 h-[1px] pointer-events-none"
+            style={{
+              background: `linear-gradient(90deg, transparent 0%, ${pal.topEdge} 18%, ${pal.topEdge} 82%, transparent 100%)`,
+            }}
+          />
+          {/* بافت مورب بسیار ظریف برای عمق صنعتی */}
+          <div className="absolute inset-0 surface-hatch opacity-40 pointer-events-none" />
+          {/* حاشیه فرعی بسیار کم‌رنگ داخلی */}
           <div
             className="absolute inset-[3px] pointer-events-none"
             style={{
               clipPath: innerClip,
-              border: `1px solid ${pal.innerGlow}`,
+              border: `1px solid ${pal.accentLine}`,
+              opacity: 0.45,
             }}
           />
         </div>
       </div>
 
-      {/* میخ‌پرچ‌های فلزی گوشه‌های قاب */}
+      {/* پین‌های هندسی ظریف در گوشه‌ها */}
       {rivets && (
         <>
-          {(['top-1.5 left-1.5', 'top-1.5 right-1.5', 'bottom-1.5 left-1.5', 'bottom-1.5 right-1.5'] as const).map(
+          {(['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'] as const).map(
             (pos) => (
-              <svg
+              <span
                 key={pos}
                 aria-hidden="true"
-                viewBox="0 0 10 10"
-                className={`pointer-events-none absolute ${pos} z-20 h-2 w-2`}
-              >
-                <circle cx="5" cy="5" r="4" fill="#07070d" />
-                <circle cx="5" cy="5" r="2.7" fill={pal.rivetFill} />
-                <circle cx="4" cy="4" r="1" fill="#ffffff" fillOpacity="0.75" />
-              </svg>
+                className={`pointer-events-none absolute ${pos} z-20 h-[4px] w-[4px] rotate-45 opacity-75`}
+                style={{
+                  backgroundColor: pal.rivetColor,
+                  boxShadow: '0 0 0 1px #090B10',
+                }}
+              />
             ),
           )}
         </>

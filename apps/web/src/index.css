@@ -7,15 +7,44 @@
 }
 
 @theme inline {
-  --font-sans: 'Vazirmatn FD', 'Vazirmatn', system-ui, -apple-system, sans-serif;
-  --font-display: 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif;
+  --font-sans: 'Estedad', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-display: 'Lalezar', sans-serif;
 }
 
 :root {
-  --font-sans: 'Vazirmatn FD', 'Vazirmatn', system-ui, -apple-system, sans-serif;
-  --font-display: 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif;
-  --color-text-primary: #F1F5F9;
-  --color-text-secondary: #94A3B8;
+  /* تایپوگرافی — برای جایگزینی با فونت تجاری (مثلاً یکان‌بخ یا پیدا) کافی است همین دو خط تغییر کنند */
+  --font-display: 'Lalezar', sans-serif;
+  --font-ui: 'Estedad', 'Vazirmatn', system-ui, sans-serif;
+  --font-sans: var(--font-ui);
+
+  /* ۶۰٪ پایه خنثی (Obsidian & Sumi-Ink) */
+  --bg-void: #090B10;
+  --bg-panel: #11151E;
+  --bg-card: #181E2B;
+  --border-hairline: #262F42;
+  --border-steel: #38445C;
+
+  /* ۳۰٪ متن و فلز (Bone Ivory & Cold Steel) */
+  --text-primary: #F1EFEA;
+  --text-secondary: #96A0B5;
+  --text-muted: #647087;
+
+  /* ۷٪ رنگ اکشن اصلی (Forged Brass / Ember Gold) */
+  --accent-brass: #E6A83A;
+  --accent-brass-deep: #B86D14;
+  --accent-brass-hi: #FDE68A;
+
+  /* ۳٪ رنگ تاکتیکی «سیستم مانهوا» (System Cyan) */
+  --accent-system: #38BDF8;
+  --accent-system-glow: rgba(56, 189, 248, 0.25);
+
+  /* رنگ‌های معنایی خالص */
+  --accent-online: #10B981;
+  --accent-danger: #E11D48;
+
+  /* سازگاری با توکن‌های قبلی */
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
 }
 
 @layer base {
@@ -25,15 +54,15 @@
   input,
   select,
   textarea {
-    font-family: 'Vazirmatn FD', 'Vazirmatn', sans-serif;
+    font-family: var(--font-ui);
   }
 
   html,
   body {
     direction: rtl;
-    background-color: #05050a;
-    color: #F1F5F9;
-    line-height: 1.6;
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    line-height: 1.55;
     font-weight: 400;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
@@ -41,19 +70,20 @@
 
   .font-display {
     font-family: var(--font-display);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    line-height: 1.25;
+    font-weight: 400;
+    letter-spacing: 0.015em;
+    line-height: 1.15;
+    text-shadow: 0 2px 0 #07080d;
   }
 
   .latin-code {
-    font-family: ui-monospace, 'Vazirmatn', monospace;
+    font-family: ui-monospace, 'Estedad', monospace;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
   .text-muted-ui {
-    color: #94A3B8;
+    color: var(--text-muted);
   }
 
   .num-live {
@@ -66,10 +96,10 @@
     user-select: none;
   }
 
-  /* اسکرول‌بار سفارشی باریک و تیره-طلایی برای حذف کامل اسکرول سفید پیش‌فرض ویندوز */
+  /* اسکرول‌بار سفارشی باریک فولادی-برنجی */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(196, 152, 74, 0.48) rgba(8, 9, 18, 0.55);
+    scrollbar-color: rgba(56, 68, 92, 0.85) rgba(9, 11, 16, 0.72);
   }
 
   *::-webkit-scrollbar {
@@ -78,46 +108,101 @@
   }
 
   *::-webkit-scrollbar-track {
-    background: rgba(8, 9, 18, 0.6);
+    background: rgba(9, 11, 16, 0.72);
     border-radius: 999px;
   }
 
   *::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, rgba(217, 175, 92, 0.72), rgba(140, 100, 42, 0.72));
+    background: linear-gradient(180deg, #38445C, #262F42);
     border-radius: 999px;
-    border: 1px solid rgba(8, 9, 18, 0.65);
+    border: 1px solid rgba(9, 11, 16, 0.75);
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, rgba(245, 208, 120, 0.9), rgba(176, 128, 52, 0.9));
+    background: linear-gradient(180deg, #E6A83A, #B86D14);
   }
 
   *::-webkit-scrollbar-corner {
-    background: rgba(8, 9, 18, 0.6);
+    background: rgba(9, 11, 16, 0.72);
   }
 }
 
-/* ===== اعداد و تیترهای شفاف و خوانا با فونت Vazirmatn FD ===== */
+/* ===== اعداد و تیترهای شفاف و خوانا (بدون استروک ضخیم و بلور گل‌آلود) ===== */
 .game-num {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 0 rgba(7, 8, 13, 0.75);
 }
 
 .game-num-lg {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 rgba(7, 8, 13, 0.85);
 }
 
 .game-title-stroke {
   font-weight: 700;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 0 rgba(7, 8, 13, 0.82);
+}
+
+/* بافت مورب ظریف CSS خالص (فوق‌سبک) برای جایگاه‌های خالی و هدرهای کنسولی */
+.surface-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(241, 239, 234, 0.028) 0px,
+    rgba(241, 239, 234, 0.028) 1px,
+    transparent 1px,
+    transparent 9px
+  );
+}
+
+/* انیمیشن درخشش آرام برنجی (GPU-only) برای دکمه اصلی «نبرد!» */
+@keyframes brass-sheen-sweep {
+  0%, 62% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  86% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0.55;
+  }
+  92%, 100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.brass-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.brass-sheen::after {
+  content: '';
+  position: absolute;
+  inset-block: -20%;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(253, 230, 138, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-24deg);
+  animation: brass-sheen-sweep 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 /* کنتراست بالای آیکون‌های داخل دکمه‌های رنگی */
 .game-btn-colored-content .game-icon {
-  color: #FFFFFF;
+  color: inherit;
 }
 
 /* ===== حذف اسکرول‌بار زشت مرورگر و جایگزینی با اسکرول‌بار ظریف بازی ===== */

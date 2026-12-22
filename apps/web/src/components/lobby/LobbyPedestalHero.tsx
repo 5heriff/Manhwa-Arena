@@ -1,6 +1,7 @@
 import {
   CHARACTER_BY_ID,
   FACTION_BY_ID,
+  type RarityId,
   type UserCharacterDTO,
 } from '@manhwa-arena/shared';
 import { getCharacterStandUrl } from '../../utils/assets';
@@ -16,6 +17,13 @@ interface LobbyPedestalHeroProps {
   onClick: () => void;
 }
 
+const RARITY_BORDER: Record<RarityId, string> = {
+  common: '#4B5770',
+  rare: '#38BDF8',
+  epic: '#A78BFA',
+  legendary: '#E6A83A',
+};
+
 export function LobbyPedestalHero({
   characterId,
   userChar,
@@ -28,37 +36,30 @@ export function LobbyPedestalHero({
 
   const factionVis = FACTION_VISUALS[def.faction];
   const factionDef = FACTION_BY_ID.get(def.faction);
-  const ringColor = synergyActive ? factionVis.vfxPrimary : '#c89843';
+  const rarityBorder = RARITY_BORDER[def.rarity] ?? '#38445C';
+  const ringColor = synergyActive ? '#38BDF8' : '#38445C';
 
   return (
     <button
       type="button"
       onClick={onClick}
       className={[
-        'group relative flex flex-col items-center justify-end cursor-pointer select-none transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98]',
-        isCenter ? 'w-[220px] -mt-5 z-20' : 'w-[190px] mt-3 z-10',
+        'group relative flex flex-col items-center justify-end cursor-pointer select-none transition-transform duration-150 hover:scale-[1.025] active:scale-[0.985] focus:outline-none',
+        isCenter ? 'w-[228px] -mt-6 z-20' : 'w-[194px] mt-2 z-10',
       ].join(' ')}
     >
-      {/* فیگور قدی قهرمان روی سکوی باز */}
+      {/* فیگور قدی قهرمان روی سکوی معماری‌شده */}
       <div
         className={[
           'relative w-full flex items-end justify-center',
-          isCenter ? 'h-[268px]' : 'h-[234px]',
+          isCenter ? 'h-[288px]' : 'h-[246px]',
         ].join(' ')}
       >
-        {/* هاله عمودی ظریف پشت قهرمان */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 w-[135px] h-[165px] rounded-full blur-[34px] opacity-38 transition-opacity group-hover:opacity-60"
-          style={{ background: ringColor }}
-        />
-
-        {/* تصویر قدی با انیمیشن تنفس */}
+        {/* تصویر قدی با انیمیشن تنفس نرم (بدون filter: drop-shadow سنگین) */}
         <div
           className="relative z-10 h-full w-full flex items-end justify-center animate-idle-breath"
           style={{
             animationDelay: isCenter ? '0s' : '0.6s',
-            filter: 'drop-shadow(0 12px 18px rgba(0,0,0,0.75))',
           }}
         >
           <SmartImage
@@ -67,113 +68,101 @@ export function LobbyPedestalHero({
             className="h-full w-full object-contain object-bottom pointer-events-none"
             fallback={
               <div className="flex flex-col items-center justify-center h-[160px] w-[110px] mb-4">
-                <GameIcon name={factionVis.icon} className="h-14 w-14 opacity-40" />
+                <GameIcon name={factionVis.icon} className="h-14 w-14 text-[#647087] opacity-50" />
               </div>
             }
           />
         </div>
 
-        {/* بج ارتقا بالای سر قهرمان */}
+        {/* نشانگر ارتقا — مینیمال و خوانا */}
         {userChar.canUpgrade && (
           <span
-            className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-2.5 py-0.5 text-[10px] font-black text-neutral-950 animate-bounce"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold text-[#052016] bg-[#10B981] border border-[#6EE7B7]/80"
             style={{
-              clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%)',
-              background: 'linear-gradient(180deg, #6ee7b7, #10b981)',
-              filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.9))',
+              clipPath: 'polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%)',
             }}
           >
-            ارتقا ↑
+            <GameIcon name="arrow_up" className="h-3 w-3 text-[#052016]" />
+            <span>ارتقا</span>
           </span>
         )}
       </div>
 
-      {/* سکوی سنگی جادویی + حلقه هاله سینرژی زیر پای کاراکتر */}
-      <div className="relative -mt-6 w-full flex flex-col items-center pointer-events-none">
-        <svg
-          viewBox="0 0 220 74"
-          className="w-full h-[64px] overflow-visible"
-          aria-hidden="true"
+      {/* سکوی سنگی-فولادی تمیز (Pure CSS، صفر SVG و صفر drop-shadow) */}
+      <div className="relative -mt-4 w-full flex flex-col items-center pointer-events-none">
+        {/* صفحه بالایی سکو */}
+        <div
+          className="relative flex items-center justify-center"
+          style={{
+            width: isCenter ? '190px' : '164px',
+            height: isCenter ? '38px' : '32px',
+            borderRadius: '50%',
+            background: 'radial-gradient(ellipse at 50% 42%, #242C3D 0%, #141925 66%, #0B0E15 100%)',
+            border: `1.5px solid ${synergyActive ? 'rgba(56, 189, 248, 0.72)' : '#38445C'}`,
+            boxShadow: synergyActive
+              ? '0 0 18px rgba(56, 189, 248, 0.22), 0 10px 22px rgba(0, 0, 0, 0.72)'
+              : '0 10px 20px rgba(0, 0, 0, 0.72)',
+          }}
         >
-          <defs>
-            <radialGradient id={`ped-top-${characterId}`} cx="50%" cy="42%" r="55%">
-              <stop offset="0%" stopColor="#353147" />
-              <stop offset="68%" stopColor="#1b1826" />
-              <stop offset="100%" stopColor="#0b0a12" />
-            </radialGradient>
-            <linearGradient id={`ped-side-${characterId}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#0a0910" />
-              <stop offset="30%" stopColor="#2c2420" />
-              <stop offset="60%" stopColor="#19151d" />
-              <stop offset="100%" stopColor="#08070d" />
-            </linearGradient>
-          </defs>
-
-          {/* سایه نرم روی زمین لابی */}
-          <ellipse cx="110" cy="54" rx="94" ry="18" fill="#000000" fillOpacity="0.62" />
-
-          {/* بدنه سنگی سکو */}
-          <path
-            d="M28 32 L28 46 C28 58 65 66 110 66 C155 66 192 58 192 46 L192 32 Z"
-            fill={`url(#ped-side-${characterId})`}
-            stroke="#07070d"
-            strokeWidth="2.4"
-          />
-
-          {/* سطح بالایی سکو */}
-          <ellipse
-            cx="110"
-            cy="32"
-            rx="82"
-            ry="20"
-            fill={`url(#ped-top-${characterId})`}
-            stroke={synergyActive ? ringColor : '#b4873a'}
-            strokeWidth="2.5"
-          />
-
-          {/* حلقه هاله جادویی سینرژی */}
-          <ellipse
-            cx="110"
-            cy="32"
-            rx="68"
-            ry="14.5"
-            fill="none"
-            stroke={ringColor}
-            strokeWidth={synergyActive ? '2.4' : '1.4'}
-            strokeDasharray={synergyActive ? '10 6' : '6 8'}
-            className={synergyActive ? 'animate-pedestal-pulse' : 'opacity-55'}
+          {/* حلقه داخلی تاکتیکی سکو */}
+          <div
+            className={synergyActive ? 'animate-pedestal-pulse' : 'opacity-45'}
             style={{
-              filter: synergyActive ? `drop-shadow(0 0 8px ${ringColor})` : undefined,
+              width: '78%',
+              height: '66%',
+              borderRadius: '50%',
+              border: `1px ${synergyActive ? 'solid' : 'dashed'} ${ringColor}`,
             }}
           />
+          {/* سایه تماس زیر پای قهرمان */}
+          <div
+            aria-hidden="true"
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{
+              width: '54%',
+              height: '46%',
+              background: 'radial-gradient(ellipse, rgba(0,0,0,0.78) 0%, transparent 72%)',
+            }}
+          />
+        </div>
 
-          {/* سایه تماس زیر کفش */}
-          <ellipse cx="110" cy="31" rx="44" ry="8" fill="#000000" fillOpacity="0.72" />
-        </svg>
-
-        {/* بج لول و نام قهرمان به شکل تمیز زیر پای سکو */}
+        {/* بدنه عمودی کوتاه زیر لبه سکو */}
         <div
-          className="-mt-4 relative z-20 flex items-center gap-1.5 px-3 py-1"
+          aria-hidden="true"
+          className="-mt-[14px] -z-10"
           style={{
-            clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%)',
-            background: 'linear-gradient(180deg, #241f31 0%, #0d0c16 100%)',
-            filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.92))',
-            borderBottom: `2px solid ${synergyActive ? ringColor : '#b4873a'}`,
+            width: isCenter ? '186px' : '160px',
+            height: '18px',
+            borderRadius: '0 0 50% 50% / 0 0 100% 100%',
+            background: 'linear-gradient(90deg, #080A0F 0%, #1C2332 32%, #131823 68%, #080A0F 100%)',
+            borderBottom: '1px solid #262F42',
+          }}
+        />
+
+        {/* پلیت نام و سطح خوانا با حاشیه دقیق کمیابی */}
+        <div
+          className="-mt-2.5 relative z-20 flex items-center gap-2 px-2.5 py-1 bg-[#0E121B]/95 border border-[#262F42] transition-colors group-hover:bg-[#141A27]"
+          style={{
+            clipPath: 'polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)',
+            borderBottomWidth: '2px',
+            borderBottomColor: rarityBorder,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
           }}
         >
           <span
-            className="h-5 w-5 rounded-full flex items-center justify-center text-[9.5px] game-num text-amber-100 border border-[#07070d]"
+            className="h-[20px] min-w-[20px] px-1 flex items-center justify-center text-[10px] game-num text-[#F1EFEA] bg-[#181E2B] border"
             style={{
-              background: 'linear-gradient(155deg, #fbbf24 0%, #92400e 100%)',
+              borderColor: rarityBorder,
+              clipPath: 'polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px)',
             }}
           >
             {userChar.level}
           </span>
-          <div className="text-right leading-none">
-            <div className="text-[10.5px] font-black text-amber-50 whitespace-nowrap game-title-stroke">
+          <div className="text-right leading-none min-w-0">
+            <div className="text-[11px] font-bold text-[#F1EFEA] whitespace-nowrap group-hover:text-[#FDE68A] transition-colors">
               {def.nameFa}
             </div>
-            <div className="text-[8px] font-bold text-neutral-300 whitespace-nowrap mt-[1px]">
+            <div className="text-[8.5px] font-medium text-[#96A0B5] whitespace-nowrap mt-[2px]">
               {factionDef?.nameFa}
             </div>
           </div>

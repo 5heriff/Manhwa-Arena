@@ -277,7 +277,7 @@ export function GameIcon({ name, className = 'h-4 w-4' }: GameIconProps) {
     <Icon
       weight={weight}
       aria-hidden="true"
-      className={`game-icon inline-block shrink-0 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)] ${hasExplicitColor ? '' : colorClass} ${className}`}
+      className={`game-icon inline-block shrink-0 ${hasExplicitColor ? '' : colorClass} ${className}`}
     />
   );
 }
