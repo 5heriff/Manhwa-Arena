@@ -19,7 +19,7 @@ export function UltimatePanel({ panel }: UltimatePanelProps) {
   return (
     <div
       dir="ltr"
-      className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/82 backdrop-blur-[3px] animate-ult-banner"
+      className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/88 animate-ult-banner"
     >
       {/* خطوط سرعت تمام‌صفحه پس‌زمینه هم‌رنگ جناح */}
       <div
@@ -137,7 +137,7 @@ export function UltimatePanel({ panel }: UltimatePanelProps) {
         >
           <div className="flex flex-col items-start gap-1">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[11px] font-black backdrop-blur-xs ${factionVisual.ultBadgeClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[11px] font-black ${factionVisual.ultBadgeClass}`}
             >
               <GameIcon name="lightning" className="h-3.5 w-3.5" />
               <span>بیداری اولتیمیت • {factionDef?.nameFa}</span>

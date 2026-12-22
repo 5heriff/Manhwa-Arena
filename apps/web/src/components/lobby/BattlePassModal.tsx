@@ -1,8 +1,10 @@
 import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type { SeasonPassRewardDef, SeasonPassRewardStatus } from '@manhwa-arena/shared';
 import { useRetentionStore } from '../../store/retentionStore';
+import { getChestImageUrl } from '../../utils/assets';
 import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
+import { SmartImage } from '../common/SmartImage';
 import { ConsolePageShell, GameButton, GameIcon } from '../game-ui';
 
 interface BattlePassModalProps {
@@ -13,6 +15,13 @@ const CARD_CLIP =
   'polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px)';
 const HEX_CLIP =
   'polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)';
+
+const CHEST_ICON_TO_TYPE: Record<string, string> = {
+  chest_silver: 'silver',
+  chest_gold: 'gold',
+  chest_epic: 'epic',
+  chest_legendary: 'legendary',
+};
 
 const RewardCard = memo(function RewardCard({
   reward,
@@ -32,22 +41,25 @@ const RewardCard = memo(function RewardCard({
   const lockedByPremium = isPremiumTrack && !isPremiumOwned;
   const canClaim = status === 'claimable';
   const isClaimed = status === 'claimed';
+  const chestType = reward.chestType ?? CHEST_ICON_TO_TYPE[reward.icon] ?? null;
 
   const borderColor = canClaim
     ? isPremiumTrack
-      ? '#E6A83A'
-      : '#10B981'
+      ? '#FDE68A'
+      : '#34D399'
     : isClaimed
-      ? 'rgba(16, 185, 129, 0.35)'
+      ? 'rgba(16, 185, 129, 0.42)'
       : isPremiumTrack
-        ? 'rgba(230, 168, 58, 0.45)'
-        : '#38445C';
+        ? 'rgba(230, 168, 58, 0.52)'
+        : 'rgba(56, 189, 248, 0.30)';
 
-  const bgColor = canClaim
-    ? isPremiumTrack
-      ? '#1E1A11'
-      : '#0E1F19'
-    : '#11151E';
+  const innerBg = isPremiumTrack
+    ? canClaim
+      ? 'radial-gradient(ellipse 80% 52% at 50% 0%, rgba(230, 168, 58, 0.42) 0%, transparent 72%), linear-gradient(180deg, rgba(72, 50, 18, 0.96) 0%, rgba(24, 18, 12, 0.98) 100%)'
+      : 'radial-gradient(ellipse 75% 48% at 50% 0%, rgba(230, 168, 58, 0.24) 0%, transparent 70%), linear-gradient(180deg, rgba(56, 40, 16, 0.92) 0%, rgba(20, 16, 12, 0.96) 100%)'
+    : canClaim
+      ? 'radial-gradient(ellipse 80% 52% at 50% 0%, rgba(16, 185, 129, 0.36) 0%, transparent 72%), linear-gradient(180deg, rgba(20, 48, 42, 0.94) 0%, rgba(11, 20, 22, 0.97) 100%)'
+      : 'radial-gradient(ellipse 75% 48% at 50% 0%, rgba(56, 189, 248, 0.18) 0%, transparent 70%), linear-gradient(180deg, rgba(25, 34, 52, 0.92) 0%, rgba(13, 17, 27, 0.96) 100%)';
 
   return (
     <button
@@ -59,56 +71,94 @@ const RewardCard = memo(function RewardCard({
         onClaim();
       }}
       className={[
-        'relative w-[114px] h-[142px] p-[1px] shrink-0 transition-transform duration-150',
+        'relative w-[116px] h-[146px] p-[1px] shrink-0 transition-transform duration-150',
         canClaim
           ? 'cursor-pointer hover:-translate-y-0.5 active:translate-y-[1px]'
           : isClaimed
-            ? 'opacity-70 cursor-default'
+            ? 'opacity-78 cursor-default'
             : 'cursor-default',
       ].join(' ')}
-      style={{ clipPath: CARD_CLIP, backgroundColor: borderColor }}
+      style={{
+        clipPath: CARD_CLIP,
+        backgroundColor: borderColor,
+        boxShadow: canClaim
+          ? isPremiumTrack
+            ? '0 0 18px rgba(230, 168, 58, 0.28)'
+            : '0 0 16px rgba(16, 185, 129, 0.24)'
+          : '0 6px 14px rgba(0, 0, 0, 0.32)',
+      }}
     >
       <div
         className="relative w-full h-full p-2 flex flex-col items-center justify-between text-center overflow-hidden"
-        style={{ clipPath: CARD_CLIP, backgroundColor: bgColor }}
+        style={{ clipPath: CARD_CLIP, background: innerBg }}
       >
+        {/* نشان تاج ظریف برای ردیف طلایی */}
+        {isPremiumTrack && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1.5 right-1.5 z-10 flex items-center justify-center opacity-80"
+          >
+            <GameIcon name="crown" className="h-3 w-3 text-[#E6A83A]" />
+          </span>
+        )}
+
         {/* نشان وضعیت بالا */}
         {lockedByPremium && (
           <span
             title="نیازمند گذرنامه طلایی"
-            className="absolute top-1.5 left-1.5 z-10 h-5 w-5 bg-[#090B10] border border-[#E6A83A]/45 flex items-center justify-center"
+            className="absolute top-1.5 left-1.5 z-10 h-5 w-5 bg-[#090B10]/90 border border-[#E6A83A]/55 flex items-center justify-center"
           >
             <GameIcon name="lock" className="h-3 w-3 text-[#E6A83A]" />
           </span>
         )}
         {isClaimed && (
-          <span className="absolute top-1.5 right-1.5 z-10 h-4 w-4 bg-[#10B981] text-[#052016] flex items-center justify-center">
+          <span className="absolute top-1.5 right-1.5 z-20 h-4 w-4 bg-[#10B981] text-[#052016] flex items-center justify-center">
             <GameIcon name="check" className="h-3 w-3 text-[#052016]" />
           </span>
         )}
         {canClaim && (
-          <span className="absolute top-2 right-2 z-10 h-2 w-2 rotate-45 bg-[#E11D48]" />
+          <span className="absolute top-2 left-2 z-10 h-2 w-2 rotate-45 bg-[#E11D48]" />
         )}
 
+        {/* تصویر واقعی صندوقچه یا آیکون پاداش */}
         <div
           className={[
-            'mt-3 h-12 w-12 bg-[#181E2B] border flex items-center justify-center',
-            canClaim
-              ? isPremiumTrack
-                ? 'border-[#E6A83A]'
-                : 'border-[#10B981]'
-              : isPremiumTrack
-                ? 'border-[#E6A83A]/40'
-                : 'border-[#262F42]',
+            'mt-3 h-14 w-14 flex items-center justify-center relative shrink-0',
+            chestType
+              ? 'border border-transparent'
+              : canClaim
+                ? isPremiumTrack
+                  ? 'bg-[#1D160B]/90 border border-[#E6A83A]'
+                  : 'bg-[#0C211B]/90 border border-[#10B981]'
+                : isPremiumTrack
+                  ? 'bg-[#1F170D]/80 border border-[#E6A83A]/45'
+                  : 'bg-[#141D2E]/85 border border-[#38BDF8]/28',
           ].join(' ')}
         >
-          <GameIcon
-            name={reward.icon}
-            className={[
-              'h-7 w-7',
-              isPremiumTrack && !isClaimed ? 'text-[#E6A83A]' : '',
-            ].join(' ')}
-          />
+          {chestType ? (
+            <SmartImage
+              src={getChestImageUrl(chestType)}
+              alt={reward.labelFa}
+              className="h-12 w-12 object-contain"
+              fallback={
+                <GameIcon
+                  name={reward.icon}
+                  className={[
+                    'h-8 w-8',
+                    isPremiumTrack && !isClaimed ? 'text-[#E6A83A]' : '',
+                  ].join(' ')}
+                />
+              }
+            />
+          ) : (
+            <GameIcon
+              name={reward.icon}
+              className={[
+                'h-7 w-7',
+                isPremiumTrack && !isClaimed ? 'text-[#E6A83A]' : '',
+              ].join(' ')}
+            />
+          )}
         </div>
 
         <span className="text-[10px] font-bold text-[#F1EFEA] leading-snug line-clamp-2 px-0.5">
@@ -125,8 +175,8 @@ const RewardCard = memo(function RewardCard({
               : isClaimed
                 ? 'bg-[#091F18] border-[#10B981]/35 text-[#10B981]'
                 : lockedByPremium
-                  ? 'bg-[#181510] border-[#E6A83A]/30 text-[#E6A83A]'
-                  : 'bg-[#0D111A] border-[#262F42] text-[#647087]',
+                  ? 'bg-[#1C150C]/90 border-[#E6A83A]/35 text-[#E6A83A]'
+                  : 'bg-[#0D1320]/90 border-[#26324A] text-[#7B8AA5]',
           ].join(' ')}
         >
           {canClaim
@@ -270,9 +320,11 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
       title={battlePass?.seasonNameFa ?? 'گذرنامه فصل'}
       ghostTitle="گذرنامه"
       icon={<GameIcon name="crown" className="h-5 w-5 text-[#E6A83A]" />}
+      mood="pass"
+      backdropHeroId="sung_jinwoo"
       subtitle={
         battlePass ? (
-          <span className="px-2 py-0.5 bg-[#181E2B] border border-[#E6A83A]/45 text-[10px] font-bold text-[#FDE68A] game-num">
+          <span className="px-2 py-0.5 bg-[#2A1F0E] border border-[#E6A83A]/55 text-[10px] font-bold text-[#FDE68A] game-num">
             سطح {formatFaNumber(battlePass.currentTier)}/{formatFaNumber(battlePass.maxTier)}
           </span>
         ) : undefined
@@ -281,16 +333,26 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
       onClose={onClose}
       contentClassName="p-4 gap-3"
     >
-      {/* نوار پیشرفت XP فصل + دکمه فعال‌سازی گذرنامه طلایی */}
-      <div className="shrink-0 bg-[#11151E] border border-[#262F42] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      {/* نوار پیشرفت امتیاز فصل + دکمه فعال‌سازی گذرنامه طلایی */}
+      <div
+        className="shrink-0 game-card-surface system-corners border border-[#E6A83A]/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+        style={{
+          ['--corner-color' as string]: 'rgba(230, 168, 58, 0.65)',
+          background:
+            'radial-gradient(ellipse 46% 150% at 88% 50%, rgba(230, 168, 58, 0.20) 0%, transparent 66%), radial-gradient(ellipse 42% 140% at 15% 50%, rgba(29, 78, 216, 0.16) 0%, transparent 68%), linear-gradient(180deg, rgba(24, 24, 30, 0.94) 0%, rgba(12, 15, 24, 0.97) 100%)',
+        }}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="h-10 w-10 shrink-0 flex items-center justify-center p-[1px]"
-            style={{ clipPath: HEX_CLIP, backgroundColor: '#E6A83A' }}
+            className="h-11 w-11 shrink-0 flex items-center justify-center p-[1.5px]"
+            style={{ clipPath: HEX_CLIP, background: 'linear-gradient(180deg, #FDE68A 0%, #B86D14 100%)' }}
           >
             <div
-              className="w-full h-full flex items-center justify-center bg-[#1E1A11]"
-              style={{ clipPath: HEX_CLIP }}
+              className="w-full h-full flex items-center justify-center"
+              style={{
+                clipPath: HEX_CLIP,
+                background: 'linear-gradient(180deg, #3A2A10 0%, #17120A 100%)',
+              }}
             >
               <span className="game-num text-sm text-[#FDE68A]">
                 {formatFaNumber(battlePass?.currentTier ?? 1)}
@@ -302,15 +364,18 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
             <div className="flex items-center gap-2 text-[11px] font-bold text-[#F1EFEA]">
               <span>پیشرفت سطح فعلی</span>
               {battlePass && (
-                <span className="text-[10px] game-num text-[#E6A83A]">
+                <span className="text-[10px] game-num text-[#FDE68A]">
                   {formatFaNumber(battlePass.xpIntoCurrentTier)} / {formatFaNumber(battlePass.xpPerTier)} امتیاز فصل
                 </span>
               )}
             </div>
-            <div className="w-[260px] h-2 bg-[#090B10] border border-[#262F42] overflow-hidden">
+            <div className="w-[270px] h-2.5 bg-[#090B10] border border-[#E6A83A]/35 overflow-hidden">
               <div
-                className="h-full bg-[#E6A83A] transition-[width] duration-300"
-                style={{ width: `${tierPercent}%` }}
+                className="h-full transition-[width] duration-300"
+                style={{
+                  width: `${tierPercent}%`,
+                  background: 'linear-gradient(90deg, #B86D14 0%, #E6A83A 58%, #FDE68A 100%)',
+                }}
               />
             </div>
           </div>
@@ -391,42 +456,56 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
       ) : (
         <div className="flex-1 min-h-0 flex items-stretch gap-2.5 overflow-hidden">
           {/* ستون برچسب ردیف‌ها */}
-          <div className="shrink-0 w-[92px] flex flex-col justify-between py-3 text-center">
+          <div className="shrink-0 w-[94px] flex flex-col justify-between py-3 text-center">
             <div
-              className="h-[142px] p-[1px]"
-              style={{ clipPath: CARD_CLIP, backgroundColor: 'rgba(230, 168, 58, 0.55)' }}
+              className="h-[146px] p-[1px]"
+              style={{ clipPath: CARD_CLIP, backgroundColor: 'rgba(230, 168, 58, 0.72)' }}
             >
               <div
-                className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-[#191610] px-1"
-                style={{ clipPath: CARD_CLIP }}
+                className="w-full h-full flex flex-col items-center justify-center gap-1.5 px-1"
+                style={{
+                  clipPath: CARD_CLIP,
+                  background:
+                    'radial-gradient(ellipse 80% 55% at 50% 10%, rgba(230, 168, 58, 0.28) 0%, transparent 72%), linear-gradient(180deg, rgba(56, 40, 16, 0.94) 0%, rgba(20, 16, 12, 0.98) 100%)',
+                }}
               >
-                <GameIcon name="crown" className="h-6 w-6 text-[#E6A83A]" />
-                <span className="text-[11px] font-bold text-[#FDE68A]">طلایی</span>
-                <span className="text-[9px] text-[#96A0B5]">ویژه فصل</span>
+                <GameIcon name="crown" className="h-7 w-7 text-[#FDE68A]" />
+                <span className="text-[11.5px] font-bold text-[#FDE68A]">طلایی</span>
+                <span className="text-[9.5px] text-[#D6BA82]">ویژه فصل</span>
               </div>
             </div>
 
             <div className="h-[44px] flex items-center justify-center">
-              <span className="text-[10px] font-bold text-[#96A0B5]">سطح</span>
+              <span className="text-[10.5px] font-bold text-[#96A0B5]">سطح</span>
             </div>
 
             <div
-              className="h-[142px] p-[1px]"
-              style={{ clipPath: CARD_CLIP, backgroundColor: '#38445C' }}
+              className="h-[146px] p-[1px]"
+              style={{ clipPath: CARD_CLIP, backgroundColor: 'rgba(56, 189, 248, 0.36)' }}
             >
               <div
-                className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-[#11151E] px-1"
-                style={{ clipPath: CARD_CLIP }}
+                className="w-full h-full flex flex-col items-center justify-center gap-1.5 px-1"
+                style={{
+                  clipPath: CARD_CLIP,
+                  background:
+                    'radial-gradient(ellipse 80% 55% at 50% 10%, rgba(56, 189, 248, 0.18) 0%, transparent 72%), linear-gradient(180deg, rgba(25, 34, 52, 0.94) 0%, rgba(13, 17, 27, 0.98) 100%)',
+                }}
               >
-                <GameIcon name="gift" className="h-6 w-6 text-[#96A0B5]" />
-                <span className="text-[11px] font-bold text-[#F1EFEA]">رایگان</span>
-                <span className="text-[9px] text-[#647087]">برای همه</span>
+                <GameIcon name="gift" className="h-6 w-6 text-[#7DD3FC]" />
+                <span className="text-[11.5px] font-bold text-[#F1EFEA]">رایگان</span>
+                <span className="text-[9.5px] text-[#7D91B0]">برای همه</span>
               </div>
             </div>
           </div>
 
           {/* ریل افقی پله‌ها + فلش‌های ناوبری */}
-          <div className="relative flex-1 min-w-0 flex items-center bg-[#0D111A] border border-[#262F42] overflow-hidden">
+          <div
+            className="relative flex-1 min-w-0 flex items-center border border-[#2B354B] overflow-hidden game-card-surface"
+            style={{
+              background:
+                'radial-gradient(ellipse 40% 90% at 88% 18%, rgba(230, 168, 58, 0.10) 0%, transparent 68%), radial-gradient(ellipse 40% 90% at 14% 82%, rgba(29, 78, 216, 0.12) 0%, transparent 68%), linear-gradient(180deg, rgba(13, 17, 26, 0.92) 0%, rgba(9, 12, 20, 0.95) 100%)',
+            }}
+          >
             <button
               type="button"
               aria-label="مشاهده سطوح قبلی"

@@ -204,6 +204,7 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
       title="لیگ و رده‌بندی برتر"
       ghostTitle="لیگ"
       icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
+      mood="league"
       headerLeft={tabSwitcher}
       onClose={onClose}
       contentClassName="p-4 gap-3"

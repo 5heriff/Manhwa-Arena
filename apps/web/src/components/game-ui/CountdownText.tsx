@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { toFaDigits } from '../../utils/format';
 
 export interface CountdownTextProps {
   targetIso?: string | null;
@@ -14,7 +15,7 @@ function formatHms(targetIso: string, nowMs: number): string {
   const h = Math.floor(diffSec / 3600);
   const m = Math.floor((diffSec % 3600) / 60);
   const s = diffSec % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return toFaDigits(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
 }
 
 function formatFaRelative(targetIso: string, nowMs: number): string {
@@ -23,9 +24,9 @@ function formatFaRelative(targetIso: string, nowMs: number): string {
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
   const minutes = Math.floor((diff % 3_600_000) / 60_000);
   if (days > 0) {
-    return `${days.toLocaleString('fa-IR')} روز و ${hours.toLocaleString('fa-IR')} ساعت`;
+    return `${toFaDigits(days.toLocaleString('fa-IR'))} روز و ${toFaDigits(hours.toLocaleString('fa-IR'))} ساعت`;
   }
-  return `${hours.toLocaleString('fa-IR')} ساعت و ${minutes.toLocaleString('fa-IR')} دقیقه`;
+  return `${toFaDigits(hours.toLocaleString('fa-IR'))} ساعت و ${toFaDigits(minutes.toLocaleString('fa-IR'))} دقیقه`;
 }
 
 export const CountdownText = memo(function CountdownText({

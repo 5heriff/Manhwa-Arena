@@ -181,8 +181,8 @@ export function ShopTab({ profile }: ShopTabProps) {
         className="ui-tab-fade flex-1 min-h-0 overflow-y-auto game-scroll scroll-contain pl-1 space-y-3"
       >
         {section === 'daily' && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-4 gap-2.5">
+          <div className="space-y-3.5 pb-2">
+            <div className="grid grid-cols-4 gap-3">
               {dailyOffers?.offers.map((offer) => {
                 const charDef = offer.rewardCharacterId
                   ? CHARACTER_BY_ID.get(offer.rewardCharacterId)
@@ -194,126 +194,241 @@ export function ShopTab({ profile }: ShopTabProps) {
                       ? profile.crystals >= offer.costAmount
                       : profile.gold >= offer.costAmount;
 
-                const topAccent =
-                  offer.claimed
-                    ? 'bg-[#262F42]'
-                    : offer.kind === 'free_gift'
-                      ? 'bg-[#10B981]'
-                      : charDef?.rarity === 'legendary'
-                        ? 'bg-[#E6A83A]'
-                        : charDef?.rarity === 'epic'
-                          ? 'bg-[#38BDF8]'
-                          : 'bg-[#38445C]';
+                const isFreeGift = offer.kind === 'free_gift';
+                const rarity = isFreeGift ? 'free' : (charDef?.rarity ?? 'common');
+
+                const visual =
+                  rarity === 'free'
+                    ? {
+                        label: 'هدیه روزانه',
+                        tagClass: 'bg-[#065F46] border-[#10B981]/80 text-[#D1FAE5]',
+                        topBar: 'linear-gradient(90deg, transparent, #10B981, transparent)',
+                        stageBg:
+                          'radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.34) 0%, rgba(6, 48, 38, 0.80) 56%, rgba(11, 16, 24, 0.96) 100%)',
+                        borderClass: offer.claimed ? 'border-[#1E2534]' : 'border-[#10B981]/55 hover:border-[#34D399]',
+                      }
+                    : rarity === 'legendary'
+                      ? {
+                          label: 'افسانه‌ای',
+                          tagClass: 'bg-[#78350F] border-[#E6A83A] text-[#FEF3C7]',
+                          topBar: 'linear-gradient(90deg, transparent, #E6A83A, #FDE68A, #E6A83A, transparent)',
+                          stageBg:
+                            'radial-gradient(circle at 50% 34%, rgba(230, 168, 58, 0.42) 0%, rgba(92, 54, 12, 0.78) 54%, rgba(15, 14, 18, 0.96) 100%)',
+                          borderClass: offer.claimed ? 'border-[#1E2534]' : 'border-[#E6A83A]/70 hover:border-[#FDE68A]',
+                        }
+                      : rarity === 'epic'
+                        ? {
+                            label: 'حماسی',
+                            tagClass: 'bg-[#4C1D95] border-[#C084FC]/75 text-[#F5D0FE]',
+                            topBar: 'linear-gradient(90deg, transparent, #A855F7, #E11D48, transparent)',
+                            stageBg:
+                              'radial-gradient(circle at 50% 34%, rgba(168, 85, 247, 0.30) 0%, rgba(136, 19, 55, 0.36) 48%, rgba(15, 16, 28, 0.96) 100%)',
+                            borderClass: offer.claimed ? 'border-[#1E2534]' : 'border-[#A855F7]/50 hover:border-[#C084FC]/75',
+                          }
+                        : rarity === 'rare'
+                          ? {
+                              label: 'نادر',
+                              tagClass: 'bg-[#1E3A8A] border-[#38BDF8]/75 text-[#E0F2FE]',
+                              topBar: 'linear-gradient(90deg, transparent, #38BDF8, transparent)',
+                              stageBg:
+                                'radial-gradient(circle at 50% 36%, rgba(56, 189, 248, 0.32) 0%, rgba(20, 44, 92, 0.78) 56%, rgba(12, 16, 26, 0.96) 100%)',
+                              borderClass: offer.claimed ? 'border-[#1E2534]' : 'border-[#38BDF8]/50 hover:border-[#7DD3FC]/75',
+                            }
+                          : {
+                              label: 'معمولی',
+                              tagClass: 'bg-[#1E293B] border-[#64748B]/70 text-[#E2E8F0]',
+                              topBar: 'linear-gradient(90deg, transparent, #64748B, transparent)',
+                              stageBg:
+                                'radial-gradient(circle at 50% 36%, rgba(148, 163, 184, 0.22) 0%, rgba(26, 35, 52, 0.85) 60%, rgba(12, 16, 25, 0.96) 100%)',
+                              borderClass: offer.claimed ? 'border-[#1E2534]' : 'border-[#38445C] hover:border-[#64748B]',
+                            };
 
                 return (
-                  <div
+                  <article
                     key={offer.slotIndex}
                     className={[
-                      'relative p-3 border flex flex-col justify-between gap-3 bg-[#11151E] overflow-hidden',
-                      offer.claimed
-                        ? 'border-[#1E2534] opacity-65'
-                        : offer.kind === 'free_gift'
-                          ? 'border-[#10B981]/50'
-                          : 'border-[#262F42] hover:border-[#38445C] transition-colors',
+                      'group relative min-h-[318px] border flex flex-col justify-between overflow-hidden game-card-surface transition-colors',
+                      visual.borderClass,
+                      offer.claimed ? 'opacity-70' : '',
                     ].join(' ')}
                   >
-                    {/* نوار کمیابی ظریف در بالا */}
+                    {/* خط نورانی کمیابی بالا */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${topAccent}`}
+                      className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px]"
+                      style={{ background: offer.claimed ? '#262F42' : visual.topBar }}
                     />
 
-                    {offer.discountPercent && !offer.claimed && (
-                      <span className="absolute top-2.5 left-2 px-1.5 py-0.5 bg-[#E11D48] text-[#FFF1F2] text-[9px] font-bold game-num leading-none">
-                        {formatFaNumber(offer.discountPercent)}٪-
+                    {/* صحنه نمایش بزرگ تمام‌عرض در نیمه بالایی کارت */}
+                    <div
+                      className="relative h-[206px] w-full overflow-hidden border-b border-white/10 shrink-0 flex items-center justify-center"
+                      style={{ background: visual.stageBg }}
+                    >
+                      {/* برچسب کمیابی */}
+                      <span
+                        className={[
+                          'absolute top-2 right-2 z-20 px-2 py-0.5 border text-[9.5px] font-bold leading-tight',
+                          visual.tagClass,
+                        ].join(' ')}
+                      >
+                        {visual.label}
                       </span>
-                    )}
 
-                    <div className="flex flex-col items-center text-center gap-2 pt-1 min-w-0">
-                      <div className="h-16 w-16 bg-[#090B10] border border-[#38445C] overflow-hidden flex items-center justify-center shrink-0">
-                        {offer.rewardCharacterId ? (
-                          <SmoothImage
-                            src={getCharacterPortraitUrl(offer.rewardCharacterId)}
-                            alt={charDef?.nameFa ?? ''}
-                            className="w-full h-full object-cover object-top"
-                            fallback={<GameIcon name="card" className="h-7 w-7 text-[#96A0B5]" />}
+                      {/* روبان تخفیف زاویه‌دار */}
+                      {offer.discountPercent && !offer.claimed && (
+                        <span className="absolute top-2 left-2 z-20 -rotate-3 px-2 py-0.5 bg-[#E11D48] border border-[#FDA4AF]/75 text-[#FFF1F2] text-[10px] font-extrabold game-num leading-tight shadow-[0_3px_10px_rgba(0,0,0,0.45)]">
+                          {formatFaNumber(offer.discountPercent)}٪-
+                        </span>
+                      )}
+
+                      {offer.rewardCharacterId ? (
+                        <SmoothImage
+                          src={getCharacterPortraitUrl(offer.rewardCharacterId)}
+                          alt={charDef?.nameFa ?? ''}
+                          className="w-full h-full object-cover object-[50%_18%] transition-transform duration-300 group-hover:scale-105"
+                          wrapperClassName="!h-full !w-full"
+                          fallback={
+                            <div className="h-16 w-16 bg-[#0D111A]/80 border border-white/15 flex items-center justify-center">
+                              <GameIcon name="card" className="h-8 w-8 text-[#96A0B5]" />
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="relative flex items-center justify-center">
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none h-24 w-24 rounded-full"
+                            style={{
+                              background:
+                                isFreeGift
+                                  ? 'radial-gradient(circle, rgba(16, 185, 129, 0.34) 0%, transparent 70%)'
+                                  : 'radial-gradient(circle, rgba(230, 168, 58, 0.34) 0%, transparent 70%)',
+                            }}
                           />
-                        ) : (
-                          <GameIcon name="gold_vault" className="h-8 w-8 text-[#FACC15]" />
-                        )}
-                      </div>
-                      <div className="min-w-0 w-full space-y-1">
-                        <div className="text-xs font-bold text-[#F1EFEA] leading-snug">
+                          <div className="absolute h-16 w-16 flex items-center justify-center border border-[#E6A83A]/55 bg-[#0D111A]/85 shadow-[0_6px_18px_rgba(0,0,0,0.5)]">
+                            <GameIcon name={isFreeGift ? 'gift' : 'gold_vault'} className="h-9 w-9 text-[#FDE68A]" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* محو ملایم پایین تصویر به بدنه کارت */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-7 z-10"
+                        style={{
+                          background: 'linear-gradient(180deg, transparent 0%, rgba(12, 16, 25, 0.85) 100%)',
+                        }}
+                      />
+
+                      {offer.claimed && (
+                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#090B10]/45">
+                          <span className="quest-completed-stamp">دریافت شد</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* بدنه پایین کارت */}
+                    <div
+                      className="flex-1 p-2.5 flex flex-col justify-between gap-2.5"
+                      style={{
+                        background: 'linear-gradient(180deg, rgba(16, 22, 34, 0.94) 0%, rgba(10, 13, 21, 0.98) 100%)',
+                      }}
+                    >
+                      <div className="space-y-1 text-center min-w-0">
+                        <div className="text-[12.5px] font-bold text-[#F1EFEA] leading-snug">
                           {offer.titleFa}
                         </div>
-                        <div className="text-[10px] text-[#96A0B5] leading-relaxed min-h-[30px]">
+                        <div className="text-[10.5px] text-[#96A0B5] leading-relaxed min-h-[32px]">
                           {offer.descriptionFa}
                         </div>
                       </div>
-                    </div>
 
-                    <GameButton
-                      variant={
-                        offer.claimed
-                          ? 'stone'
-                          : offer.costCurrency === 'free'
-                            ? 'emerald'
-                            : 'gold'
-                      }
-                      size="xs"
-                      fullWidth
-                      disabled={offer.claimed || isBusy || !canAfford}
-                      onClick={() => void claimDailyOffer(offer.slotIndex)}
-                      className="h-[30px] shrink-0"
-                    >
-                      {offer.claimed ? (
-                        'دریافت شد'
-                      ) : offer.costCurrency === 'free' ? (
-                        'دریافت رایگان'
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 game-num">
-                          <GameIcon
-                            name={offer.costCurrency === 'crystals' ? 'crystal' : 'gold'}
-                            className={`h-3.5 w-3.5 ${
-                              offer.costCurrency === 'crystals' ? 'text-[#38BDF8]' : 'text-[#FACC15]'
-                            }`}
-                          />
-                          <span>{formatFaNumber(offer.costAmount)}</span>
-                        </span>
-                      )}
-                    </GameButton>
-                  </div>
+                      <GameButton
+                        variant={
+                          offer.claimed
+                            ? 'stone'
+                            : offer.costCurrency === 'free'
+                              ? 'emerald'
+                              : 'gold'
+                        }
+                        size="sm"
+                        fullWidth
+                        disabled={offer.claimed || isBusy || !canAfford}
+                        onClick={() => void claimDailyOffer(offer.slotIndex)}
+                        className="h-[34px] shrink-0"
+                      >
+                        {offer.claimed ? (
+                          <span className="inline-flex items-center gap-1">
+                            <GameIcon name="check" className="h-3.5 w-3.5 text-[#10B981]" />
+                            <span>دریافت شد</span>
+                          </span>
+                        ) : offer.costCurrency === 'free' ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <GameIcon name="gift" className="h-3.5 w-3.5" />
+                            <span>دریافت رایگان</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 game-num">
+                            <GameIcon
+                              name={offer.costCurrency === 'crystals' ? 'crystal' : 'gold'}
+                              className={`h-3.5 w-3.5 ${
+                                offer.costCurrency === 'crystals' ? 'text-[#38BDF8]' : 'text-[#FDE68A]'
+                              }`}
+                            />
+                            <span>{formatFaNumber(offer.costAmount)}</span>
+                          </span>
+                        )}
+                      </GameButton>
+                    </div>
+                  </article>
                 );
               })}
             </div>
 
-            {/* کارت تبلیغ جایزه‌دار تمیز با خط کناری سبز */}
+            {/* بنر ویژه خزانه: تبلیغ جایزه‌دار */}
             {adStatus?.enabled && (
-              <div className="p-3 border border-[#262F42] border-r-[3px] border-r-[#10B981] bg-[#11151E] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-11 w-11 bg-[#090B10] border border-[#10B981]/45 flex items-center justify-center shrink-0">
-                    <GameIcon name="play" className="h-5 w-5 text-[#10B981]" />
+              <div
+                className="relative p-4 border border-[#10B981]/50 border-r-[3px] border-r-[#10B981] game-card-surface system-corners overflow-hidden flex flex-wrap items-center justify-between gap-4"
+                style={{
+                  ['--corner-color' as string]: 'rgba(16, 185, 129, 0.55)',
+                  background:
+                    'radial-gradient(ellipse 42% 140% at 92% 50%, rgba(16, 185, 129, 0.22) 0%, transparent 65%), radial-gradient(ellipse 36% 120% at 18% 50%, rgba(230, 168, 58, 0.16) 0%, transparent 68%), linear-gradient(180deg, rgba(20, 29, 34, 0.94) 0%, rgba(11, 16, 22, 0.97) 100%)',
+                }}
+              >
+                <div className="relative z-10 flex items-center gap-4 min-w-0">
+                  <div
+                    className="h-14 w-14 border border-[#E6A83A]/60 flex items-center justify-center shrink-0"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(230, 168, 58, 0.26) 0%, rgba(12, 18, 22, 0.95) 75%)',
+                    }}
+                  >
+                    <GameIcon name="gold_vault" className="h-8 w-8 text-[#FDE68A]" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#F1EFEA]">
-                      بسته سکه رایگان با تبلیغ جایزه‌دار
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13px] font-bold text-[#F1EFEA]">
+                        بسته سکه رایگان با تبلیغ جایزه‌دار
+                      </span>
+                      <span className="px-2 py-0.5 bg-[#064E3B]/80 border border-[#10B981]/60 text-[9.5px] font-bold text-[#6EE7B7]">
+                        پاداش فوری
+                      </span>
                     </div>
-                    <div className="text-[10.5px] text-[#96A0B5] mt-0.5 flex flex-wrap items-center gap-2 game-num">
-                      <span className="inline-flex items-center gap-1 text-[#10B981] font-bold">
-                        <GameIcon name="gold" className="h-3 w-3 text-[#FACC15]" />
+                    <div className="text-[11px] text-[#96A0B5] flex flex-wrap items-center gap-2.5 game-num">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#0B1117]/85 border border-[#E6A83A]/45 text-[#FDE68A] font-bold">
+                        <GameIcon name="gold" className="h-3.5 w-3.5 text-[#E6A83A]" />
                         <span>+{formatFaNumber(adStatus.freeGoldReward)} سکه</span>
                       </span>
-                      <span className="text-[#38445C]">•</span>
                       <span>
-                        سهمیه امروز: {formatFaNumber(adStatus.remainingToday)}/{formatFaNumber(adStatus.dailyLimit)}
+                        سهمیه امروز:{' '}
+                        <strong className="text-[#F1EFEA]">
+                          {formatFaNumber(adStatus.remainingToday)}/{formatFaNumber(adStatus.dailyLimit)}
+                        </strong>
                       </span>
                       {adStatus.cooldownRemainingSec > 0 && (
-                        <>
-                          <span className="text-[#38445C]">•</span>
-                          <span className="text-[#E6A83A]">
-                            انتظار: {formatFaNumber(adStatus.cooldownRemainingSec)} ثانیه
-                          </span>
-                        </>
+                        <span className="text-[#E6A83A]">
+                          • انتظار: {formatFaNumber(adStatus.cooldownRemainingSec)} ثانیه
+                        </span>
                       )}
                     </div>
                   </div>
@@ -321,16 +436,19 @@ export function ShopTab({ profile }: ShopTabProps) {
 
                 <GameButton
                   variant={adStatus.canWatch ? 'emerald' : 'stone'}
-                  size="sm"
+                  size="md"
                   disabled={!adStatus.canWatch || isBusy}
                   onClick={() => void startAd('free_gold')}
-                  className="shrink-0"
+                  className="relative z-10 shrink-0 min-w-[148px]"
                 >
-                  {adStatus.remainingToday <= 0
-                    ? 'سهمیه تمام شد'
-                    : adStatus.cooldownRemainingSec > 0
-                      ? `صبر (${formatFaNumber(adStatus.cooldownRemainingSec)}ث)`
-                      : 'تماشای تبلیغ'}
+                  <GameIcon name={adStatus.canWatch ? 'play' : 'clock'} className="h-4 w-4" />
+                  <span>
+                    {adStatus.remainingToday <= 0
+                      ? 'سهمیه تمام شد'
+                      : adStatus.cooldownRemainingSec > 0
+                        ? `صبر (${formatFaNumber(adStatus.cooldownRemainingSec)}ث)`
+                        : 'تماشای تبلیغ'}
+                  </span>
                 </GameButton>
               </div>
             )}

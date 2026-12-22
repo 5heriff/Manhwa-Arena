@@ -35,7 +35,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
   {
     questType: 'CAST_ULTIMATES',
     titleFa: 'بیداری سایه‌ها',
-    descriptionFa: 'مهارت نهایی (Ultimate) اجرا کنید.',
+    descriptionFa: 'مهارت نهایی (اولتیمیت) اجرا کنید.',
     icon: 'lightning',
     targetValue: 3,
     rewardGold: 90,
@@ -44,7 +44,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
   {
     questType: 'DEAL_DAMAGE',
     titleFa: 'طوفان ضربات',
-    descriptionFa: 'مجموع دمیج وارد شده به دشمنان.',
+    descriptionFa: 'مجموع آسیب واردشده به دشمنان.',
     icon: 'flame',
     targetValue: 2500,
     rewardGold: 95,

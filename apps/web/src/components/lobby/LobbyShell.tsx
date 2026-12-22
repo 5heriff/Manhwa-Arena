@@ -438,7 +438,7 @@ export function LobbyShell({
                 aria-hidden="true"
                 className="h-2 w-2 rotate-45 bg-[#E6A83A] shrink-0"
               />
-              <span>مدیریت</span>
+              <span className="text-[11px] leading-none translate-y-[1px]">مدیریت</span>
             </GameButton>
           )}
           <GameButton
@@ -452,7 +452,7 @@ export function LobbyShell({
             className="h-[32px]"
           >
             <GameIcon name="settings" className="h-3.5 w-3.5 text-[#96A0B5]" />
-            <span>تنظیمات</span>
+            <span className="text-[11px] leading-none translate-y-[1px]">تنظیمات</span>
           </GameButton>
         </div>
       </header>
@@ -568,6 +568,7 @@ export function LobbyShell({
           title={consoleHeaderMeta.title}
           ghostTitle={consoleHeaderMeta.ghost}
           icon={consoleHeaderMeta.icon}
+          mood={activeTab === 'shop' ? 'market' : activeTab === 'clan' ? 'clan' : 'heroes'}
           showResources
           zIndexClass="z-50"
           contentClassName="p-3"

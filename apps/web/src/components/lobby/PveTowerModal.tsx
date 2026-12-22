@@ -40,6 +40,7 @@ export function PveTowerModal({
       title="برج چالش"
       ghostTitle="برج"
       icon={<GameIcon name="tower" className="h-5 w-5 text-[#E6A83A]" />}
+      mood="tower"
       subtitle={
         <div className="flex items-center gap-1.5">
           <span className="px-2 py-0.5 bg-[#181E2B] border border-[#262F42] text-[10px] font-bold text-[#FDE68A] game-num">

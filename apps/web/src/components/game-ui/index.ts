@@ -1,6 +1,10 @@
 export { GamePanel, type GamePanelVariant } from './GamePanel';
 export { GameButton, type GameButtonVariant, type GameButtonSize } from './GameButton';
-export { ConsolePageShell, type ConsolePageShellProps } from './ConsolePageShell';
+export {
+  ConsolePageShell,
+  type ConsolePageMood,
+  type ConsolePageShellProps,
+} from './ConsolePageShell';
 export { ResourcePill, ResourceIcon, type ResourceKind } from './ResourcePill';
 export { LeagueBadge } from './LeagueBadge';
 export { GameIcon, type GameIconName } from './GameIcon';

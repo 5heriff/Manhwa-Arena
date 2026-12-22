@@ -18,7 +18,7 @@ export function GameFrame({ children }: GameFrameProps) {
       </main>
 
       {/* لایه هشدار چرخش گوشی در حالت عمودی موبایل */}
-      <div className="portrait-mobile-overlay fixed inset-0 z-[100] hidden flex-col items-center justify-center bg-[#06060c]/96 backdrop-blur-md p-6 text-center select-none">
+      <div className="portrait-mobile-overlay fixed inset-0 z-[100] hidden flex-col items-center justify-center bg-[#06060c]/98 p-6 text-center select-none">
         <div className="mb-5 animate-bounce">
           <GameIcon name="rotate_phone" className="h-16 w-16" />
         </div>

@@ -114,12 +114,11 @@ export function GameButton({
         style={{
           clipPath: clipOuter,
           backgroundColor: disabled ? (isReadableDisabled ? '#38445C' : '#262F42') : pal.border,
-          paddingBottom: disabled ? '1px' : '2px',
         }}
       >
         <span
           className={[
-            'relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-tight border-b-2',
+            'relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-none border-b-2',
             sz.pad,
             sz.text,
             disabled ? (isReadableDisabled ? 'text-[#96A0B5] border-[#090B10]' : 'text-[#647087] border-[#090B10]') : pal.text,
@@ -144,7 +143,7 @@ export function GameButton({
 
           <span
             className={[
-              'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold',
+              'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold leading-none',
               variant === 'gold' || variant === 'stone' ? '' : 'game-btn-colored-content',
             ].join(' ')}
             style={
