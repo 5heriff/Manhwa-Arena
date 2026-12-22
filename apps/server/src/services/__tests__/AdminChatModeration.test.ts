@@ -194,7 +194,7 @@ describe('Admin Chat Moderation & ProfanityFilter Overrides', () => {
       chatReport: {
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = {
-            id: 'rep_1',
+            id: `rep_${reports.length + 1}`,
             ...data,
             resolvedByAdminId: null,
             resolutionAction: null,
@@ -238,5 +238,26 @@ describe('Admin Chat Moderation & ProfanityFilter Overrides', () => {
 
     const resolved = await adminSvc.resolveChatReport('admin1', created.id, { action: 'dismiss' });
     expect(resolved.status).toBe('DISMISSED');
+
+    const dmReport = await adminSvc.createChatReport({
+      channel: 'DM',
+      roomId: 'u1:u2',
+      messageId: 'dm_99',
+      messageContent: 'پیام تخلف خصوصی',
+      contextMessages: [],
+      reporterUserId: 'u1',
+      reportedUserId: 'u2',
+      reason: 'آزار',
+    });
+    const deleteDmMessage = vi.fn(async () => {});
+    const resolvedDm = await adminSvc.resolveChatReport(
+      'admin1',
+      dmReport.id,
+      { action: 'delete_message' },
+      { deleteDmMessage },
+    );
+    expect(deleteDmMessage).toHaveBeenCalledWith('dm_99');
+    expect(resolvedDm.status).toBe('RESOLVED');
+    expect(resolvedDm.resolutionAction).toBe('delete_message');
   });
 });

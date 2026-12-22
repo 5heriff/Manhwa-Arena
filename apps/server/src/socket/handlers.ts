@@ -210,6 +210,8 @@ export function registerSocketHandlers(
 ): {
   matchManager: MatchManager;
   matchmaking: MatchmakingService;
+  tournamentMatchmaking: TournamentMatchmakingService;
+  rateLimiter: SocketRateLimiter;
   leaverPenaltyService: LeaverPenaltyService;
   clanBridge: ClanSocketBridge;
   friendBridge: FriendSocketBridge;
@@ -410,9 +412,38 @@ export function registerSocketHandlers(
         turnDeadline,
       });
     },
+    onMatchCleaned: (match) => {
+      rateLimiter.cleanupMatch(match.matchId);
+      for (const side of ['p1', 'p2'] as const) {
+        const dbUserId = match.participants[side].dbUserId;
+        if (dbUserId) {
+          void realtimeSync.setUserInMatch(dbUserId, false);
+        }
+      }
+    },
     onMatchEnded: async (match) => {
       rateLimiter.cleanupMatch(match.matchId);
       if (!match.state.winner) return;
+
+      const isFriendlyMode = match.mode === 'friendly';
+      const isTournamentMode = match.mode === 'tournament';
+      const isRankedMode = match.mode === 'pvp' || match.mode === 'bot';
+
+      // ثبت فوری و سنکرون استرایک لفت پیش از هر await تا بازیکن نتواند ظرف چند میلی‌ثانیه دوباره صف بزند
+      let recordedLeaverStrike: ReturnType<LeaverPenaltyService['recordAbandonment']> | undefined;
+      if (isRankedMode && match.abandonedSide) {
+        const shouldStrike =
+          match.endReason === 'disconnect_timeout' ||
+          match.endReason === 'afk_timeout' ||
+          (match.endReason === 'forfeit' && match.state.turn < 5);
+        if (shouldStrike) {
+          const abandonedDbUserId = match.participants[match.abandonedSide].dbUserId;
+          if (abandonedDbUserId) {
+            recordedLeaverStrike = leaverPenaltyService.recordAbandonment(abandonedDbUserId);
+          }
+        }
+      }
+
       try {
         const rewards = await deps.economyService.recordMatchResult({
           matchId: match.matchId,
@@ -430,26 +461,12 @@ export function registerSocketHandlers(
           p2Name: match.participants.p2.username,
         });
 
-        const isFriendlyMode = match.mode === 'friendly';
-        const isTournamentMode = match.mode === 'tournament';
-        const isRankedMode = match.mode === 'pvp' || match.mode === 'bot';
-
-        if (isRankedMode && match.abandonedSide) {
-          const shouldStrike =
-            match.endReason === 'disconnect_timeout' ||
-            match.endReason === 'afk_timeout' ||
-            (match.endReason === 'forfeit' && match.state.turn < 5);
-          if (shouldStrike) {
-            const abandonedDbUserId = match.participants[match.abandonedSide].dbUserId;
-            if (abandonedDbUserId) {
-              const strike = leaverPenaltyService.recordAbandonment(abandonedDbUserId);
-              const sideReward =
-                match.abandonedSide === 'p1' ? rewards.p1Reward : rewards.p2Reward;
-              if (sideReward) {
-                sideReward.leaverStrikeCount = strike.strikeCount;
-                sideReward.leaverLockoutSec = strike.lockoutSec;
-              }
-            }
+        if (recordedLeaverStrike && match.abandonedSide) {
+          const sideReward =
+            match.abandonedSide === 'p1' ? rewards.p1Reward : rewards.p2Reward;
+          if (sideReward) {
+            sideReward.leaverStrikeCount = recordedLeaverStrike.strikeCount;
+            sideReward.leaverLockoutSec = recordedLeaverStrike.lockoutSec;
           }
         }
 
@@ -478,6 +495,21 @@ export function registerSocketHandlers(
         }
 
         if (!isFriendlyMode && !isTournamentMode) {
+          let xpMult = 1;
+          if (deps.battlePassService && deps.adminService) {
+            try {
+              const cfg = await deps.adminService.getSystemConfig();
+              if (
+                typeof cfg.battlePassXpMultiplier === 'number' &&
+                Number.isFinite(cfg.battlePassXpMultiplier)
+              ) {
+                xpMult = Math.max(1, Math.min(5, cfg.battlePassXpMultiplier));
+              }
+            } catch {
+              xpMult = 1;
+            }
+          }
+
           for (const side of ['p1', 'p2'] as const) {
             const dbUserId = match.participants[side].dbUserId;
             if (!dbUserId) continue;
@@ -499,17 +531,6 @@ export function registerSocketHandlers(
             }
 
             if (deps.battlePassService) {
-              let xpMult = 1;
-              if (deps.adminService) {
-                try {
-                  const cfg = await deps.adminService.getSystemConfig();
-                  if (typeof cfg.battlePassXpMultiplier === 'number' && Number.isFinite(cfg.battlePassXpMultiplier)) {
-                    xpMult = Math.max(1, Math.min(5, cfg.battlePassXpMultiplier));
-                  }
-                } catch {
-                  xpMult = 1;
-                }
-              }
               if (isRankedMode) {
                 const baseXp = won ? SEASON_PASS_CATALOG.pvpWinXp : SEASON_PASS_CATALOG.pvpLossXp;
                 await deps.battlePassService.addXp(dbUserId, Math.round(baseXp * xpMult));
@@ -887,6 +908,7 @@ export function registerSocketHandlers(
     team: TeamMemberSelection[];
     frameId?: string;
     avatarHeroId?: string | null;
+    collectorAvatarId?: string | null;
     bannerId?: string;
     titleId?: string;
     finisherVfxId?: string;
@@ -1002,10 +1024,6 @@ export function registerSocketHandlers(
           messageFa,
         });
         if (globalCheck.shouldDisconnect) {
-          socket.emit('system:kicked', {
-            reason: 'ADMIN',
-            messageFa,
-          });
           socket.disconnect(true);
         }
         return;
@@ -1072,6 +1090,13 @@ export function registerSocketHandlers(
 
         const findRate = rateLimiter.checkEvent('match:find', socket.data.dbUserId);
         if (!findRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'match:find',
+            errorCode: findRate.errorCode ?? 'RATE_LIMITED',
+          });
           socket.emit('match:error', {
             code: 'RATE_LIMITED',
             messageFa: findRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -1090,6 +1115,7 @@ export function registerSocketHandlers(
           return;
         }
 
+        tournamentMatchmaking.cancel(socket.id);
         const userInfo = await loadAuthorizedTeam(socket, payload?.team);
         socket.emit('match:queue_status', {
           status: 'searching',
@@ -1133,6 +1159,25 @@ export function registerSocketHandlers(
     /** شروع مبارزه تمرینی با ربات */
     socket.on('match:start_bot', async (payload, ack) => {
       try {
+        if (!socket.data.dbUserId) {
+          socket.emit('match:error', {
+            code: 'UNAUTHORIZED',
+            messageFa: ERROR_MESSAGES_FA.UNAUTHORIZED ?? 'لطفاً ابتدا وارد حساب خود شوید.',
+          });
+          ack?.({ ok: false, error: 'UNAUTHORIZED' });
+          return;
+        }
+
+        const maintenance = await checkMaintenanceBlock(socket);
+        if (maintenance.blocked) {
+          socket.emit('match:error', {
+            code: 'MAINTENANCE_MODE',
+            messageFa: maintenance.messageFa ?? 'سرور در حال به‌روزرسانی است.',
+          });
+          ack?.({ ok: false, error: 'MAINTENANCE_MODE' });
+          return;
+        }
+
         const activeMatch = matchManager.getActiveMatchByUserId(socket.data.userId);
         if (activeMatch) {
           socket.emit('match:error', {
@@ -1147,6 +1192,7 @@ export function registerSocketHandlers(
         }
 
         matchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancel(socket.id);
         const userInfo = await loadAuthorizedTeam(socket, payload?.team);
 
         const { match } = matchManager.createBotMatch(
@@ -1161,6 +1207,12 @@ export function registerSocketHandlers(
               userId: socket.data.userId,
               username: userInfo.username,
               trophies: userInfo.trophies,
+              avatarHeroId: userInfo.avatarHeroId ?? null,
+              frameId: userInfo.frameId,
+              collectorAvatarId: userInfo.collectorAvatarId ?? null,
+              bannerId: userInfo.bannerId,
+              titleId: userInfo.titleId,
+              finisherVfxId: userInfo.finisherVfxId,
               arenaThemeId: userInfo.arenaThemeId,
             },
             botName: 'ربات تمرینی آرنا',
@@ -1196,6 +1248,13 @@ export function registerSocketHandlers(
 
       const actionRate = rateLimiter.checkEvent('match:action', socket.data.dbUserId ?? socket.id);
       if (!actionRate.allowed) {
+        rateLimiter.recordViolation({
+          socketId: socket.id,
+          userId: socket.data.dbUserId ?? null,
+          username: socket.data.username ?? null,
+          eventName: 'match:action',
+          errorCode: actionRate.errorCode ?? 'RATE_LIMITED',
+        });
         socket.emit('match:error', {
           code: 'RATE_LIMITED',
           messageFa: actionRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -1269,6 +1328,13 @@ export function registerSocketHandlers(
 
         const findRate = rateLimiter.checkEvent('match:find', socket.data.dbUserId);
         if (!findRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'match:start_pve',
+            errorCode: findRate.errorCode ?? 'RATE_LIMITED',
+          });
           socket.emit('match:error', {
             code: 'RATE_LIMITED',
             messageFa: findRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -1309,6 +1375,7 @@ export function registerSocketHandlers(
         }
 
         matchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancel(socket.id);
         const { match } = matchManager.createPveMatch(
           socket.id,
           socket.data.userId,
@@ -1319,6 +1386,12 @@ export function registerSocketHandlers(
             userId: socket.data.userId,
             username: userInfo.username,
             trophies: userInfo.trophies,
+            avatarHeroId: userInfo.avatarHeroId ?? null,
+            frameId: userInfo.frameId,
+            collectorAvatarId: userInfo.collectorAvatarId ?? null,
+            bannerId: userInfo.bannerId,
+            titleId: userInfo.titleId,
+            finisherVfxId: userInfo.finisherVfxId,
             arenaThemeId: userInfo.arenaThemeId,
           },
         );
@@ -1360,15 +1433,20 @@ export function registerSocketHandlers(
       matchmaking.cancel(socket.id);
       tournamentMatchmaking.cancel(socket.id);
       const targetMatchId = payload?.matchId ?? socket.data.matchId;
-      matchManager.handlePlayerLeave(socket.id, targetMatchId);
 
-      if (targetMatchId) {
-        socket.leave(targetMatchId);
+      if (!targetMatchId || !socket.data.side || socket.data.matchId !== targetMatchId) {
+        ack?.({ ok: false, error: 'NOT_IN_MATCH' });
+        return;
       }
-      if (socket.data.matchId === targetMatchId || !payload?.matchId) {
-        socket.data.matchId = undefined;
-        socket.data.side = undefined;
-      }
+
+      matchManager.handlePlayerLeave(socket.id, targetMatchId, {
+        side: socket.data.side,
+        userId: socket.data.userId,
+      });
+
+      socket.leave(targetMatchId);
+      socket.data.matchId = undefined;
+      socket.data.side = undefined;
 
       if (socket.data.dbUserId) {
         void realtimeSync.setUserInMatch(socket.data.dbUserId, false);
@@ -1391,6 +1469,13 @@ export function registerSocketHandlers(
 
         const clanMsgRate = rateLimiter.checkEvent('clan:send_message', socket.data.dbUserId);
         if (!clanMsgRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'clan:send_message',
+            errorCode: clanMsgRate.errorCode ?? 'RATE_LIMITED',
+          });
           socket.emit('clan:error', {
             code: 'RATE_LIMITED',
             messageFa: clanMsgRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -1409,7 +1494,7 @@ export function registerSocketHandlers(
         emitMonitor({
           kind: 'clan_message',
           clanId: msg.clanId,
-          message: msg as unknown as Record<string, unknown>,
+          message: msg,
         });
         ack?.({ ok: true, data: { message: msg } });
       } catch (err) {
@@ -1578,6 +1663,16 @@ export function registerSocketHandlers(
           return;
         }
 
+        const maintenance = await checkMaintenanceBlock(socket);
+        if (maintenance.blocked) {
+          socket.emit('clan:error', {
+            code: 'MAINTENANCE_MODE',
+            messageFa: maintenance.messageFa ?? 'سرور در حال به‌روزرسانی است.',
+          });
+          ack?.({ ok: false, error: 'MAINTENANCE_MODE' });
+          return;
+        }
+
         if (matchManager.getActiveMatchByUserId(socket.data.userId)) {
           const code = 'FRIEND_BUSY_IN_MATCH';
           socket.emit('clan:error', { code, messageFa: ERROR_MESSAGES_FA[code] });
@@ -1633,6 +1728,8 @@ export function registerSocketHandlers(
 
         matchmaking.cancel(challengerSocket.id);
         matchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancel(challengerSocket.id);
+        tournamentMatchmaking.cancel(socket.id);
 
         const [p1Info, p2Info] = await Promise.all([
           loadAuthorizedTeam(challengerSocket),
@@ -1647,7 +1744,9 @@ export function registerSocketHandlers(
               userId: challengerSocket.data.userId,
               username: p1Info.username,
               trophies: p1Info.trophies,
+              avatarHeroId: p1Info.avatarHeroId ?? null,
               frameId: p1Info.frameId,
+              collectorAvatarId: p1Info.collectorAvatarId ?? null,
               bannerId: p1Info.bannerId,
               titleId: p1Info.titleId,
               finisherVfxId: p1Info.finisherVfxId,
@@ -1662,7 +1761,9 @@ export function registerSocketHandlers(
               userId: socket.data.userId,
               username: p2Info.username,
               trophies: p2Info.trophies,
+              avatarHeroId: p2Info.avatarHeroId ?? null,
               frameId: p2Info.frameId,
+              collectorAvatarId: p2Info.collectorAvatarId ?? null,
               bannerId: p2Info.bannerId,
               titleId: p2Info.titleId,
               finisherVfxId: p2Info.finisherVfxId,
@@ -1844,14 +1945,16 @@ export function registerSocketHandlers(
         const message = await globalChatService.sendMessage(socket.data.dbUserId, payload ?? {});
         ensureSocketInGlobalRoom(socket, message.roomId);
         if (message.shadowMuted) {
-          // سکوت مخفی: پیام فقط به خود کاربر و مانیتور ادمین ارسال می‌شود
-          socket.emit('global_chat:message_new', message);
+          // سکوت مخفی: فیلد shadowMuted از نسخه کاربر حذف می‌شود و فقط به مانیتور ادمین با فلگ ارسال می‌گردد
+          const { shadowMuted: _hidden, ...publicMessage } = message;
+          socket.emit('global_chat:message_new', publicMessage);
           emitMonitor({ kind: 'global_message', message });
+          ack?.({ ok: true, data: { message: publicMessage } });
         } else {
           io.to(message.roomId).emit('global_chat:message_new', message);
           emitMonitor({ kind: 'global_message', message });
+          ack?.({ ok: true, data: { message } });
         }
-        ack?.({ ok: true, data: { message } });
       } catch (err) {
         const { messageFa } = handleGlobalChatError(err, 'CHAT_SEND_FAILED', 'خطا در ارسال پیام.');
         ack?.({ ok: false, error: messageFa });
@@ -1870,8 +1973,16 @@ export function registerSocketHandlers(
         }
         const result = await globalChatService.sendRecruitClan(socket.data.dbUserId);
         ensureSocketInGlobalRoom(socket, result.message.roomId);
-        io.to(result.message.roomId).emit('global_chat:message_new', result.message);
-        ack?.({ ok: true, data: result });
+        if (result.message.shadowMuted) {
+          const { shadowMuted: _hidden, ...publicMessage } = result.message;
+          socket.emit('global_chat:message_new', publicMessage);
+          emitMonitor({ kind: 'global_message', message: result.message });
+          ack?.({ ok: true, data: { ...result, message: publicMessage } });
+        } else {
+          io.to(result.message.roomId).emit('global_chat:message_new', result.message);
+          emitMonitor({ kind: 'global_message', message: result.message });
+          ack?.({ ok: true, data: result });
+        }
       } catch (err) {
         const { messageFa } = handleGlobalChatError(err, 'CLAN_RECRUIT_FAILED', 'خطا در ارسال کارت جذب کلن.');
         ack?.({ ok: false, error: messageFa });
@@ -1885,6 +1996,13 @@ export function registerSocketHandlers(
       }
       const reportRate = rateLimiter.checkEvent('global_chat:report', socket.data.dbUserId);
       if (!reportRate.allowed) {
+        rateLimiter.recordViolation({
+          socketId: socket.id,
+          userId: socket.data.dbUserId,
+          username: socket.data.username ?? null,
+          eventName: 'global_chat:report',
+          errorCode: reportRate.errorCode ?? 'RATE_LIMITED',
+        });
         socket.emit('global_chat:error', {
           code: 'RATE_LIMITED',
           messageFa:
@@ -1895,22 +2013,35 @@ export function registerSocketHandlers(
         ack?.({ ok: false, error: reportRate.messageFa ?? 'RATE_LIMITED' });
         return;
       }
-      const res = globalChatService.reportMessage(socket.data.dbUserId, payload);
+      const messageId = String(payload?.messageId ?? '').trim();
+      const realMessage = messageId
+        ? globalChatService.findMessageById(socket.data.globalChatRoomId ?? null, messageId)
+        : null;
+      if (!realMessage || realMessage.sender.userId === socket.data.dbUserId) {
+        ack?.({ ok: false, error: 'پیام مورد نظر برای گزارش معتبر نیست.' });
+        return;
+      }
+      const verifiedReportedUserId = realMessage.sender.userId;
+      const res = globalChatService.reportMessage(socket.data.dbUserId, {
+        ...payload,
+        messageId,
+        reportedUserId: verifiedReportedUserId,
+      });
       if (res.reported && deps.adminService) {
         try {
           const ctx = globalChatService.getContextMessagesAround(
-            socket.data.globalChatRoomId ?? null,
-            payload.messageId,
+            realMessage.roomId,
+            messageId,
             5,
           );
           const created = await deps.adminService.createChatReport({
             channel: 'GLOBAL',
-            roomId: ctx.roomId,
-            messageId: payload.messageId,
-            messageContent: ctx.reportedContent || '(پیام جهانی)',
+            roomId: ctx.roomId ?? realMessage.roomId,
+            messageId,
+            messageContent: ctx.reportedContent || realMessage.content,
             contextMessages: ctx.contextMessages,
             reporterUserId: socket.data.dbUserId,
-            reportedUserId: payload.reportedUserId,
+            reportedUserId: verifiedReportedUserId,
             reason: payload.reason ?? 'گزارش از چت جهانی',
           });
           emitMonitor({ kind: 'report_new', report: created });
@@ -1932,6 +2063,13 @@ export function registerSocketHandlers(
         }
         const dmRate = rateLimiter.checkEvent('dm:send', socket.data.dbUserId);
         if (!dmRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'dm:send',
+            errorCode: dmRate.errorCode ?? 'RATE_LIMITED',
+          });
           const messageFa = dmRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED ?? 'لطفاً کمی صبر کنید.';
           socket.emit('dm:error', { code: 'RATE_LIMITED', messageFa });
           ack?.({ ok: false, error: messageFa });
@@ -1988,12 +2126,27 @@ export function registerSocketHandlers(
       }
     });
 
-    socket.on('dm:typing', (payload) => {
+    socket.on('dm:typing', async (payload) => {
       if (!socket.data.dbUserId) return;
       const friendUserId = String(payload?.friendUserId ?? '').trim();
       if (!friendUserId || friendUserId === socket.data.dbUserId) return;
       const typingRate = rateLimiter.checkEvent('dm:typing', socket.data.dbUserId);
-      if (!typingRate.allowed) return;
+      if (!typingRate.allowed) {
+        rateLimiter.recordViolation({
+          socketId: socket.id,
+          userId: socket.data.dbUserId,
+          username: socket.data.username ?? null,
+          eventName: 'dm:typing',
+          errorCode: typingRate.errorCode ?? 'RATE_LIMITED',
+        });
+        return;
+      }
+      if (deps.friendService) {
+        const isFriend = await deps.friendService
+          .areFriends(socket.data.dbUserId, friendUserId)
+          .catch(() => false);
+        if (!isFriend) return;
+      }
       io.to(getUserRoomName(friendUserId)).emit('dm:typing', {
         fromUserId: socket.data.dbUserId,
         pairKey: buildDmPairKey(socket.data.dbUserId, friendUserId),
@@ -2008,25 +2161,45 @@ export function registerSocketHandlers(
         }
         const reportRate = rateLimiter.checkEvent('dm:report', socket.data.dbUserId);
         if (!reportRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'dm:report',
+            errorCode: reportRate.errorCode ?? 'RATE_LIMITED',
+          });
           ack?.({ ok: false, error: reportRate.messageFa ?? 'RATE_LIMITED' });
           return;
         }
-        const reportedUserId = String(payload?.reportedUserId ?? '').trim();
         const messageId = String(payload?.messageId ?? '').trim();
-        if (!reportedUserId || !messageId) {
+        if (!messageId) {
           ack?.({ ok: false, error: 'گزارش نامعتبر است.' });
           return;
         }
-        const pairKey = buildDmPairKey(socket.data.dbUserId, reportedUserId);
+        const realMessage = await deps.prisma.directMessage.findUnique({
+          where: { id: messageId },
+          select: { id: true, pairKey: true, senderId: true, receiverId: true, content: true },
+        });
+        if (
+          !realMessage ||
+          (realMessage.senderId !== socket.data.dbUserId &&
+            realMessage.receiverId !== socket.data.dbUserId) ||
+          realMessage.senderId === socket.data.dbUserId
+        ) {
+          ack?.({ ok: false, error: 'پیام مورد نظر برای گزارش معتبر نیست.' });
+          return;
+        }
+        const verifiedReportedUserId = realMessage.senderId;
+        const pairKey = realMessage.pairKey;
         const ctx = await deps.dmService.getContextMessagesAround(pairKey, messageId, 5);
         const created = await deps.adminService.createChatReport({
           channel: 'DM',
           roomId: pairKey,
           messageId,
-          messageContent: ctx.reportedContent || '(پیام خصوصی)',
+          messageContent: ctx.reportedContent || realMessage.content,
           contextMessages: ctx.contextMessages,
           reporterUserId: socket.data.dbUserId,
-          reportedUserId,
+          reportedUserId: verifiedReportedUserId,
           reason: payload?.reason ?? 'گزارش از چت خصوصی',
         });
         emitMonitor({ kind: 'report_new', report: created });
@@ -2089,6 +2262,13 @@ export function registerSocketHandlers(
           targetKey: targetDbUserId,
         });
         if (!challengeRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: challengerDbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'friend:challenge_send',
+            errorCode: challengeRate.errorCode ?? 'RATE_LIMITED',
+          });
           socket.emit('friend:error', {
             code: 'RATE_LIMITED',
             messageFa: challengeRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -2211,6 +2391,16 @@ export function registerSocketHandlers(
           return;
         }
 
+        const maintenance = await checkMaintenanceBlock(socket);
+        if (maintenance.blocked) {
+          socket.emit('friend:error', {
+            code: 'MAINTENANCE_MODE',
+            messageFa: maintenance.messageFa ?? 'سرور در حال به‌روزرسانی است.',
+          });
+          ack?.({ ok: false, error: 'MAINTENANCE_MODE' });
+          return;
+        }
+
         const challengeId = payload?.challengeId ?? '';
         const challenge = pendingChallenges.get(challengeId);
         if (!challenge || challenge.expiresAt <= Date.now()) {
@@ -2268,6 +2458,8 @@ export function registerSocketHandlers(
         clearPendingChallenge(challengeId, 'accepted', socket.data.dbUserId);
         matchmaking.cancel(challengerSocket.id);
         matchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancel(challengerSocket.id);
+        tournamentMatchmaking.cancel(socket.id);
 
         const [p1Info, p2Info] = await Promise.all([
           loadAuthorizedTeam(challengerSocket),
@@ -2282,7 +2474,9 @@ export function registerSocketHandlers(
               userId: challengerSocket.data.userId,
               username: p1Info.username,
               trophies: p1Info.trophies,
+              avatarHeroId: p1Info.avatarHeroId ?? null,
               frameId: p1Info.frameId,
+              collectorAvatarId: p1Info.collectorAvatarId ?? null,
               bannerId: p1Info.bannerId,
               titleId: p1Info.titleId,
               finisherVfxId: p1Info.finisherVfxId,
@@ -2297,7 +2491,9 @@ export function registerSocketHandlers(
               userId: socket.data.userId,
               username: p2Info.username,
               trophies: p2Info.trophies,
+              avatarHeroId: p2Info.avatarHeroId ?? null,
               frameId: p2Info.frameId,
+              collectorAvatarId: p2Info.collectorAvatarId ?? null,
               bannerId: p2Info.bannerId,
               titleId: p2Info.titleId,
               finisherVfxId: p2Info.finisherVfxId,
@@ -2392,6 +2588,13 @@ export function registerSocketHandlers(
 
         const tournFindRate = rateLimiter.checkEvent('tournament:find', socket.data.dbUserId);
         if (!tournFindRate.allowed) {
+          rateLimiter.recordViolation({
+            socketId: socket.id,
+            userId: socket.data.dbUserId,
+            username: socket.data.username ?? null,
+            eventName: 'tournament:join_queue',
+            errorCode: tournFindRate.errorCode ?? 'RATE_LIMITED',
+          });
           socket.emit('tournament:error', {
             code: 'RATE_LIMITED',
             messageFa: tournFindRate.messageFa ?? ERROR_MESSAGES_FA.RATE_LIMITED,
@@ -2442,6 +2645,7 @@ export function registerSocketHandlers(
           trophies: userInfo.trophies,
           team: userInfo.team,
           currentWins: active.entry.currentWins,
+          clientIp: resolveSocketClientIp(socket),
         });
 
         ack?.({ ok: true, data: { queued: true } });
@@ -2613,5 +2817,14 @@ export function registerSocketHandlers(
     },
   };
 
-  return { matchManager, matchmaking, leaverPenaltyService, clanBridge, friendBridge, adminBridge };
+  return {
+    matchManager,
+    matchmaking,
+    tournamentMatchmaking,
+    rateLimiter,
+    leaverPenaltyService,
+    clanBridge,
+    friendBridge,
+    adminBridge,
+  };
 }

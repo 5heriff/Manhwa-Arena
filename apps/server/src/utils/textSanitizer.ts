@@ -54,7 +54,8 @@ export function normalizeForModeration(input: string): { spaced: string; compact
     .replace(BIDI_AND_INVISIBLE_RE, '')
     .replace(TATWEEL_RE, '')
     .replace(COMBINING_MARKS_RE, '')
-    .replace(/[يى]/g, 'ی')
+    .replace(/[يىئ]/g, 'ی')
+    .replace(/ؤ/g, 'و')
     .replace(/ك/g, 'ک')
     .replace(/ة/g, 'ه')
     .replace(/[أإآ]/g, 'ا');

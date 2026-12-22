@@ -7,6 +7,7 @@ import {
   ArrowUUpLeft,
   ArrowUp,
   Cards,
+  CaretLeft,
   CaretRight,
   CastleTurret,
   ChatsCircle,
@@ -155,6 +156,7 @@ export type GameIconName =
   | 'badge_moon_blade'
   | 'badge_dragon_seal'
   | 'badge_tournament_king'
+  | 'caret_left'
   | 'caret_right'
   | 'checks'
   | 'flag'
@@ -252,6 +254,7 @@ const ICON_MAP: Record<string, IconConfig> = {
   badge_moon_blade: { Icon: MoonStars, colorClass: 'text-purple-300' },
   badge_dragon_seal: { Icon: Hexagon, colorClass: 'text-orange-400' },
   badge_tournament_king: { Icon: Crown, colorClass: 'text-yellow-300' },
+  caret_left: { Icon: CaretLeft, colorClass: 'text-slate-200', weight: 'bold' },
   caret_right: { Icon: CaretRight, colorClass: 'text-slate-200', weight: 'bold' },
   checks: { Icon: Checks, colorClass: 'text-sky-400', weight: 'bold' },
   flag: { Icon: Flag, colorClass: 'text-rose-400' },

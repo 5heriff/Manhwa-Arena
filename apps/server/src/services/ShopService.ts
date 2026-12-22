@@ -53,7 +53,6 @@ export const DAILY_OFFER_COMMON_PACK_GOLD = 100;
 export const DAILY_OFFER_RARE_PACK_CARDS = 2;
 export const DAILY_OFFER_RARE_PACK_GOLD = 160;
 export const DAILY_OFFER_EPIC_PACK_CARDS = 1;
-export const DAILY_OFFER_EPIC_PACK_GOLD = 450;
 export const DAILY_OFFER_EPIC_PACK_CRYSTALS = 30;
 
 function hashString(str: string): number {
@@ -80,21 +79,19 @@ export function generateDailyOffersForDate(
   userId: string,
   dateKey: string,
   claimedSlots: number[],
-  ownedCharacterIds: readonly string[] = [],
+  _ownedCharacterIds: readonly string[] = [],
 ): DailyOfferDTO[] {
   const claimedSet = new Set(claimedSlots);
-  const ownedSet = new Set(ownedCharacterIds);
 
   const commons = CHARACTERS.filter((c) => c.rarity === 'common');
   const rares = CHARACTERS.filter((c) => c.rarity === 'rare');
   const epics = CHARACTERS.filter((c) => c.rarity === 'epic');
-  const ownedCommons = commons.filter((c) => ownedSet.has(c.id));
 
   const slot0Seed = hashString(`${userId}:${dateKey}:slot0`);
-  const freeIsGold = ownedCommons.length === 0 || slot0Seed % 2 === 0;
+  const freeIsGold = commons.length === 0 || slot0Seed % 2 === 0;
   const freeChar =
-    ownedCommons.length > 0
-      ? ownedCommons[hashString(`${userId}:${dateKey}:slot0_char`) % ownedCommons.length]!
+    commons.length > 0
+      ? commons[hashString(`${userId}:${dateKey}:slot0_char`) % commons.length]!
       : undefined;
 
   const slot0: DailyOfferDTO =
@@ -464,9 +461,11 @@ export class ShopService {
     const collectorAvatarId = user.collectorAvatarId ?? null;
     const showcaseAuraId = user.showcaseAuraId || DEFAULT_SHOWCASE_AURA_ID;
     const profileSkinId = user.profileSkinId || DEFAULT_PROFILE_SKIN_ID;
-    const equippedBadges = Array.isArray(user.equippedBadges)
-      ? user.equippedBadges.filter((v): v is string => typeof v === 'string' && v.length > 0)
-      : [];
+    const equippedBadges = (
+      Array.isArray(user.equippedBadges)
+        ? user.equippedBadges.filter((v): v is string => typeof v === 'string' && v.length > 0)
+        : []
+    ).filter((id) => ownedSet.has(id));
     const equippedBadgeSet = new Set(equippedBadges);
 
     return {

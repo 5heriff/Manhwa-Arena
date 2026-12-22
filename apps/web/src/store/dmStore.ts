@@ -98,6 +98,7 @@ export const useDmStore = create<DmStore>((set, get) => ({
   appendMessage: (message, myUserId, isViewingChat) => {
     const friendId = message.senderId === myUserId ? message.receiverId : message.senderId;
     const isIncoming = message.senderId !== myUserId;
+    let shouldRefreshConversations = false;
 
     set((state) => {
       const prevMsgs = state.messagesByFriend[friendId] ?? [];
@@ -119,8 +120,7 @@ export const useDmStore = create<DmStore>((set, get) => ({
       });
 
       if (!exists) {
-        // Trigger background refresh to get full friend profile metadata
-        void get().fetchConversations();
+        shouldRefreshConversations = true;
       } else {
         nextConversations = [...nextConversations].sort((a, b) => {
           const ta = a.lastMessage ? Date.parse(a.lastMessage.createdAt) : 0;
@@ -134,30 +134,93 @@ export const useDmStore = create<DmStore>((set, get) => ({
         delete nextTyping[friendId];
       }
 
+      const baseUnread = computeUnreadTotal(nextConversations);
+      const nextTotalUnread =
+        !exists && isIncoming && !isViewingChat
+          ? Math.min(99, state.totalUnreadCount + 1)
+          : baseUnread;
+
       return {
         messagesByFriend: {
           ...state.messagesByFriend,
           [friendId]: nextMsgs,
         },
         conversations: nextConversations,
-        totalUnreadCount: computeUnreadTotal(nextConversations),
+        totalUnreadCount: nextTotalUnread,
         typingByFriend: nextTyping,
       };
     });
+
+    if (shouldRefreshConversations) {
+      void get().fetchConversations();
+    }
   },
 
   removeMessageById: (messageId) => {
+    let shouldRefreshConversations = false;
     set((state) => {
       let changed = false;
+      const myUserId = useGameStore.getState().profile?.id;
       const nextByFriend: Record<string, DirectMessageDTO[]> = {};
+      const removedMessages: Array<{ friendId: string; msg: DirectMessageDTO }> = [];
+
       for (const [fid, list] of Object.entries(state.messagesByFriend)) {
-        const filtered = list.filter((m) => m.id !== messageId);
-        if (filtered.length !== list.length) changed = true;
-        nextByFriend[fid] = filtered;
+        const removed = list.find((m) => m.id === messageId);
+        if (removed) {
+          changed = true;
+          removedMessages.push({ friendId: fid, msg: removed });
+          nextByFriend[fid] = list.filter((m) => m.id !== messageId);
+        } else {
+          nextByFriend[fid] = list;
+        }
       }
-      if (!changed) return state;
-      return { messagesByFriend: nextByFriend };
+
+      let convChanged = false;
+      const nextConversations = state.conversations.map((c) => {
+        const removedEntry = removedMessages.find((r) => r.friendId === c.friend.userId);
+        const isLastMsg = c.lastMessage?.id === messageId;
+        if (!isLastMsg && !removedEntry) return c;
+        convChanged = true;
+
+        const removedMsg = removedEntry?.msg ?? (isLastMsg ? c.lastMessage : null);
+        const wasUnreadIncoming = Boolean(
+          removedMsg &&
+            !removedMsg.readAt &&
+            myUserId &&
+            removedMsg.senderId !== myUserId,
+        );
+        const nextUnread = wasUnreadIncoming ? Math.max(0, c.unreadCount - 1) : c.unreadCount;
+
+        if (!isLastMsg) {
+          return { ...c, unreadCount: nextUnread };
+        }
+        const remaining = nextByFriend[c.friend.userId];
+        if (remaining && remaining.length > 0) {
+          return {
+            ...c,
+            lastMessage: remaining[remaining.length - 1] ?? null,
+            unreadCount: nextUnread,
+          };
+        }
+        shouldRefreshConversations = true;
+        return {
+          ...c,
+          lastMessage: null,
+          unreadCount: nextUnread,
+        };
+      });
+
+      if (!changed && !convChanged) return state;
+      return {
+        messagesByFriend: nextByFriend,
+        conversations: nextConversations,
+        totalUnreadCount: computeUnreadTotal(nextConversations),
+      };
     });
+
+    if (shouldRefreshConversations) {
+      void get().fetchConversations();
+    }
   },
 
   applyReadReceipt: (receipt, myUserId) => {

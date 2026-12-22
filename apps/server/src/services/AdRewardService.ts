@@ -256,7 +256,7 @@ export class AdRewardService {
         ? [{ lastAdWatchedAt: null }, { lastAdWatchedAt: { lte: cooldownCutoff } }]
         : undefined;
 
-      const txUser = await this.prisma.$transaction(async (tx) => {
+      const txResult = await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.findUnique({
           where: { id: userId },
           select: {
@@ -284,6 +284,24 @@ export class AdRewardService {
           user.lastAdWatchedAt.getTime() > cooldownCutoff.getTime()
         ) {
           throw new Error('AD_COOLDOWN_ACTIVE');
+        }
+
+        // برای reduce_chest_time: اعتبارسنجی صندوقچه پیش از مصرف سهمیه و کول‌داون کاربر
+        let chestToReduce: { id: string; unlockStartAt: Date; durationSec: number } | null = null;
+        if (verified.placement === 'reduce_chest_time') {
+          const slotIndex = verified.chestSlotIndex;
+          if (typeof slotIndex !== 'number') throw new Error('INVALID_CHEST_SLOT');
+          const chest = await tx.userChest.findUnique({
+            where: { userId_slotIndex: { userId, slotIndex } },
+          });
+          if (!chest || chest.status !== 'unlocking' || !chest.unlockStartAt) {
+            throw new Error('CHEST_NOT_UNLOCKING');
+          }
+          chestToReduce = {
+            id: chest.id,
+            unlockStartAt: chest.unlockStartAt,
+            durationSec: chest.durationSec,
+          };
         }
 
         const claim = await tx.user.updateMany({
@@ -318,42 +336,36 @@ export class AdRewardService {
           throw new Error('AD_COOLDOWN_ACTIVE');
         }
 
-        return user;
+        let reducedSec = 0;
+        if (chestToReduce) {
+          reducedSec = config.chestTimeReduceSec;
+          const newStartAt = new Date(chestToReduce.unlockStartAt.getTime() - reducedSec * 1000);
+          const elapsedSec = Math.floor((now.getTime() - newStartAt.getTime()) / 1000);
+          await tx.userChest.update({
+            where: { id: chestToReduce.id },
+            data: {
+              unlockStartAt: newStartAt,
+              status: elapsedSec >= chestToReduce.durationSec ? 'ready' : 'unlocking',
+            },
+          });
+        }
+
+        return { user, timeReducedSec: reducedSec };
       });
 
       this.rememberConsumedToken(normalizedToken);
 
       let goldEarned = 0;
-      let timeReducedSec = 0;
+      const timeReducedSec = txResult.timeReducedSec;
 
       if (verified.placement === 'free_gold') {
         goldEarned = config.freeGoldReward;
         await this.wallet.credit({
-          externalUserId: txUser.externalId,
+          externalUserId: txResult.user.externalId,
           currency: 'gold',
           amount: goldEarned,
           idempotencyKey: `ad_gold_${userId}_${randomUUID().slice(0, 8)}`,
           reason: 'rewarded_ad_free_gold',
-        });
-      } else if (verified.placement === 'reduce_chest_time') {
-        const slotIndex = verified.chestSlotIndex;
-        if (typeof slotIndex !== 'number') throw new Error('INVALID_CHEST_SLOT');
-        const chest = await this.prisma.userChest.findUnique({
-          where: { userId_slotIndex: { userId, slotIndex } },
-        });
-        if (!chest || chest.status !== 'unlocking' || !chest.unlockStartAt) {
-          throw new Error('CHEST_NOT_UNLOCKING');
-        }
-
-        timeReducedSec = config.chestTimeReduceSec;
-        const newStartAt = new Date(chest.unlockStartAt.getTime() - timeReducedSec * 1000);
-        const elapsedSec = Math.floor((now.getTime() - newStartAt.getTime()) / 1000);
-        await this.prisma.userChest.update({
-          where: { id: chest.id },
-          data: {
-            unlockStartAt: newStartAt,
-            status: elapsedSec >= chest.durationSec ? 'ready' : 'unlocking',
-          },
         });
       }
 

@@ -55,7 +55,6 @@ interface ChatDrawerStore {
   currentRoomId: string | null;
   rooms: GlobalChatRoomInfoDTO[];
   globalMessages: GlobalChatMessageDTO[];
-  globalUnreadCount: number;
   clanUnreadCount: number;
   localMutedUserIds: string[];
   localMutedUserNames: Record<string, string>;
@@ -89,7 +88,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
   currentRoomId: null,
   rooms: [],
   globalMessages: [],
-  globalUnreadCount: 0,
   clanUnreadCount: 0,
   localMutedUserIds: loadLocalMutedUserIds(),
   localMutedUserNames: loadLocalMutedNames(),
@@ -100,7 +98,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
   setOpen: (open) => {
     set((state) => ({
       isOpen: open,
-      globalUnreadCount: open && state.activeTab === 'global' ? 0 : state.globalUnreadCount,
       clanUnreadCount: open && state.activeTab === 'clan' ? 0 : state.clanUnreadCount,
     }));
   },
@@ -113,7 +110,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
   setActiveTab: (tab) => {
     set((state) => ({
       activeTab: tab,
-      globalUnreadCount: state.isOpen && tab === 'global' ? 0 : state.globalUnreadCount,
       clanUnreadCount: state.isOpen && tab === 'clan' ? 0 : state.clanUnreadCount,
     }));
   },
@@ -122,7 +118,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
     set((state) => ({
       isOpen: true,
       activeTab: tab,
-      globalUnreadCount: tab === 'global' ? 0 : state.globalUnreadCount,
       clanUnreadCount: tab === 'clan' ? 0 : state.clanUnreadCount,
     }));
   },
@@ -165,7 +160,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
     const nextMessages = [...state.globalMessages, message].slice(-GLOBAL_CHAT_HISTORY_LIMIT);
     set({
       globalMessages: nextMessages,
-      globalUnreadCount: 0,
     });
   },
 
@@ -227,7 +221,6 @@ export const useChatDrawerStore = create<ChatDrawerStore>((set, get) => ({
       currentRoomId: null,
       rooms: [],
       globalMessages: [],
-      globalUnreadCount: 0,
       clanUnreadCount: 0,
       globalJoinedOnce: false,
       isGlobalLoading: false,

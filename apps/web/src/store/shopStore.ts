@@ -28,6 +28,7 @@ interface ShopStore {
   startAd: (placement: AdPlacement, chestSlotIndex?: number) => Promise<void>;
   completeActiveAd: () => Promise<void>;
   cancelActiveAd: () => void;
+  reset: () => void;
 }
 
 export const useShopStore = create<ShopStore>((set, get) => ({
@@ -223,4 +224,13 @@ export const useShopStore = create<ShopStore>((set, get) => ({
   },
 
   cancelActiveAd: () => set({ activeAdWatch: null }),
+
+  reset: () =>
+    set({
+      dailyOffers: null,
+      cosmetics: null,
+      adStatus: null,
+      activeAdWatch: null,
+      isBusy: false,
+    }),
 }));

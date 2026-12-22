@@ -264,7 +264,7 @@ async function bootstrap() {
     },
   });
 
-  const { matchManager, matchmaking, clanBridge, friendBridge, adminBridge } =
+  const { matchManager, matchmaking, tournamentMatchmaking, rateLimiter, leaverPenaltyService, clanBridge, friendBridge, adminBridge } =
     registerSocketHandlers(io, {
       prisma,
       authProvider,
@@ -288,6 +288,9 @@ async function bootstrap() {
   const shutdown = async () => {
     adminService.disposeTimers();
     matchmaking.dispose();
+    tournamentMatchmaking.dispose();
+    rateLimiter.dispose();
+    leaverPenaltyService.dispose();
     await redisService.disconnect();
     await disconnectPrisma();
     await app.close();

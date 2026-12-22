@@ -130,7 +130,9 @@ export interface LeaderboardEntryDTO {
   trophies: number;
   league: LeagueDef;
   equippedFrameId?: string;
+  avatarHeroId?: string | null;
   collectorAvatarId?: string | null;
+  fallbackHeroId?: string | null;
   clanId?: string | null;
   clanName?: string | null;
   clanTag?: string | null;

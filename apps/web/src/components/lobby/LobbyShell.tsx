@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { UserProfileDTO } from '@manhwa-arena/shared';
 import { useAdminStore } from '../../store/adminStore';
 import { useClanInspectStore } from '../../store/clanInspectStore';
+import { useDmStore } from '../../store/dmStore';
 import { useGameStore } from '../../store/gameStore';
 import { useFriendStore } from '../../store/friendStore';
 import { useProfileInspectStore } from '../../store/profileInspectStore';
@@ -76,6 +77,7 @@ export function LobbyShell({
   const refreshProfile = useGameStore((s) => s.refreshProfile);
   const friendIncomingCount = useFriendStore((s) => s.incomingCount);
   const fetchFriends = useFriendStore((s) => s.fetchFriends);
+  const fetchDmConversations = useDmStore((s) => s.fetchConversations);
   const chestRewardModal = useGameStore((s) => s.chestRewardModal);
   const closeChestRewardModal = useGameStore((s) => s.closeChestRewardModal);
   const toast = useGameStore((s) => s.toast);
@@ -99,6 +101,8 @@ export function LobbyShell({
     tournamentModalOpen ||
     adminModalOpen ||
     settingsModalOpen ||
+    Boolean(activeWarning) ||
+    (giftsModalOpen && pendingGifts.length > 0) ||
     retentionModal !== null ||
     Boolean(activeAdWatch) ||
     Boolean(chestRewardModal) ||
@@ -109,9 +113,20 @@ export function LobbyShell({
     void refreshBadges();
     void refreshAdStatus();
     void fetchFriends();
+    void fetchDmConversations();
     void fetchPublicStatus();
     void fetchPendingGifts();
-  }, [profile.id, profile.trophies, profile.totalMatchesPlayed, refreshBadges, refreshAdStatus, fetchFriends, fetchPublicStatus, fetchPendingGifts]);
+  }, [
+    profile.id,
+    profile.trophies,
+    profile.totalMatchesPlayed,
+    refreshBadges,
+    refreshAdStatus,
+    fetchFriends,
+    fetchDmConversations,
+    fetchPublicStatus,
+    fetchPendingGifts,
+  ]);
 
   const upgradableCount = profile.characters.filter((c) => c.canUpgrade).length;
   const fallbackHeroId =
@@ -119,11 +134,14 @@ export function LobbyShell({
     profile.deck?.[0] ??
     profile.characters?.[0]?.characterId ??
     null;
-  const avatarSrc = profile.collectorAvatarId
-    ? `/assets/cosmetics/avatars/${profile.collectorAvatarId}.webp`
-    : fallbackHeroId
-      ? getCharacterPortraitUrl(fallbackHeroId)
-      : null;
+  const hasTopMaintenanceBanner = Boolean(maintenanceScheduledAt);
+  const hasTopAnnouncementBanner = Boolean(globalAnnouncement && !announcementDismissed);
+  const topBannerCount =
+    (hasTopMaintenanceBanner ? 1 : 0) + (hasTopAnnouncementBanner ? 1 : 0);
+  const headerTopClass =
+    topBannerCount === 2 ? 'top-14 pt-0.5' : topBannerCount === 1 ? 'top-7 pt-1' : 'top-0 pt-2.5';
+  const leftRailTopClass =
+    topBannerCount === 2 ? 'top-[116px]' : topBannerCount === 1 ? 'top-[88px]' : 'top-[62px]';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-transparent select-none">
@@ -150,69 +168,43 @@ export function LobbyShell({
       {/* لایه نورپردازی و ذرات تم محیطی انتخابی بازیکن */}
       <ArenaThemeOverlay themeId={profile.arenaThemeId} paused={isLobbyBackgroundObscured} />
 
-      {/* بنر شمارش معکوس تعمیرات نرم (با کامپوننت برگ CountdownText بدون ری‌رندر لابی) */}
-      {maintenanceScheduledAt && (
-        <div className="absolute top-0 inset-x-0 z-[45] px-4 pt-1 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto max-w-[780px] w-full flex items-center justify-between gap-2 rounded-b-md border border-rose-500/60 bg-[#2a0c16] px-3 py-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <GameIcon name="shield" className="h-3.5 w-3.5 shrink-0 text-rose-300" />
-              <span className="text-[11px] font-bold text-rose-100 truncate">
-                {maintenanceMessageFa || 'سرور به‌زودی برای تعمیرات متوقف می‌شود.'}
-              </span>
+      {/* کانتینر ستونی واحد برای بنرهای بالای صفحه (تعمیرات و اعلان سراسری بدون هم‌پوشانی) */}
+      {topBannerCount > 0 && (
+        <div className="absolute top-0 inset-x-0 z-40 px-4 pt-1 flex flex-col items-center gap-1 pointer-events-none">
+          {hasTopMaintenanceBanner && maintenanceScheduledAt && (
+            <div className="pointer-events-auto max-w-[780px] w-full flex items-center justify-between gap-2 rounded-md border border-rose-500/60 bg-[#2a0c16] px-3 py-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <GameIcon name="shield" className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                <span className="text-[11px] font-bold text-rose-100 truncate">
+                  {maintenanceMessageFa || 'سرور به‌زودی برای تعمیرات متوقف می‌شود.'}
+                </span>
+              </div>
+              <CountdownText
+                targetIso={maintenanceScheduledAt}
+                className="shrink-0 text-[11px] font-black text-amber-200 game-num"
+                onComplete={() => void fetchPublicStatus()}
+              />
             </div>
-            <CountdownText
-              targetIso={maintenanceScheduledAt}
-              className="shrink-0 text-[11px] font-black text-amber-200 game-num"
-            />
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* نشانگر جمع‌وجور ضرایب رویداد فعال و هدیه مدیریت */}
-      {(battlePassXpMultiplier > 1 || pvpWinGoldMultiplier > 1 || pendingGifts.length > 0) && (
-        <div className="absolute bottom-14 left-3 z-30 flex flex-col items-start gap-1.5 pointer-events-auto">
-          {pendingGifts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setGiftsModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-md border border-amber-400/70 bg-[#24163d] px-2.5 py-1 text-[10px] font-black text-amber-200 hover:bg-[#311f52]"
-            >
-              <GameIcon name="gift" className="h-3.5 w-3.5 text-amber-300" />
-              <span>هدیه مدیریت ({pendingGifts.length.toLocaleString('fa-IR')})</span>
-            </button>
-          )}
-          {battlePassXpMultiplier > 1 && (
-            <div className="rounded-md border border-purple-400/60 bg-[#1a1033] px-2 py-0.5 text-[10px] font-bold text-purple-200">
-              {battlePassXpMultiplier.toLocaleString('fa-IR')}× اکس‌پی گذرنامه
+          {hasTopAnnouncementBanner && globalAnnouncement && (
+            <div className="pointer-events-auto max-w-[780px] w-full flex items-center justify-between gap-2 rounded-md border border-amber-400/50 bg-[#1a1033]/95 px-3 py-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <GameIcon name="sparkle" className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[11px] font-bold text-amber-100 truncate">
+                  {globalAnnouncement}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={dismissAnnouncement}
+                className="text-amber-300 hover:text-amber-100 p-0.5 shrink-0"
+                title="بستن اعلان"
+              >
+                <GameIcon name="close" className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
-          {pvpWinGoldMultiplier > 1 && (
-            <div className="rounded-md border border-amber-400/60 bg-[#23190a] px-2 py-0.5 text-[10px] font-bold text-amber-200">
-              {pvpWinGoldMultiplier.toLocaleString('fa-IR')}× سکه PvP
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* بنر باریک و قابل بستن اعلان سراسری زنده */}
-      {globalAnnouncement && !announcementDismissed && (
-        <div className="absolute top-0 inset-x-0 z-40 px-4 pt-1 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto max-w-[780px] w-full flex items-center justify-between gap-2 rounded-b-md border border-amber-400/50 bg-[#1a1033]/95 px-3 py-1 shadow-lg">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <GameIcon name="sparkle" className="h-3.5 w-3.5 shrink-0" />
-              <span className="text-[11px] font-bold text-amber-100 truncate">
-                {globalAnnouncement}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={dismissAnnouncement}
-              className="text-amber-300 hover:text-amber-100 p-0.5 shrink-0"
-              title="بستن اعلان"
-            >
-              <GameIcon name="close" className="h-3.5 w-3.5" />
-            </button>
-          </div>
         </div>
       )}
 
@@ -220,7 +212,7 @@ export function LobbyShell({
       <header
         className={[
           'absolute inset-x-0 px-4 flex items-start justify-between gap-3 z-30 pointer-events-none',
-          globalAnnouncement && !announcementDismissed ? 'top-7 pt-1' : 'top-0 pt-2.5',
+          headerTopClass,
         ].join(' ')}
       >
         {/* پلاک شناور پروفایل و کاپ (کلیک‌پذیر برای مشاهده و ویرایش پروفایل) */}
@@ -239,34 +231,16 @@ export function LobbyShell({
               collectorAvatarId={profile.collectorAvatarId}
               sizeClass="h-12 w-12"
             >
-              {avatarSrc ? (
+              {fallbackHeroId ? (
                 <SmartImage
-                  key={avatarSrc}
-                  src={avatarSrc}
+                  key={fallbackHeroId}
+                  src={getCharacterPortraitUrl(fallbackHeroId)}
                   alt={profile.username}
-                  className={
-                    profile.collectorAvatarId
-                      ? 'h-full w-full object-cover object-center'
-                      : 'h-full w-full object-cover object-top'
-                  }
+                  className="h-full w-full object-cover object-top"
                   fallback={
-                    fallbackHeroId && profile.collectorAvatarId ? (
-                      <SmartImage
-                        key={fallbackHeroId}
-                        src={getCharacterPortraitUrl(fallbackHeroId)}
-                        alt={profile.username}
-                        className="h-full w-full object-cover object-top"
-                        fallback={
-                          <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-                            <GameIcon name="crown" className="h-6 w-6" />
-                          </div>
-                        }
-                      />
-                    ) : (
-                      <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-                        <GameIcon name="crown" className="h-6 w-6" />
-                      </div>
-                    )
+                    <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
+                      <GameIcon name="crown" className="h-6 w-6" />
+                    </div>
                   }
                 />
               ) : (
@@ -370,8 +344,8 @@ export function LobbyShell({
         </div>
       </header>
 
-      {/* نوار ۳ دکمه آیکونی نگه‌داشت (مأموریت‌ها، گذرنامه فصل، لیگ و رده‌بندی) سمت چپ بالا */}
-      <div className="absolute top-[62px] left-4 z-20 flex flex-col gap-2 pointer-events-auto">
+      {/* نوار دکمه‌های آیکونی نگه‌داشت (مأموریت‌ها، گذرنامه فصل، لیگ، دوستان، تورنمنت و رویدادها/هدایا) سمت چپ بالا */}
+      <div className={`absolute left-4 z-20 flex flex-col gap-2 pointer-events-auto ${leftRailTopClass}`}>
         <GameButton
           variant="arcane"
           size="xs"
@@ -454,6 +428,33 @@ export function LobbyShell({
             title="تورنمنت هفتگی فعال است"
           />
         </GameButton>
+
+        {pendingGifts.length > 0 && (
+          <GameButton
+            variant="gold"
+            size="xs"
+            onClick={() => {
+              soundManager.playSfx('ui_click');
+              setGiftsModalOpen(true);
+            }}
+            className="relative min-w-[108px] justify-start"
+          >
+            <GameIcon name="gift" className="h-4 w-4 text-amber-300" />
+            <span>هدیه ({pendingGifts.length.toLocaleString('fa-IR')})</span>
+          </GameButton>
+        )}
+
+        {battlePassXpMultiplier > 1 && (
+          <div className="min-w-[108px] rounded-md border border-purple-400/60 bg-[#1a1033] px-2 py-0.5 text-[10px] font-bold text-purple-200 text-center">
+            {battlePassXpMultiplier.toLocaleString('fa-IR')}× اکس‌پی گذرنامه
+          </div>
+        )}
+
+        {pvpWinGoldMultiplier > 1 && (
+          <div className="min-w-[108px] rounded-md border border-amber-400/60 bg-[#23190a] px-2 py-0.5 text-[10px] font-bold text-amber-200 text-center">
+            {pvpWinGoldMultiplier.toLocaleString('fa-IR')}× سکه PvP
+          </div>
+        )}
       </div>
 
       {/* صحنه اصلی باز: هنگام باز بودن تب‌های دیگر آنمانت می‌شود تا حافظه GPU و پینت آزاد بماند */}
@@ -697,7 +698,7 @@ export function LobbyShell({
 
       {/* مودال اخطار مستقیم مدیریت */}
       {activeWarning && (
-        <div className="fixed inset-0 z-[80] bg-black/80 flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4">
           <GamePanel
             variant="obsidian"
             chamfer="lg"
@@ -722,7 +723,7 @@ export function LobbyShell({
       {/* مودال دریافت هدایای جبرانی همگانی */}
       {giftsModalOpen && pendingGifts.length > 0 && (
         <div
-          className="fixed inset-0 z-[75] bg-black/80 flex items-center justify-center p-4"
+          className="absolute inset-0 z-[75] bg-[#06040d]/85 flex items-center justify-center p-4"
           onClick={() => setGiftsModalOpen(false)}
         >
           <GamePanel
@@ -767,7 +768,9 @@ export function LobbyShell({
                         setClaimingGiftId(g.id);
                         try {
                           await api.claimGift(token, g.id);
+                          const isLast = pendingGifts.length <= 1;
                           removeClaimedGift(g.id);
+                          if (isLast) setGiftsModalOpen(false);
                           await refreshProfile();
                           showToast('هدیه با موفقیت دریافت شد!', 'success');
                         } catch (err) {

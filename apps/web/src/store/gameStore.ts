@@ -6,6 +6,17 @@ import type {
 } from '@manhwa-arena/shared';
 import { api } from '../lib/api';
 import { soundManager } from '../utils/soundManager';
+import { useAdminStore } from './adminStore';
+import { useBattleStore } from './battleStore';
+import { useChatDrawerStore } from './chatDrawerStore';
+import { useClanInspectStore } from './clanInspectStore';
+import { useClanStore } from './clanStore';
+import { useDmStore } from './dmStore';
+import { useFriendStore } from './friendStore';
+import { useProfileInspectStore } from './profileInspectStore';
+import { useRetentionStore } from './retentionStore';
+import { useShopStore } from './shopStore';
+import { useTournamentStore } from './tournamentStore';
 
 export type LobbyTab = 'battle' | 'heroes' | 'shop' | 'clan';
 
@@ -115,6 +126,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   logout: () => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+    useBattleStore.getState().resetBattle();
+    useClanStore.getState().clear();
+    useChatDrawerStore.getState().reset();
+    useDmStore.getState().reset();
+    useFriendStore.getState().reset();
+    useAdminStore.getState().reset();
+    useTournamentStore.getState().reset();
+    useRetentionStore.getState().reset();
+    useShopStore.getState().reset();
+    useProfileInspectStore.getState().closePlayerProfile();
+    useClanInspectStore.getState().closeClanProfile();
     set({
       token: null,
       profile: null,

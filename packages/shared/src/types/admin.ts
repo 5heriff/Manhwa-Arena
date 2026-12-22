@@ -229,7 +229,7 @@ export interface AdminPlayerDetailsDTO {
 export type AdminGrantItemPayload =
   | { kind: 'character_cards'; characterId: string; amount: number; reason: string }
   | { kind: 'cosmetic'; cosmeticId: string; reason: string }
-  | { kind: 'chest'; chestType: 'bronze' | 'silver' | 'gold' | 'legendary'; reason: string };
+  | { kind: 'chest'; chestType: 'silver' | 'gold' | 'epic' | 'legendary'; reason: string };
 
 // --- Phase 2: Live Matches & Anti-Abuse Radar ---
 export interface AdminLiveMatchDTO {

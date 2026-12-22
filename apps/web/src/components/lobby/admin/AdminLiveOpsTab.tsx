@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GlobalGiftDTO, GlobalGiftTargetScope } from '@manhwa-arena/shared';
 import { api } from '../../../lib/api';
 import { useAdminStore } from '../../../store/adminStore';
@@ -6,6 +6,7 @@ import { useGameStore } from '../../../store/gameStore';
 import { formatFaNumber } from '../../../utils/format';
 import { GameButton, GameIcon } from '../../game-ui';
 import { AdminConfirmButton } from './AdminConfirmButton';
+import { formatGiftScopeFa } from './adminLabels';
 
 type LiveOpsSubTab = 'events' | 'gifts' | 'tournament' | 'ads_maint';
 
@@ -49,6 +50,10 @@ export function AdminLiveOpsTab() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
 
+  const initializedConfigRef = useRef(false);
+  const dirtyFieldsRef = useRef<Set<string>>(new Set());
+  const markDirty = (field: string) => dirtyFieldsRef.current.add(field);
+
   const loadGifts = useCallback(async () => {
     if (!token) return;
     try {
@@ -65,15 +70,18 @@ export function AdminLiveOpsTab() {
 
   useEffect(() => {
     if (!config) return;
-    setBpMult(String(config.battlePassXpMultiplier ?? 1));
-    setGoldMult(String(config.pvpWinGoldMultiplier ?? 1));
-    setAnnouncementInput(config.globalAnnouncement ?? '');
-    setAdsEnabled(config.adsEnabled);
-    setAdDailyCap(String(config.adDailyCap));
-    setAdCooldownSec(String(config.adCooldownSec));
-    setAdGoldReward(String(config.adGoldReward));
-    setMaintenanceMode(config.maintenanceMode);
-    setMaintenanceMessage(config.maintenanceMessage ?? '');
+    const isInitial = !initializedConfigRef.current;
+    initializedConfigRef.current = true;
+    const dirty = dirtyFieldsRef.current;
+    if (isInitial || !dirty.has('bpMult')) setBpMult(String(config.battlePassXpMultiplier ?? 1));
+    if (isInitial || !dirty.has('goldMult')) setGoldMult(String(config.pvpWinGoldMultiplier ?? 1));
+    if (isInitial || !dirty.has('announcement')) setAnnouncementInput(config.globalAnnouncement ?? '');
+    if (isInitial || !dirty.has('adsEnabled')) setAdsEnabled(config.adsEnabled);
+    if (isInitial || !dirty.has('adDailyCap')) setAdDailyCap(String(config.adDailyCap));
+    if (isInitial || !dirty.has('adCooldownSec')) setAdCooldownSec(String(config.adCooldownSec));
+    if (isInitial || !dirty.has('adGoldReward')) setAdGoldReward(String(config.adGoldReward));
+    if (isInitial || !dirty.has('maintenanceMode')) setMaintenanceMode(config.maintenanceMode);
+    if (isInitial || !dirty.has('maintenanceMessage')) setMaintenanceMessage(config.maintenanceMessage ?? '');
   }, [config]);
 
   const handleSaveMultipliers = async () => {
@@ -83,7 +91,11 @@ export function AdminLiveOpsTab() {
         battlePassXpMultiplier: Number(bpMult),
         pvpWinGoldMultiplier: Number(goldMult),
       });
-      if (ok) void fetchAuditLogs();
+      if (ok) {
+        dirtyFieldsRef.current.delete('bpMult');
+        dirtyFieldsRef.current.delete('goldMult');
+        void fetchAuditLogs();
+      }
     } finally {
       setBusy(false);
     }
@@ -95,6 +107,7 @@ export function AdminLiveOpsTab() {
       const nextMessage = clear ? null : announcementInput.trim() || null;
       const ok = await updateConfig({ globalAnnouncement: nextMessage });
       if (ok) {
+        dirtyFieldsRef.current.delete('announcement');
         if (clear) setAnnouncementInput('');
         void fetchAuditLogs();
       }
@@ -157,7 +170,7 @@ export function AdminLiveOpsTab() {
     }
   };
 
-  const handleSaveAdsAndMaint = async () => {
+  const handleSaveAds = async () => {
     setBusy(true);
     try {
       const ok = await updateConfig({
@@ -165,10 +178,48 @@ export function AdminLiveOpsTab() {
         adDailyCap: Number(adDailyCap),
         adCooldownSec: Number(adCooldownSec),
         adGoldReward: Number(adGoldReward),
-        maintenanceMode,
+      });
+      if (ok) {
+        dirtyFieldsRef.current.delete('adsEnabled');
+        dirtyFieldsRef.current.delete('adDailyCap');
+        dirtyFieldsRef.current.delete('adCooldownSec');
+        dirtyFieldsRef.current.delete('adGoldReward');
+        void fetchAuditLogs();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleMaintenanceImmediate = async () => {
+    const nextMode = !maintenanceMode;
+    setBusy(true);
+    try {
+      const ok = await updateConfig({
+        maintenanceMode: nextMode,
         maintenanceMessage: maintenanceMessage.trim(),
       });
-      if (ok) void fetchAuditLogs();
+      if (ok) {
+        setMaintenanceMode(nextMode);
+        dirtyFieldsRef.current.delete('maintenanceMode');
+        dirtyFieldsRef.current.delete('maintenanceMessage');
+        void fetchAuditLogs();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveMaintenanceMessage = async () => {
+    setBusy(true);
+    try {
+      const ok = await updateConfig({
+        maintenanceMessage: maintenanceMessage.trim(),
+      });
+      if (ok) {
+        dirtyFieldsRef.current.delete('maintenanceMessage');
+        void fetchAuditLogs();
+      }
     } finally {
       setBusy(false);
     }
@@ -253,7 +304,10 @@ export function AdminLiveOpsTab() {
                   max={5}
                   step={0.5}
                   value={bpMult}
-                  onChange={(e) => setBpMult(e.target.value)}
+                  onChange={(e) => {
+                    markDirty('bpMult');
+                    setBpMult(e.target.value);
+                  }}
                   className="bg-[#1b1430] border border-white/15 rounded px-2.5 py-1.5 text-white"
                 />
               </label>
@@ -265,7 +319,10 @@ export function AdminLiveOpsTab() {
                   max={5}
                   step={0.5}
                   value={goldMult}
-                  onChange={(e) => setGoldMult(e.target.value)}
+                  onChange={(e) => {
+                    markDirty('goldMult');
+                    setGoldMult(e.target.value);
+                  }}
                   className="bg-[#1b1430] border border-white/15 rounded px-2.5 py-1.5 text-white"
                 />
               </label>
@@ -291,7 +348,10 @@ export function AdminLiveOpsTab() {
               </div>
               <textarea
                 value={announcementInput}
-                onChange={(e) => setAnnouncementInput(e.target.value)}
+                onChange={(e) => {
+                  markDirty('announcement');
+                  setAnnouncementInput(e.target.value);
+                }}
                 rows={3}
                 maxLength={300}
                 placeholder="مثلاً: رویداد دوبرابر شدن سکه تا ساعت ۲۲ فعال است..."
@@ -381,7 +441,11 @@ export function AdminLiveOpsTab() {
               <GameButton
                 variant="gold"
                 size="xs"
-                disabled={busy || !gTitle.trim()}
+                disabled={
+                  busy ||
+                  !gTitle.trim() ||
+                  ((Number(gGold) || 0) <= 0 && (Number(gCrystals) || 0) <= 0)
+                }
                 onClick={() => void handleCreateGift()}
               >
                 <GameIcon name="plus" className="h-3.5 w-3.5" />
@@ -401,7 +465,8 @@ export function AdminLiveOpsTab() {
                     <div className="min-w-0 truncate">
                       <span className="font-bold text-amber-200">{g.title}</span> —{' '}
                       {formatFaNumber(g.gold)} سکه • {formatFaNumber(g.crystals)} کریستال •{' '}
-                      {g.targetScope} • دریافت‌شده: {formatFaNumber(g.claimCount ?? 0)}
+                      {formatGiftScopeFa(g.targetScope)} • دریافت‌شده:{' '}
+                      {formatFaNumber(g.claimCount ?? 0)}
                     </div>
                     <AdminConfirmButton
                       label="حذف"
@@ -501,7 +566,10 @@ export function AdminLiveOpsTab() {
                   <GameButton
                     variant={adsEnabled ? 'emerald' : 'crimson'}
                     size="xs"
-                    onClick={() => setAdsEnabled((v) => !v)}
+                    onClick={() => {
+                      markDirty('adsEnabled');
+                      setAdsEnabled((v) => !v);
+                    }}
                   >
                     <GameIcon name={adsEnabled ? 'check' : 'ban'} className="h-3.5 w-3.5" />
                     <span>{adsEnabled ? 'فعال' : 'غیرفعال'}</span>
@@ -513,7 +581,10 @@ export function AdminLiveOpsTab() {
                     type="number"
                     min={0}
                     value={adDailyCap}
-                    onChange={(e) => setAdDailyCap(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('adDailyCap');
+                      setAdDailyCap(e.target.value);
+                    }}
                     className="rounded bg-[#1b1430] border border-white/15 px-2.5 py-1.5 text-white"
                   />
                 </label>
@@ -523,7 +594,10 @@ export function AdminLiveOpsTab() {
                     type="number"
                     min={0}
                     value={adCooldownSec}
-                    onChange={(e) => setAdCooldownSec(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('adCooldownSec');
+                      setAdCooldownSec(e.target.value);
+                    }}
                     className="rounded bg-[#1b1430] border border-white/15 px-2.5 py-1.5 text-white"
                   />
                 </label>
@@ -533,10 +607,24 @@ export function AdminLiveOpsTab() {
                     type="number"
                     min={1}
                     value={adGoldReward}
-                    onChange={(e) => setAdGoldReward(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('adGoldReward');
+                      setAdGoldReward(e.target.value);
+                    }}
                     className="rounded bg-[#1b1430] border border-white/15 px-2.5 py-1.5 text-white"
                   />
                 </label>
+                <div className="flex justify-end pt-1">
+                  <GameButton
+                    variant="gold"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() => void handleSaveAds()}
+                  >
+                    <GameIcon name="check" className="h-3.5 w-3.5" />
+                    <span>ذخیره تنظیمات تبلیغات</span>
+                  </GameButton>
+                </div>
               </div>
 
               {/* کارت واحد تعمیرات: فوری + نرم با شمارش معکوس */}
@@ -567,39 +655,55 @@ export function AdminLiveOpsTab() {
                   <span>پیام تعمیرات نمایش‌داده‌شده به کاربران</span>
                   <textarea
                     value={maintenanceMessage}
-                    onChange={(e) => setMaintenanceMessage(e.target.value)}
+                    onChange={(e) => {
+                      markDirty('maintenanceMessage');
+                      setMaintenanceMessage(e.target.value);
+                    }}
                     rows={2}
                     maxLength={300}
                     className="rounded bg-[#1b1430] border border-white/15 px-2.5 py-1.5 text-white resize-none"
                   />
                 </label>
 
+                <div className="flex justify-end">
+                  <GameButton
+                    variant="stone"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() => void handleSaveMaintenanceMessage()}
+                  >
+                    <GameIcon name="check" className="h-3.5 w-3.5" />
+                    <span>ذخیره پیام تعمیرات</span>
+                  </GameButton>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] text-slate-400">تعمیرات فوری</span>
-                    <GameButton
-                      variant={maintenanceMode ? 'crimson' : 'emerald'}
+                    <AdminConfirmButton
+                      label={maintenanceMode ? 'خاموش کردن تعمیرات' : 'فعال‌سازی فوری'}
+                      confirmLabel={maintenanceMode ? 'تأیید باز کردن' : 'تأیید قفل سرور'}
+                      variant={maintenanceMode ? 'emerald' : 'crimson'}
                       size="xs"
+                      icon={maintenanceMode ? 'unlock' : 'lock'}
+                      disabled={busy}
                       className="justify-center"
-                      onClick={() => setMaintenanceMode((v) => !v)}
-                    >
-                      <GameIcon name={maintenanceMode ? 'lock' : 'unlock'} className="h-3.5 w-3.5" />
-                      <span>{maintenanceMode ? 'فعال (مسدود)' : 'خاموش'}</span>
-                    </GameButton>
+                      onConfirm={handleToggleMaintenanceImmediate}
+                    />
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] text-slate-400">تعمیرات نرم (شمارش معکوس)</span>
                     <div className="flex flex-wrap gap-1">
                       {[5, 10, 15].map((min) => (
-                        <GameButton
+                        <AdminConfirmButton
                           key={min}
+                          label={`${formatFaNumber(min)}د`}
+                          confirmLabel={`تأیید ${formatFaNumber(min)}د`}
                           variant="crimson"
                           size="xs"
                           disabled={busy}
-                          onClick={() => void handleScheduleMaint(min)}
-                        >
-                          {formatFaNumber(min)}د
-                        </GameButton>
+                          onConfirm={() => handleScheduleMaint(min)}
+                        />
                       ))}
                       {config?.maintenanceScheduledAt && (
                         <GameButton
@@ -615,18 +719,6 @@ export function AdminLiveOpsTab() {
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div className="flex justify-end">
-              <GameButton
-                variant="gold"
-                size="sm"
-                disabled={busy}
-                onClick={() => void handleSaveAdsAndMaint()}
-              >
-                <GameIcon name="check" className="h-4 w-4" />
-                <span>ذخیره تنظیمات تبلیغات و تعمیرات فوری</span>
-              </GameButton>
             </div>
           </div>
         )}

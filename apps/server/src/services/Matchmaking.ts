@@ -29,7 +29,7 @@ export const MATCHMAKING_LEVEL_DIFF_MEDIUM = 2.5;
 export const MATCHMAKING_NEWBIE_LEVEL_THRESHOLD = 2.0;
 export const MATCHMAKING_NEWBIE_MAX_LEVEL_DIFF = 1.2;
 export const MATCHMAKING_NEWBIE_MAX_TROPHY_DIFF = 200;
-export const MATCHMAKING_LATE_MAX_LEVEL_DIFF = 2.0;
+export const MATCHMAKING_LATE_MAX_LEVEL_DIFF = 2.5;
 export const MATCHMAKING_LATE_MAX_TROPHY_DIFF = 450;
 
 export const BOT_FALLBACK_MIN_MS = 50_000;
@@ -465,6 +465,7 @@ export class MatchmakingService {
     this.scanTimer = setInterval(() => {
       this.scanQueue();
     }, this.scanIntervalMs);
+    this.scanTimer.unref?.();
   }
 
   private isCompatible(
@@ -474,7 +475,7 @@ export class MatchmakingService {
   ): boolean {
     const waitA = Math.max(0, (now - a.joinedAt) / 1000);
     const waitB = Math.max(0, (now - b.joinedAt) / 1000);
-    const waitSec = Math.min(waitA, waitB);
+    const waitSec = Math.max(waitA, waitB);
 
     const trophyDiff = Math.abs(a.trophies - b.trophies);
     const levelDiff = Math.abs(a.avgTeamLevel - b.avgTeamLevel);
@@ -491,7 +492,7 @@ export class MatchmakingService {
       return false;
     }
 
-    // از ۳۸ ثانیه به بعد: سقف سخت اختلاف لول <= 2.0 و کاپ <= 450
+    // از ۳۸ ثانیه به بعد: سقف سخت اختلاف لول <= 2.5 و کاپ <= 450
     if (waitSec >= MATCHMAKING_WINDOW_MEDIUM_SEC) {
       return (
         trophyDiff <= MATCHMAKING_LATE_MAX_TROPHY_DIFF &&
@@ -594,6 +595,7 @@ export interface TournamentQueueEntry {
   trophies: number;
   team: TeamMemberSelection[];
   currentWins: number;
+  clientIp?: string;
   joinedAt: number;
 }
 
@@ -631,33 +633,59 @@ export function buildTournamentBot(
 export class TournamentMatchmakingService {
   private readonly queue = new Map<string, TournamentQueueEntry>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  private readonly recentPvpPairs = new Map<string, number>();
   private readonly callbacks: TournamentMatchmakingCallbacks;
   private readonly botFallbackMs: number;
   private readonly winTolerance: number;
+  private readonly nowFn: () => number;
 
   constructor(
     callbacks: TournamentMatchmakingCallbacks,
     options?: {
       botFallbackMs?: number;
       winTolerance?: number;
+      now?: () => number;
     },
   ) {
     this.callbacks = callbacks;
     this.botFallbackMs = options?.botFallbackMs ?? TOURNAMENT_BOT_FALLBACK_MS;
     this.winTolerance = options?.winTolerance ?? TOURNAMENT_MATCHMAKING_WIN_TOLERANCE;
+    this.nowFn = options?.now ?? (() => Date.now());
+  }
+
+  public recordPvpPair(u1: string, u2: string, now = this.nowFn()): void {
+    for (const [key, ts] of this.recentPvpPairs) {
+      if (now - ts >= PVP_REMATCH_COOLDOWN_MS) {
+        this.recentPvpPairs.delete(key);
+      }
+    }
+    this.recentPvpPairs.set(makePvpPairKey(u1, u2), now);
+  }
+
+  public hasRecentPvpPair(u1: string, u2: string, now = this.nowFn()): boolean {
+    const key = makePvpPairKey(u1, u2);
+    const lastMatchedAt = this.recentPvpPairs.get(key);
+    if (lastMatchedAt === undefined) return false;
+    if (now - lastMatchedAt >= PVP_REMATCH_COOLDOWN_MS) {
+      this.recentPvpPairs.delete(key);
+      return false;
+    }
+    return true;
   }
 
   public enqueue(entry: Omit<TournamentQueueEntry, 'joinedAt'>): void {
     this.cancel(entry.socketId);
 
+    const now = this.nowFn();
     const fullEntry: TournamentQueueEntry = {
       ...entry,
-      joinedAt: Date.now(),
+      joinedAt: now,
     };
 
     const opponent = this.findBestOpponent(fullEntry);
     if (opponent) {
       this.remove(opponent.socketId);
+      this.recordPvpPair(opponent.dbUserId, fullEntry.dbUserId, now);
       this.callbacks.onPvpMatched(opponent, fullEntry);
       return;
     }
@@ -688,14 +716,29 @@ export class TournamentMatchmakingService {
     }
     this.timers.clear();
     this.queue.clear();
+    this.recentPvpPairs.clear();
   }
 
   private findBestOpponent(candidate: TournamentQueueEntry): TournamentQueueEntry | null {
+    const now = this.nowFn();
+    const blockSameIp =
+      process.env.NODE_ENV === 'production' && process.env.ALLOW_SAME_IP_PVP !== 'true';
     let best: TournamentQueueEntry | null = null;
     let bestDiff = Infinity;
 
     for (const other of this.queue.values()) {
       if (other.socketId === candidate.socketId || other.dbUserId === candidate.dbUserId) {
+        continue;
+      }
+      if (this.hasRecentPvpPair(candidate.dbUserId, other.dbUserId, now)) {
+        continue;
+      }
+      if (
+        blockSameIp &&
+        candidate.clientIp &&
+        other.clientIp &&
+        candidate.clientIp === other.clientIp
+      ) {
         continue;
       }
       const diff = Math.abs(other.currentWins - candidate.currentWins);

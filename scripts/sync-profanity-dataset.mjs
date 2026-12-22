@@ -51,7 +51,8 @@ function normalizeWord(input) {
       .replace(BIDI_AND_INVISIBLE_RE, '')
       .replace(TATWEEL_RE, '')
       .replace(COMBINING_MARKS_RE, '')
-      .replace(/[يى]/g, 'ی')
+      .replace(/[يىئ]/g, 'ی')
+      .replace(/ؤ/g, 'و')
       .replace(/ك/g, 'ک')
       .replace(/ة/g, 'ه')
       .replace(/[أإآ]/g, 'ا'),
@@ -178,7 +179,6 @@ const BASE_ALLOWLIST = [
   'شتر',
   'کثیف',
   'اشک',
-  'بکیر',
   'تکویر',
   'فکیر',
   'لکیر',
@@ -284,6 +284,9 @@ const EXTERNAL_EXCLUSIONS = new Set([
   'گوسفند',
   'لر',
   'لش',
+  'انی',
+  'پشمام',
+  'خنگ',
   'لخت',
   'ماچ',
   'ماچ کردنی',
@@ -296,7 +299,6 @@ const EXTERNAL_EXCLUSIONS = new Set([
   'گاوی',
   'خری',
   'منی',
-  'اب کیر',
   'بچه',
 ]);
 
@@ -325,6 +327,10 @@ const BASE_EXACT_WORDS = [
   'کصلیس',
   'کسمغز',
   'کصمغز',
+  'کس شعر',
+  'کس مغز',
+  'کس ننه',
+  'کس ده',
   'کسننه',
   'کصننه',
   'کیر',
@@ -372,7 +378,6 @@ const BASE_EXACT_WORDS = [
   'گوه',
   'گه',
   'عن',
-  'انی',
   'عنتر',
   'گاییدم',
   'گاییدمت',
@@ -413,7 +418,6 @@ const BASE_EXACT_WORDS = [
   'کونی‌زاده',
   'ولدزنا',
   'ولد زنا',
-  'نامرد',
   'پفیوز',
   'شاشو',
   'مفعول',

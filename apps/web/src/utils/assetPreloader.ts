@@ -98,8 +98,10 @@ export async function preloadImages(
   );
 }
 
+const BG_PRELOAD_CONCURRENCY = 3;
+
 /**
- * اجرای پیش‌بارگذاری پس‌زمینه در زمان بیکاری مرورگر تا بدون لگ وارد لابی شود.
+ * اجرای پیش‌بارگذاری پس‌زمینه با هم‌زمانی محدود (۳ درخواست) تا پهنای باند لابی اشغال نشود.
  */
 export function preloadImagesInBackground(urls: string[]): () => void {
   const uniqueUrls = Array.from(new Set(urls.filter((u) => u && !preloadedUrls.has(u))));
@@ -111,7 +113,18 @@ export function preloadImagesInBackground(urls: string[]): () => void {
 
   const start = () => {
     if (cancelled) return;
-    void preloadImages(uniqueUrls);
+    let nextIndex = 0;
+    const worker = async () => {
+      while (!cancelled && nextIndex < uniqueUrls.length) {
+        const url = uniqueUrls[nextIndex++];
+        if (!url || preloadedUrls.has(url)) continue;
+        await preloadImage(url);
+      }
+    };
+    const count = Math.min(BG_PRELOAD_CONCURRENCY, uniqueUrls.length);
+    for (let i = 0; i < count; i++) {
+      void worker();
+    }
   };
 
   const win = typeof window !== 'undefined'

@@ -183,12 +183,21 @@ describe('Admin Phase 2 LiveOps', () => {
     expect(auditLogs.length).toBe(5);
   });
 
-  it('prevents duplicate global gift claims under concurrent Promise.all requests', async () => {
+  it('prevents duplicate global gift claims under concurrent Promise.all requests and credits via wallet', async () => {
     const claimedSet = new Set<string>();
     let gold = 100;
     let crystals = 10;
 
     const prismaMock = {
+      user: {
+        findUnique: vi.fn(async () => ({
+          id: 'u1',
+          externalId: 'ext_u1',
+          gold,
+          crystals,
+          updatedAt: new Date(),
+        })),
+      },
       globalGift: {
         findUnique: vi.fn(async () => ({
           id: 'g1',
@@ -202,33 +211,32 @@ describe('Admin Phase 2 LiveOps', () => {
           createdAt: new Date(),
         })),
       },
-      $transaction: vi.fn(async (cb: any) => {
-        const tx = {
-          userGiftClaim: {
-            create: vi.fn(async ({ data }: any) => {
-              const key = `${data.giftId}:${data.userId}`;
-              if (claimedSet.has(key)) {
-                const err = new Error('Unique constraint failed') as Error & { code: string };
-                err.code = 'P2002';
-                throw err;
-              }
-              claimedSet.add(key);
-              return data;
-            }),
-          },
-          user: {
-            update: vi.fn(async ({ data }: any) => {
-              gold += data.gold.increment;
-              crystals += data.crystals.increment;
-              return { gold, crystals };
-            }),
-          },
-        };
-        return cb(tx);
-      }),
+      userGiftClaim: {
+        create: vi.fn(async ({ data }: any) => {
+          const key = `${data.giftId}:${data.userId}`;
+          if (claimedSet.has(key)) {
+            const err = new Error('Unique constraint failed') as Error & { code: string };
+            err.code = 'P2002';
+            throw err;
+          }
+          claimedSet.add(key);
+          return { id: 'claim_1', ...data };
+        }),
+        delete: vi.fn(async () => ({})),
+      },
     } as any;
 
-    const adminService = new AdminService(prismaMock, createBaseWalletMock());
+    const walletMock = createBaseWalletMock();
+    walletMock.credit = vi.fn(async ({ currency, amount }: any) => {
+      if (currency === 'gold') {
+        gold += amount;
+        return { balanceAfter: gold, transactionId: 'tx_g' };
+      }
+      crystals += amount;
+      return { balanceAfter: crystals, transactionId: 'tx_c' };
+    });
+
+    const adminService = new AdminService(prismaMock, walletMock);
     const results = await Promise.allSettled([
       adminService.claimGlobalGift('u1', 'g1'),
       adminService.claimGlobalGift('u1', 'g1'),
@@ -239,8 +247,49 @@ describe('Admin Phase 2 LiveOps', () => {
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect((rejected[0] as PromiseRejectedResult).reason.message).toBe('GIFT_ALREADY_CLAIMED');
+    expect(walletMock.credit).toHaveBeenCalledTimes(2);
     expect(gold).toBe(600);
     expect(crystals).toBe(30);
+  });
+
+  it('rejects claimGlobalGift with GIFT_NOT_ELIGIBLE when user is outside ACTIVE_24H/ACTIVE_7D scope', async () => {
+    const staleDate = new Date(Date.now() - 8 * 24 * 3_600_000);
+    const prismaMock = {
+      user: {
+        findUnique: vi.fn(async () => ({
+          id: 'u_stale',
+          externalId: 'ext_stale',
+          gold: 100,
+          crystals: 10,
+          updatedAt: staleDate,
+        })),
+      },
+      globalGift: {
+        findUnique: vi.fn(async () => ({
+          id: 'g_24h',
+          title: 'هدیه فعالین',
+          message: 'فقط برای فعالان ۲۴ ساعت گذشته',
+          gold: 200,
+          crystals: 5,
+          targetScope: 'ACTIVE_24H',
+          createdByAdminId: 'admin1',
+          expiresAt: new Date(Date.now() + 3600_000),
+          createdAt: new Date(),
+        })),
+      },
+      userGiftClaim: {
+        create: vi.fn(async () => ({ id: 'claim_x' })),
+        delete: vi.fn(async () => ({})),
+      },
+    } as any;
+
+    const walletMock = createBaseWalletMock();
+    const adminService = new AdminService(prismaMock, walletMock);
+    await expect(adminService.claimGlobalGift('u_stale', 'g_24h')).rejects.toThrow(
+      'GIFT_NOT_ELIGIBLE',
+    );
+    expect(prismaMock.userGiftClaim.create).not.toHaveBeenCalled();
+    expect(walletMock.credit).not.toHaveBeenCalled();
   });
 
   it('clamps event multipliers, schedules/cancels maintenance countdown, and reports health metrics', async () => {

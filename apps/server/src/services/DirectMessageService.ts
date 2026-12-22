@@ -230,18 +230,22 @@ export class DirectMessageService {
       if (matchingUserIds.length === 0) return [];
     }
 
-    const whereClause = targetUserId
-      ? {
-          OR: [{ senderId: targetUserId }, { receiverId: targetUserId }],
-        }
-      : matchingUserIds
-        ? {
-            OR: [
-              { senderId: { in: matchingUserIds } },
-              { receiverId: { in: matchingUserIds } },
-            ],
-          }
-        : undefined;
+    const filters: Array<Record<string, unknown>> = [];
+    if (targetUserId) {
+      filters.push({
+        OR: [{ senderId: targetUserId }, { receiverId: targetUserId }],
+      });
+    }
+    if (matchingUserIds) {
+      filters.push({
+        OR: [
+          { senderId: { in: matchingUserIds } },
+          { receiverId: { in: matchingUserIds } },
+        ],
+      });
+    }
+    const whereClause =
+      filters.length === 0 ? undefined : filters.length === 1 ? filters[0] : { AND: filters };
 
     const latestMessages = await this.prisma.directMessage.findMany({
       where: whereClause,
@@ -500,8 +504,12 @@ export class DirectMessageService {
   }
 
   public async getUnreadTotal(userId: string): Promise<number> {
+    const friendIds = await this.friendService.getAcceptedFriendIds(userId);
+    if (friendIds.length === 0) return 0;
+    const pairKeys = friendIds.map((fid) => buildDmPairKey(userId, fid));
     return this.prisma.directMessage.count({
       where: {
+        pairKey: { in: pairKeys },
         receiverId: userId,
         readAt: null,
       },

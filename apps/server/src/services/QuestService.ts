@@ -243,7 +243,7 @@ export class QuestService {
     },
     now = new Date(),
   ): Promise<void> {
-    if (stats.mode === 'friendly' || stats.mode === 'tournament') return;
+    if (stats.mode === 'friendly' || stats.mode === 'tournament' || stats.mode === 'practice') return;
     const deltas: Partial<Record<QuestType, number>> = {};
     if (stats.won) {
       deltas.WIN_MATCHES = 1;

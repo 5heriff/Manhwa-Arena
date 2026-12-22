@@ -17,6 +17,7 @@ import {
 import { useDmStore } from '../../store/dmStore';
 import { useGameStore } from '../../store/gameStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
+import { useShopStore } from '../../store/shopStore';
 import { getCharacterPortraitUrl } from '../../utils/assets';
 import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
@@ -68,6 +69,9 @@ export function DmPanel({ profile }: DmPanelProps) {
   const clearExpiredTyping = useDmStore((s) => s.clearExpiredTyping);
   const setError = useDmStore((s) => s.setError);
   const showToast = useGameStore((s) => s.showToast);
+  const cosmetics = useShopStore((s) => s.cosmetics);
+  const loadShopAll = useShopStore((s) => s.loadAll);
+  const token = useGameStore((s) => s.token);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -81,18 +85,26 @@ export function DmPanel({ profile }: DmPanelProps) {
   }, [fetchConversations]);
 
   useEffect(() => {
+    if (!cosmetics && token) {
+      void loadShopAll();
+    }
+  }, [cosmetics, token, loadShopAll]);
+
+  useEffect(() => {
     if (!activeFriendId) return;
     void fetchMessages(activeFriendId);
     markConversationReadLocally(activeFriendId);
     void emitDmMarkRead(activeFriendId);
   }, [activeFriendId, fetchMessages, markConversationReadLocally]);
 
+  const hasTypingEntries = Object.keys(typingByFriend).length > 0;
   useEffect(() => {
+    if (!hasTypingEntries) return;
     const timer = window.setInterval(() => {
       clearExpiredTyping();
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [clearExpiredTyping]);
+  }, [hasTypingEntries, clearExpiredTyping]);
 
   const activeConversation: DmConversationDTO | null = useMemo(() => {
     if (!activeFriendId) return null;
@@ -115,12 +127,16 @@ export function DmPanel({ profile }: DmPanelProps) {
       ...DEFAULT_EQUIPPED_STICKER_IDS,
       ...(profile.equippedStickerIds ?? []),
     ]);
+    for (const st of cosmetics?.stickers ?? []) {
+      if (st.owned) owned.add(st.id);
+    }
     return STICKERS.filter((st) => owned.has(st.id));
-  }, [profile.equippedStickerIds]);
+  }, [profile.equippedStickerIds, cosmetics?.stickers]);
 
+  const lastMessageId = messages.length > 0 ? (messages[messages.length - 1]?.id ?? null) : null;
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, activeFriendId]);
+  }, [lastMessageId, activeFriendId]);
 
   const handleSendText = async () => {
     if (!activeFriendId || sending) return;
@@ -144,6 +160,7 @@ export function DmPanel({ profile }: DmPanelProps) {
   const handleSendSticker = async (stickerId: string) => {
     if (!activeFriendId || sending) return;
     setSending(true);
+    setError(null);
     setStickerOpen(false);
     soundManager.playSfx('ui_click');
     try {
@@ -174,9 +191,7 @@ export function DmPanel({ profile }: DmPanelProps) {
     }
     soundManager.playSfx('ui_click');
     const res = await emitFriendChallengeSend(activeConversation.friend.userId);
-    if (res.ok) {
-      showToast(`چالش دوستانه برای ${activeConversation.friend.username} ارسال شد.`, 'success');
-    } else if (res.error) {
+    if (!res.ok && res.error && !/^[A-Z0-9_]+$/.test(res.error)) {
       showToast(res.error, 'error');
     }
   };
@@ -231,7 +246,11 @@ export function DmPanel({ profile }: DmPanelProps) {
                   className="w-full flex items-center gap-2.5 rounded-lg border border-slate-700/70 bg-slate-900/90 hover:bg-slate-800/90 px-2.5 py-2 text-right transition-colors"
                 >
                   <div className="relative shrink-0">
-                    <AvatarFrame frameId={conv.friend.avatarFrameId} sizeClass="h-9 w-9">
+                    <AvatarFrame
+                      frameId={conv.friend.avatarFrameId}
+                      collectorAvatarId={conv.friend.collectorAvatarId}
+                      sizeClass="h-9 w-9"
+                    >
                       <SmoothImage
                         src={portraitUrl}
                         alt={conv.friend.username}
@@ -305,7 +324,11 @@ export function DmPanel({ profile }: DmPanelProps) {
             onClick={() => openPlayerProfile(friend.userId)}
             className="flex min-w-0 flex-1 items-center gap-2 text-right hover:opacity-90"
           >
-            <AvatarFrame frameId={friend.avatarFrameId} sizeClass="h-7 w-7">
+            <AvatarFrame
+              frameId={friend.avatarFrameId}
+              collectorAvatarId={friend.collectorAvatarId}
+              sizeClass="h-7 w-7"
+            >
               <SmoothImage
                 src={getCharacterPortraitUrl(heroId)}
                 alt={friend.username}
@@ -415,7 +438,7 @@ export function DmPanel({ profile }: DmPanelProps) {
               className="flex flex-col items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900 hover:bg-slate-800 p-1"
               title={st.labelFa}
             >
-              <AnimatedSticker stickerId={st.id} sizeClass="h-8 w-8" />
+              <AnimatedSticker stickerId={st.id} sizeClass="h-8 w-8" hoverOnly />
             </button>
           ))}
         </div>

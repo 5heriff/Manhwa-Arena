@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   CHARACTERS,
   CHARACTERS_CATALOG,
@@ -136,20 +135,26 @@ export class TournamentService {
     this.battlePassService = battlePassService;
   }
 
-  /** دریافت تورنمنت فعال هفته جاری یا ساخت خودکار آن در صورت نبودن */
+  /** دریافت تورنمنت فعال فعلی (اولویت با تورنمنت سفارشی فعال) یا ساخت خودکار هفتگی */
   public async getOrCreateActiveTournament(now: Date = new Date()) {
+    const active = await this.prisma.tournament.findFirst({
+      where: {
+        status: 'ACTIVE',
+        endsAt: { gt: now },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (active) {
+      return active;
+    }
+
     const bounds = getIsoWeekBounds(now);
 
     const existing = await this.prisma.tournament.findUnique({
       where: { code: bounds.code },
     });
     if (existing) {
-      if (existing.status !== 'ACTIVE' && existing.endsAt > now) {
-        return this.prisma.tournament.update({
-          where: { id: existing.id },
-          data: { status: 'ACTIVE' },
-        });
-      }
+      // اگر تورنمنت هفتگی قبلاً ENDED شده است، دوباره ACTIVE نشود
       return existing;
     }
 
@@ -162,20 +167,31 @@ export class TournamentService {
       data: { status: 'ENDED' },
     });
 
-    return this.prisma.tournament.create({
-      data: {
-        code: bounds.code,
-        title: `تورنمنت هفتگی آرنا (هفته ${bounds.weekNumber})`,
-        description:
-          'نبرد عادلانه با لول برابر ۵ — ۶ برد برای قهرمانی، حداکثر ۳ باخت! اولین ورود رایگان است.',
-        status: 'ACTIVE',
-        startsAt: bounds.startsAt,
-        endsAt: bounds.endsAt,
-        maxWins: TOURNAMENT_MAX_WINS,
-        maxLosses: TOURNAMENT_MAX_LOSSES,
-        reentryCrystalCost: TOURNAMENT_REENTRY_CRYSTAL_COST,
-      },
-    });
+    try {
+      return await this.prisma.tournament.create({
+        data: {
+          code: bounds.code,
+          title: `تورنمنت هفتگی آرنا (هفته ${bounds.weekNumber})`,
+          description:
+            'نبرد عادلانه با لول برابر ۵ — ۶ برد برای قهرمانی، حداکثر ۳ باخت! اولین ورود رایگان است.',
+          status: 'ACTIVE',
+          startsAt: bounds.startsAt,
+          endsAt: bounds.endsAt,
+          maxWins: TOURNAMENT_MAX_WINS,
+          maxLosses: TOURNAMENT_MAX_LOSSES,
+          reentryCrystalCost: TOURNAMENT_REENTRY_CRYSTAL_COST,
+        },
+      });
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'P2002') {
+        const raced = await this.prisma.tournament.findUnique({
+          where: { code: bounds.code },
+        });
+        if (raced) return raced;
+      }
+      throw err;
+    }
   }
 
   public async getOrCreateEntry(tournamentId: string, userId: string) {
@@ -186,18 +202,31 @@ export class TournamentService {
     });
     if (existing) return existing;
 
-    return this.prisma.tournamentEntry.create({
-      data: {
-        tournamentId,
-        userId,
-        currentWins: 0,
-        currentLosses: 0,
-        bestWins: 0,
-        status: 'IDLE',
-        attempts: 0,
-        claimedMilestones: [],
-      },
-    });
+    try {
+      return await this.prisma.tournamentEntry.create({
+        data: {
+          tournamentId,
+          userId,
+          currentWins: 0,
+          currentLosses: 0,
+          bestWins: 0,
+          status: 'IDLE',
+          attempts: 0,
+          claimedMilestones: [],
+        },
+      });
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'P2002') {
+        const raced = await this.prisma.tournamentEntry.findUnique({
+          where: {
+            tournamentId_userId: { tournamentId, userId },
+          },
+        });
+        if (raced) return raced;
+      }
+      throw err;
+    }
   }
 
   public async getCurrentState(
@@ -278,25 +307,15 @@ export class TournamentService {
       if (user.crystals < crystalsSpent) {
         throw new Error('INSUFFICIENT_CRYSTALS');
       }
-
-      const key =
-        idempotencyKey ??
-        `tournament_reentry_${tournament.id}_${userId}_a${entry.attempts + 1}_${randomUUID().slice(0, 6)}`;
-      await this.wallet.debit({
-        externalUserId: user.externalId,
-        currency: 'crystals',
-        amount: crystalsSpent,
-        idempotencyKey: key,
-        reason: `tournament_reentry_${tournament.code}`,
-        metadata: {
-          tournamentId: tournament.id,
-          attempt: entry.attempts + 1,
-        },
-      });
     }
 
-    const updated = await this.prisma.tournamentEntry.update({
-      where: { id: entry.id },
+    // قفل خوش‌بینانه اتمیک قبل از کسر کریستال
+    const lockResult = await this.prisma.tournamentEntry.updateMany({
+      where: {
+        id: entry.id,
+        status: entry.status,
+        attempts: entry.attempts,
+      },
       data: {
         currentWins: 0,
         currentLosses: 0,
@@ -304,6 +323,44 @@ export class TournamentService {
         attempts: entry.attempts + 1,
         // bestWins و claimedMilestones عمداً حفظ می‌شوند
       },
+    });
+    if (lockResult.count !== 1) {
+      throw new Error('TOURNAMENT_ALREADY_ACTIVE');
+    }
+
+    if (!isFirstEntry && crystalsSpent > 0) {
+      const key =
+        idempotencyKey ??
+        `tournament_reentry_${tournament.id}_${userId}_a${entry.attempts + 1}`;
+      try {
+        await this.wallet.debit({
+          externalUserId: user.externalId,
+          currency: 'crystals',
+          amount: crystalsSpent,
+          idempotencyKey: key,
+          reason: `tournament_reentry_${tournament.code}`,
+          metadata: {
+            tournamentId: tournament.id,
+            attempt: entry.attempts + 1,
+          },
+        });
+      } catch (err) {
+        // بازگردانی وضعیت ورودی در صورت خطای کسر از کیف پول
+        await this.prisma.tournamentEntry.update({
+          where: { id: entry.id },
+          data: {
+            currentWins: entry.currentWins,
+            currentLosses: entry.currentLosses,
+            status: entry.status,
+            attempts: entry.attempts,
+          },
+        });
+        throw err;
+      }
+    }
+
+    const updated = await this.prisma.tournamentEntry.findUniqueOrThrow({
+      where: { id: entry.id },
     });
 
     return {
@@ -458,7 +515,7 @@ export class TournamentService {
           data: {
             tournamentBestWins: nextUserBestWins,
             ...(justWonChampionship
-              ? { tournamentChampionships: (user.tournamentChampionships ?? 0) + 1 }
+              ? { tournamentChampionships: { increment: 1 } }
               : {}),
           },
         });
@@ -533,7 +590,7 @@ export class TournamentService {
           } else {
             await this.prisma.userCharacter.update({
               where: { id: existingChar.id },
-              data: { cardsCount: existingChar.cardsCount + milestoneDef.cards.count },
+              data: { cardsCount: { increment: milestoneDef.cards.count } },
             });
             cardDrop = {
               characterId: picked.id,
@@ -581,27 +638,34 @@ export class TournamentService {
   ): Promise<TournamentLeaderboardDTO> {
     const tournament = await this.getOrCreateActiveTournament(now);
 
+    const userSelect = {
+      id: true,
+      username: true,
+      trophies: true,
+      equippedFrameId: true,
+      avatarHeroId: true,
+      collectorAvatarId: true,
+      deck: {
+        orderBy: { slotIndex: 'asc' as const },
+        take: 1,
+        select: { characterId: true },
+      },
+      clanMembership: {
+        select: {
+          clan: {
+            select: { tag: true },
+          },
+        },
+      },
+    };
+
     const rows = await this.prisma.tournamentEntry.findMany({
       where: {
         tournamentId: tournament.id,
         attempts: { gt: 0 },
       },
       include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            trophies: true,
-            equippedFrameId: true,
-            clanMembership: {
-              select: {
-                clan: {
-                  select: { tag: true },
-                },
-              },
-            },
-          },
-        },
+        user: { select: userSelect },
       },
       orderBy: [{ bestWins: 'desc' }, { updatedAt: 'asc' }],
       take: limit,
@@ -614,6 +678,9 @@ export class TournamentService {
       trophies: row.user.trophies,
       league: getLeagueForTrophies(row.user.trophies),
       avatarFrameId: row.user.equippedFrameId ?? DEFAULT_EQUIPPED_FRAME_ID,
+      avatarHeroId: row.user.avatarHeroId ?? null,
+      collectorAvatarId: row.user.collectorAvatarId ?? null,
+      fallbackHeroId: row.user.deck?.[0]?.characterId ?? null,
       clanTag: row.user.clanMembership?.clan?.tag ?? null,
       bestWins: row.bestWins,
       currentWins: row.currentWins,
@@ -621,7 +688,48 @@ export class TournamentService {
       attempts: row.attempts,
     }));
 
-    const myEntry = entries.find((e) => e.userId === userId) ?? null;
+    let myEntry = entries.find((e) => e.userId === userId) ?? null;
+    if (!myEntry) {
+      const myRow = await this.prisma.tournamentEntry.findUnique({
+        where: {
+          tournamentId_userId: { tournamentId: tournament.id, userId },
+        },
+        include: {
+          user: { select: userSelect },
+        },
+      });
+      if (myRow && myRow.attempts > 0) {
+        const aheadCount = await this.prisma.tournamentEntry.count({
+          where: {
+            tournamentId: tournament.id,
+            attempts: { gt: 0 },
+            OR: [
+              { bestWins: { gt: myRow.bestWins } },
+              {
+                bestWins: myRow.bestWins,
+                updatedAt: { lt: myRow.updatedAt },
+              },
+            ],
+          },
+        });
+        myEntry = {
+          rank: aheadCount + 1,
+          userId: myRow.userId,
+          username: myRow.user.username,
+          trophies: myRow.user.trophies,
+          league: getLeagueForTrophies(myRow.user.trophies),
+          avatarFrameId: myRow.user.equippedFrameId ?? DEFAULT_EQUIPPED_FRAME_ID,
+          avatarHeroId: myRow.user.avatarHeroId ?? null,
+          collectorAvatarId: myRow.user.collectorAvatarId ?? null,
+          fallbackHeroId: myRow.user.deck?.[0]?.characterId ?? null,
+          clanTag: myRow.user.clanMembership?.clan?.tag ?? null,
+          bestWins: myRow.bestWins,
+          currentWins: myRow.currentWins,
+          status: myRow.status as TournamentEntryStatus,
+          attempts: myRow.attempts,
+        };
+      }
+    }
 
     return {
       tournamentId: tournament.id,

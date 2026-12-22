@@ -27,7 +27,7 @@ export const CHEST_CYCLE_LENGTH = 50;
 export const MATCHMAKING_BOT_FALLBACK_MS = 10_000;
 export const MATCHMAKING_NEW_PLAYER_BOT_THRESHOLD = 3;
 
-export const EMOTE_COOLDOWN_MS = 4_000;
+export const EMOTE_COOLDOWN_MS = 3_000;
 export const EMOTE_DISPLAY_MS = 3_400;
 export const RECONNECT_GRACE_MS = 60_000;
 

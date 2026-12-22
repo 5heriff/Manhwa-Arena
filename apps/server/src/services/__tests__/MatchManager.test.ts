@@ -555,4 +555,49 @@ describe('MatchManager', () => {
 
     mm.cleanupMatch(match.matchId);
   });
+
+  it('prevents multi-tab fake win on handlePlayerLeave when a second tab sends leave', () => {
+    const onEvents = vi.fn();
+    const onMatchEnded = vi.fn();
+    const mm = new MatchManager({ onEvents, onMatchEnded });
+
+    const { match } = mm.createPvpMatch(
+      {
+        socketId: 'sock_p1_tab1',
+        meta: { userId: 'u_p1', username: 'P1', trophies: 100 },
+        team: [
+          { characterId: 'han_yoojin', level: 1 },
+          { characterId: 'jin_taekyung', level: 1 },
+          { characterId: 'ryu_hanbin', level: 1 },
+        ],
+      },
+      {
+        socketId: 'sock_p2_tab1',
+        meta: { userId: 'u_p2', username: 'P2', trophies: 100 },
+        team: [
+          { characterId: 'han_yoojin', level: 1 },
+          { characterId: 'jin_taekyung', level: 1 },
+          { characterId: 'ryu_hanbin', level: 1 },
+        ],
+      },
+    );
+
+    // تب دومِ P1 با socketId متفاوت سعی می‌کند خارج شود -> نباید P2 بازنده شود
+    const wrongSideRes = mm.handlePlayerLeave('sock_p1_tab2', match.matchId, {
+      side: 'p2',
+      userId: 'u_p1',
+    });
+    expect(wrongSideRes.left).toBe(false);
+    expect(match.state.winner).toBeNull();
+
+    // خروج از تب دومِ P1 با سمت واقعی خودش (p1) باید فقط P1 را بازنده کند
+    const validRes = mm.handlePlayerLeave('sock_p1_tab2', match.matchId, {
+      side: 'p1',
+      userId: 'u_p1',
+    });
+    expect(validRes.left).toBe(true);
+    expect(match.abandonedSide).toBe('p1');
+    expect(match.state.winner).toBe('p2');
+    mm.cleanupMatch(match.matchId);
+  });
 });

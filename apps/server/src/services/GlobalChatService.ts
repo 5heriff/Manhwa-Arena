@@ -30,6 +30,7 @@ import {
 import type { PrismaClient } from '@prisma/client';
 import { defaultProfanityFilter } from '../utils/ProfanityFilter.js';
 import { normalizeForModeration, sanitizeDisplayText } from '../utils/textSanitizer.js';
+import { isUserAdmin } from './AdminService.js';
 
 export class ChatError extends Error {
   public readonly code: string;
@@ -56,6 +57,7 @@ interface GlobalChatRoom {
   index: number;
   members: Set<string>;
   messages: GlobalChatMessageDTO[];
+  shadowMessages: GlobalChatMessageDTO[];
   frozen: boolean;
   slowModeSec: number;
 }
@@ -78,6 +80,8 @@ interface ChatReportRecord {
 const MAX_REPORTS_BUFFER = 500;
 const MAX_ACTIVE_REPORTS_PER_USER = 10;
 const AUTO_MOD_LOG_LIMIT = 200;
+const SHADOW_HISTORY_LIMIT = 50;
+const SPAM_STATE_STALE_MS = 10 * 60_000;
 const ALLOWED_SLOW_MODES = new Set([0, 10, 30, 60]);
 
 const LINK_PATTERN = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|discord\.gg\/|discord\.com\/invite)/i;
@@ -188,6 +192,7 @@ export class GlobalChatService {
         index,
         members: new Set<string>(),
         messages: [],
+        shadowMessages: [],
         frozen: false,
         slowModeSec: 0,
       };
@@ -225,8 +230,24 @@ export class GlobalChatService {
   }
 
   public getRoomMessagesForAdmin(roomId: string): GlobalChatMessageDTO[] {
-    const msgs = this.rooms.get(roomId)?.messages ?? [];
-    return msgs.slice(-this.adminHistoryLimit);
+    const room = this.rooms.get(roomId);
+    if (!room) return [];
+    const merged = [...room.messages, ...room.shadowMessages].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+    return merged.slice(-this.adminHistoryLimit);
+  }
+
+  public findMessageById(roomId: string | null, messageId: string): GlobalChatMessageDTO | null {
+    const candidateRooms =
+      roomId && this.rooms.has(roomId) ? [this.rooms.get(roomId)!] : this.getSortedRooms();
+    for (const room of candidateRooms) {
+      const normal = room.messages.find((m) => m.id === messageId);
+      if (normal) return normal;
+      const shadow = room.shadowMessages.find((m) => m.id === messageId);
+      if (shadow) return shadow;
+    }
+    return null;
   }
 
   public getContextMessagesAround(
@@ -239,14 +260,17 @@ export class GlobalChatService {
       : this.getSortedRooms();
 
     for (const room of candidateRooms) {
-      const idx = room.messages.findIndex((m) => m.id === messageId);
+      const merged = [...room.messages, ...room.shadowMessages].sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt),
+      );
+      const idx = merged.findIndex((m) => m.id === messageId);
       if (idx === -1) continue;
       const start = Math.max(0, idx - radius);
-      const end = Math.min(room.messages.length, idx + radius + 1);
-      const slice = room.messages.slice(start, end);
+      const end = Math.min(merged.length, idx + radius + 1);
+      const slice = merged.slice(start, end);
       return {
         roomId: room.roomId,
-        reportedContent: room.messages[idx]!.content,
+        reportedContent: merged[idx]!.content,
         contextMessages: slice.map((m) => ({
           id: m.id,
           senderId: m.sender.userId,
@@ -299,9 +323,16 @@ export class GlobalChatService {
     const room = this.rooms.get(roomId);
     if (!room) return { deleted: false, roomId, messageId };
     const idx = room.messages.findIndex((m) => m.id === messageId);
-    if (idx === -1) return { deleted: false, roomId, messageId };
-    room.messages.splice(idx, 1);
-    return { deleted: true, roomId, messageId };
+    if (idx !== -1) {
+      room.messages.splice(idx, 1);
+      return { deleted: true, roomId, messageId };
+    }
+    const shadowIdx = room.shadowMessages.findIndex((m) => m.id === messageId);
+    if (shadowIdx !== -1) {
+      room.shadowMessages.splice(shadowIdx, 1);
+      return { deleted: true, roomId, messageId };
+    }
+    return { deleted: false, roomId, messageId };
   }
 
   public async sendStaffMessage(
@@ -333,9 +364,30 @@ export class GlobalChatService {
   }
 
   private pushMessageToRoom(room: GlobalChatRoom, message: GlobalChatMessageDTO): void {
+    // پیام‌های سکوت‌مخفی در بافر جداگانه نگهداری می‌شوند تا تاریخچه عادی اتاق تخریب نشود
+    if (message.shadowMuted) {
+      room.shadowMessages.push(message);
+      if (room.shadowMessages.length > SHADOW_HISTORY_LIMIT) {
+        room.shadowMessages.splice(0, room.shadowMessages.length - SHADOW_HISTORY_LIMIT);
+      }
+      return;
+    }
     room.messages.push(message);
     if (room.messages.length > this.adminHistoryLimit) {
       room.messages.splice(0, room.messages.length - this.adminHistoryLimit);
+    }
+  }
+
+  public pruneSpamStates(nowMs = this.nowFn()): void {
+    for (const [uid, state] of this.spamStates) {
+      const aliveStrikes = state.strikes.filter((t) => nowMs - t < GLOBAL_CHAT_SPAM_WINDOW_MS);
+      state.strikes = aliveStrikes;
+      if (
+        aliveStrikes.length === 0 &&
+        nowMs - state.lastSentAt > SPAM_STATE_STALE_MS
+      ) {
+        this.spamStates.delete(uid);
+      }
     }
   }
 
@@ -467,105 +519,44 @@ export class GlobalChatService {
     shadowMuted: boolean;
     isAdmin: boolean;
   }> {
-    let user: {
-      id: string;
-      username: string;
-      playerTag: string;
-      trophies: number;
-      equippedFrameId: string;
-      avatarHeroId?: string | null;
-      collectorAvatarId: string | null;
-      deck?: Array<{ characterId: string }>;
-      titleId: string;
-      chatStyleId: string;
-      isAdmin?: boolean;
-      chatMutedUntil?: Date | null;
-      shadowMutedUntil?: Date | null;
-      cosmetics: Array<{ cosmeticId: string }>;
-      clanMembership: {
-        clanId: string;
-        role: string;
-        clan: { tag: string; badgeId: string };
-      } | null;
-    } | null = null;
-
-    try {
-      user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          username: true,
-          playerTag: true,
-          trophies: true,
-          equippedFrameId: true,
-          avatarHeroId: true,
-          collectorAvatarId: true,
-          deck: {
-            orderBy: { slotIndex: 'asc' },
-            take: 1,
-            select: { characterId: true },
-          },
-          titleId: true,
-          chatStyleId: true,
-          isAdmin: true,
-          chatMutedUntil: true,
-          shadowMutedUntil: true,
-          cosmetics: {
-            where: { category: 'sticker' },
-            select: { cosmeticId: true },
-          },
-          clanMembership: {
-            select: {
-              clanId: true,
-              role: true,
-              clan: {
-                select: {
-                  tag: true,
-                  badgeId: true,
-                },
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        playerTag: true,
+        trophies: true,
+        equippedFrameId: true,
+        avatarHeroId: true,
+        collectorAvatarId: true,
+        deck: {
+          orderBy: { slotIndex: 'asc' },
+          take: 1,
+          select: { characterId: true },
+        },
+        titleId: true,
+        chatStyleId: true,
+        isAdmin: true,
+        chatMutedUntil: true,
+        shadowMutedUntil: true,
+        cosmetics: {
+          where: { category: 'sticker' },
+          select: { cosmeticId: true },
+        },
+        clanMembership: {
+          select: {
+            clanId: true,
+            role: true,
+            clan: {
+              select: {
+                tag: true,
+                badgeId: true,
               },
             },
           },
         },
-      });
-    } catch (err) {
-      console.error('[GlobalChatService] loadSenderDTO failed with chatMutedUntil, retrying without it:', err);
-      user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          username: true,
-          playerTag: true,
-          trophies: true,
-          equippedFrameId: true,
-          avatarHeroId: true,
-          collectorAvatarId: true,
-          deck: {
-            orderBy: { slotIndex: 'asc' },
-            take: 1,
-            select: { characterId: true },
-          },
-          titleId: true,
-          chatStyleId: true,
-          cosmetics: {
-            where: { category: 'sticker' },
-            select: { cosmeticId: true },
-          },
-          clanMembership: {
-            select: {
-              clanId: true,
-              role: true,
-              clan: {
-                select: {
-                  tag: true,
-                  badgeId: true,
-                },
-              },
-            },
-          },
-        },
-      });
-    }
+      },
+    });
 
     if (!user) {
       throw new ChatError('UNAUTHORIZED', 'کاربر یافت نشد.');
@@ -619,7 +610,7 @@ export class GlobalChatService {
       clanId: user.clanMembership?.clanId ?? null,
       clanRole: user.clanMembership?.role ?? null,
       shadowMuted,
-      isAdmin: user.isAdmin === true,
+      isAdmin: isUserAdmin(user),
     };
   }
 
@@ -628,6 +619,9 @@ export class GlobalChatService {
     payload: GlobalChatSendPayload,
   ): Promise<GlobalChatMessageDTO> {
     const nowMs = this.nowFn();
+    if (this.spamStates.size > 100) {
+      this.pruneSpamStates(nowMs);
+    }
     const roomId = this.userRoom.get(userId);
     if (!roomId || !this.rooms.has(roomId)) {
       this.joinRoom(userId);
@@ -801,7 +795,10 @@ export class GlobalChatService {
     }
     const activeRoom = this.rooms.get(this.userRoom.get(userId)!)!;
 
-    const { sender, clanId, clanRole } = await this.loadSenderDTO(userId);
+    const { sender, clanId, clanRole, shadowMuted, isAdmin } = await this.loadSenderDTO(userId, nowMs);
+    if (activeRoom.frozen && !isAdmin) {
+      throw new ChatError('ROOM_FROZEN', 'این اتاق موقتاً توسط مدیریت قفل شده است.');
+    }
     if (!clanId) {
       throw new ChatError('NOT_IN_CLAN', 'شما عضو هیچ کلنی نیستید.');
     }
@@ -866,6 +863,7 @@ export class GlobalChatService {
       sender,
       content: `دعوت به پیوستن به کلن ${clan.name}`,
       recruitClan,
+      ...(shadowMuted ? { shadowMuted: true } : {}),
       createdAt: now.toISOString(),
     };
 

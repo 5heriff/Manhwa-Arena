@@ -34,6 +34,10 @@ import { useTournamentStore } from '../store/tournamentStore';
 
 const RESYNC_THROTTLE_MS = 5_000;
 let lastResyncAt = 0;
+let adminChatMonitorSub: { active: boolean; clanId: string | null } = {
+  active: false,
+  clanId: null,
+};
 
 function triggerSilentResync(force = false, options?: { skipGlobalJoin?: boolean }) {
   const token = useGameStore.getState().token;
@@ -44,6 +48,7 @@ function triggerSilentResync(force = false, options?: { skipGlobalJoin?: boolean
 
   void useGameStore.getState().refreshProfile();
   void useFriendStore.getState().fetchFriends({ silent: true });
+  void useDmStore.getState().fetchConversations();
   void useClanStore.getState().fetchMyClan({ silent: true });
   void useRetentionStore.getState().refreshBadges();
 
@@ -122,6 +127,9 @@ export function useArenaSocket() {
             useChatDrawerStore.getState().setGlobalJoined(res.data);
           }
         });
+        if (adminChatMonitorSub.active) {
+          socket.emit('admin:chat_monitor_subscribe', { clanId: adminChatMonitorSub.clanId });
+        }
       }
     };
     const onDisconnect = () => {
@@ -202,6 +210,18 @@ export function useArenaSocket() {
     };
 
     const onMatchError = (payload: Parameters<ServerToClientEvents['match:error']>[0]) => {
+      if (payload.code === 'MATCH_FORCE_ENDED') {
+        useBattleStore.getState().resetBattle();
+        setQueueState(false, null);
+        showError(payload.messageFa ?? payload.code);
+        useGameStore.getState().showToast(payload.messageFa ?? payload.code, 'error');
+        return;
+      }
+      if (payload.code === 'LEAVER_LOCKOUT_CLEARED') {
+        useGameStore.getState().setLeaverLockoutUntil(null);
+        useGameStore.getState().showToast(payload.messageFa ?? 'محدودیت خروج شما برداشته شد.', 'success');
+        return;
+      }
       if (payload.lockoutUntil && payload.lockoutUntil > Date.now()) {
         useGameStore.getState().setLeaverLockoutUntil(payload.lockoutUntil);
       }
@@ -358,6 +378,7 @@ export function useArenaSocket() {
 
     const onFriendsSync = (payload: Parameters<ServerToClientEvents['friends:sync']>[0]) => {
       void useFriendStore.getState().fetchFriends({ silent: true });
+      void useDmStore.getState().fetchConversations();
       const myUsername = useGameStore.getState().profile?.username;
       const isOtherActor = !payload.actorUsername || payload.actorUsername !== myUsername;
       if (isOtherActor && payload.reason === 'request_received') {
@@ -674,268 +695,215 @@ export function useArenaSocket() {
   };
 }
 
+const SOCKET_ACK_TIMEOUT_MS = 6000;
+
+function emitWithTimeout<T>(
+  emitter: (
+    socket: Socket<ServerToClientEvents, ClientToServerEvents>,
+    ack: (res: SocketAck<T>) => void,
+  ) => void,
+  timeoutMessage = 'پاسخی از سرور دریافت نشد.',
+): Promise<SocketAck<T>> {
+  return new Promise((resolve) => {
+    const socket = getSocket(useGameStore.getState().token);
+    if (!socket.connected) {
+      resolve({ ok: false, error: 'اتصال با سرور برقرار نیست. لطفاً چند لحظه صبر کنید.' });
+      return;
+    }
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false, error: timeoutMessage });
+    }, SOCKET_ACK_TIMEOUT_MS);
+    emitter(socket, (res) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(res);
+    });
+  });
+}
+
 export function emitClanSendMessage(
   content: string,
 ): Promise<SocketAck<{ message: ClanMessageDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:send_message', { content }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:send_message', { content }, ack);
   });
 }
 
 export function emitClanRequestCard(
   cardId: string,
 ): Promise<SocketAck<{ message: ClanMessageDTO; donationState: ClanDonationStateDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:request_card', { cardId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:request_card', { cardId }, ack);
   });
 }
 
 export function emitClanDonateCard(
   messageId: string,
 ): Promise<SocketAck<ClanDonateCardAckData>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:donate_card', { messageId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:donate_card', { messageId }, ack);
   });
 }
 
 export function emitFriendChallengeSend(
   targetUserId: string,
 ): Promise<SocketAck<{ challengeId: string; expiresAt: number }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('friend:challenge_send', { targetUserId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('friend:challenge_send', { targetUserId }, ack);
   });
 }
 
 export function emitFriendChallengeAccept(
   challengeId: string,
 ): Promise<SocketAck<{ matchId: string }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('friend:challenge_accept', { challengeId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('friend:challenge_accept', { challengeId }, ack);
   });
 }
 
 export function emitFriendChallengeDecline(challengeId: string): Promise<SocketAck> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('friend:challenge_decline', { challengeId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('friend:challenge_decline', { challengeId }, ack);
   });
 }
 
 export function emitFriendChallengeCancel(challengeId: string): Promise<SocketAck> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('friend:challenge_cancel', { challengeId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('friend:challenge_cancel', { challengeId }, ack);
   });
 }
 
 export function emitTournamentJoinQueue(): Promise<SocketAck<{ queued: boolean }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('tournament:join_queue', (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('tournament:join_queue', ack);
   });
 }
 
 export function emitTournamentLeaveQueue(): Promise<SocketAck> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('tournament:leave_queue', (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('tournament:leave_queue', ack);
   });
 }
 
 export function emitClanPinMessage(
   content: string | null,
 ): Promise<SocketAck<{ pinnedMessage: string | null; pinnedByUsername: string | null }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:pin_message', { content }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:pin_message', { content }, ack);
   });
 }
 
 export function emitClanChallengePost(): Promise<SocketAck<{ message: ClanMessageDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:challenge_post', (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:challenge_post', ack);
   });
 }
 
 export function emitClanChallengeAccept(
   messageId: string,
 ): Promise<SocketAck<{ matchId: string }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:challenge_accept', { messageId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:challenge_accept', { messageId }, ack);
   });
 }
 
 export function emitClanChallengeCancel(
   messageId: string,
 ): Promise<SocketAck<{ message: ClanMessageDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('clan:challenge_cancel', { messageId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('clan:challenge_cancel', { messageId }, ack);
   });
 }
 
 export function emitGlobalChatJoin(): Promise<SocketAck<GlobalChatJoinedPayload>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    if (!socket.connected) {
-      resolve({ ok: false, error: 'اتصال با سرور برقرار نیست. لطفاً چند لحظه صبر کنید.' });
-      return;
-    }
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve({ ok: false, error: 'پاسخی از سرور دریافت نشد.' });
-    }, 6000);
-    socket.emit('global_chat:join', (res) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('global_chat:join', ack);
   });
 }
 
 export function emitGlobalChatSwitchRoom(
   roomId: string,
 ): Promise<SocketAck<GlobalChatJoinedPayload>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    if (!socket.connected) {
-      resolve({ ok: false, error: 'اتصال با سرور برقرار نیست.' });
-      return;
-    }
-    socket.emit('global_chat:switch_room', { roomId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('global_chat:switch_room', { roomId }, ack);
   });
 }
 
 export function emitGlobalChatSend(
   payload: GlobalChatSendPayload,
 ): Promise<SocketAck<{ message: GlobalChatMessageDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    if (!socket.connected) {
-      resolve({ ok: false, error: 'اتصال با سرور برقرار نیست. لطفاً چند لحظه صبر کنید.' });
-      return;
-    }
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve({ ok: false, error: 'ارسال پیام با تاخیر یا خطای اتصال مواجه شد.' });
-    }, 6000);
-    socket.emit('global_chat:send', payload, (res) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      resolve(res);
-    });
-  });
+  return emitWithTimeout(
+    (socket, ack) => {
+      socket.emit('global_chat:send', payload, ack);
+    },
+    'ارسال پیام با تاخیر یا خطای اتصال مواجه شد.',
+  );
 }
 
 export function emitGlobalChatRecruitClan(): Promise<
   SocketAck<{ message: GlobalChatMessageDTO; lastRecruitAt: string }>
 > {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('global_chat:recruit_clan', (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('global_chat:recruit_clan', ack);
   });
 }
 
 export function emitGlobalChatReport(
   payload: GlobalChatReportPayload,
 ): Promise<SocketAck<{ reported: boolean }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('global_chat:report', payload, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('global_chat:report', payload, ack);
   });
 }
 
 export function emitDmSend(
   payload: DmSendPayload,
 ): Promise<SocketAck<{ message: DirectMessageDTO }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('dm:send', payload, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('dm:send', payload, ack);
   });
 }
 
 export function emitDmMarkRead(
   friendUserId: string,
 ): Promise<SocketAck<DmReadReceiptPayload>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('dm:mark_read', { friendUserId }, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('dm:mark_read', { friendUserId }, ack);
   });
 }
 
 export function emitDmTyping(friendUserId: string): void {
   const socket = getSocket(useGameStore.getState().token);
+  if (!socket.connected) return;
   socket.emit('dm:typing', { friendUserId });
 }
 
 export function emitDmReport(
   payload: DmReportPayload,
 ): Promise<SocketAck<{ reported: boolean }>> {
-  return new Promise((resolve) => {
-    const socket = getSocket(useGameStore.getState().token);
-    socket.emit('dm:report', payload, (res) => {
-      resolve(res);
-    });
+  return emitWithTimeout((socket, ack) => {
+    socket.emit('dm:report', payload, ack);
   });
 }
 
 export function emitAdminChatMonitorSubscribe(clanId?: string | null): void {
+  adminChatMonitorSub = { active: true, clanId: clanId ?? null };
   const socket = getSocket(useGameStore.getState().token);
-  socket.emit('admin:chat_monitor_subscribe', { clanId: clanId ?? null });
+  if (socket.connected) {
+    socket.emit('admin:chat_monitor_subscribe', { clanId: clanId ?? null });
+  }
 }
 
 export function emitAdminChatMonitorUnsubscribe(): void {
+  adminChatMonitorSub = { active: false, clanId: null };
   const socket = getSocket(useGameStore.getState().token);
-  socket.emit('admin:chat_monitor_unsubscribe');
+  if (socket.connected) {
+    socket.emit('admin:chat_monitor_unsubscribe');
+  }
 }
 
 export function subscribeAdminChatMonitorEvents(

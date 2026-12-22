@@ -107,6 +107,9 @@ export interface TournamentLeaderboardEntryDTO {
   trophies: number;
   league: LeagueDef;
   avatarFrameId: string;
+  avatarHeroId?: string | null;
+  collectorAvatarId?: string | null;
+  fallbackHeroId?: string | null;
   clanTag: string | null;
   bestWins: number;
   currentWins: number;

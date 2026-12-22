@@ -87,6 +87,7 @@ interface BattleStore {
   opponentFinisherVfxId: string;
   opponentArenaThemeId: string;
   activeFinisherVfx: { key: number; vfxId: string; intensity: 'ult' | 'ko'; label: string } | null;
+  wasReconnected: boolean;
   lastReward: MatchRewardDTO | null;
   state: BattleState | null;
   turnDeadline: number;
@@ -145,6 +146,7 @@ interface BattleStore {
   tryConsumeEmoteCooldown: () => boolean;
   showError: (message: string) => void;
   leaveMatch: () => void;
+  resetBattle: () => void;
 }
 
 let floatCounter = 0;
@@ -647,6 +649,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
     opponentFinisherVfxId: 'vfx_default',
     opponentArenaThemeId: 'theme_default',
     activeFinisherVfx: null,
+    wasReconnected: false,
     lastReward: null,
     state: null,
     turnDeadline: 0,
@@ -729,6 +732,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
         opponentFinisherVfxId: opponentFinisherVfxId ?? 'vfx_default',
         opponentArenaThemeId: opponentArenaThemeId ?? 'theme_default',
         activeFinisherVfx: null,
+        wasReconnected: Boolean(reconnected),
         lastReward: null,
         state,
         turnDeadline,
@@ -808,14 +812,23 @@ export const useBattleStore = create<BattleStore>((set, get) => {
     },
 
     leaveMatch: () => {
+      get().resetBattle();
+    },
+
+    resetBattle: () => {
       queueRunId += 1;
       batchQueue = [];
       isProcessingQueue = false;
       clearAllTimersAndSleeps();
       set({
         matchId: null,
+        matchMode: 'practice',
         pveStage: null,
         arenaThemeId: 'theme_default',
+        playerAvatarHeroId: null,
+        opponentAvatarHeroId: null,
+        activeFinisherVfx: null,
+        wasReconnected: false,
         state: null,
         turnDeadline: 0,
         lastReward: null,

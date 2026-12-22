@@ -5,8 +5,9 @@ import { useGameStore } from '../../../store/gameStore';
 import { formatFaNumber } from '../../../utils/format';
 import { GameButton, GameIcon } from '../../game-ui';
 import { AdminConfirmButton } from './AdminConfirmButton';
+import { formatAdminTimeFa, formatMatchModeFa } from './adminLabels';
 
-export function AdminLiveMatchesTab() {
+export function AdminLiveMatchesTab({ refreshKey }: { refreshKey?: number } = {}) {
   const token = useGameStore((s) => s.token);
   const showToast = useGameStore((s) => s.showToast);
 
@@ -30,7 +31,7 @@ export function AdminLiveMatchesTab() {
 
   useEffect(() => {
     void loadAll();
-  }, [loadAll]);
+  }, [loadAll, refreshKey]);
 
   const handleForceEnd = async (matchId: string) => {
     if (!token || busy) return;
@@ -76,7 +77,7 @@ export function AdminLiveMatchesTab() {
                     {m.p1.username} در برابر {m.p2.username} {m.p2.isBot ? '(ربات)' : ''}
                   </div>
                   <div className="text-[10px] text-slate-400 game-num">
-                    حالت: {m.mode} • راند {formatFaNumber(m.turn)} • مدت:{' '}
+                    حالت: {formatMatchModeFa(m.mode)} • راند {formatFaNumber(m.turn)} • مدت:{' '}
                     {formatFaNumber(m.elapsedSec)} ثانیه
                   </div>
                 </div>
@@ -155,7 +156,14 @@ export function AdminLiveMatchesTab() {
                   <div className="font-bold text-slate-200 truncate">
                     {v.username ?? v.socketId.slice(0, 8)} • {v.eventName}
                   </div>
-                  <div className="text-slate-400">{v.errorCode}</div>
+                  <div className="flex items-center justify-between gap-2 text-slate-400">
+                    <span className="truncate">{v.errorCode}</span>
+                    {v.timestamp && (
+                      <span className="shrink-0 game-num">
+                        {formatAdminTimeFa(v.timestamp, true)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))
             ) : (

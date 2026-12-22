@@ -311,7 +311,7 @@ describe('MatchmakingService', () => {
     mm.dispose();
   });
 
-  it('uses Math.min(waitA, waitB) so a newly joined player is not instantly matched with a long-waiting player outside tight cap', () => {
+  it('uses Math.max(waitA, waitB) so a long-waiting player matches a newly joined player within expanded window', () => {
     vi.useFakeTimers();
     const onBotMatched = vi.fn();
     const onPvpMatched = vi.fn();
@@ -338,7 +338,7 @@ describe('MatchmakingService', () => {
     vi.advanceTimersByTime(40_000);
     expect(onBotMatched).not.toHaveBeenCalled();
 
-    // بازیکن جدید با اختلاف کاپ ۲۰۰ و لول ۲ وارد می‌شود (در بازه tight مجاز نیست، در medium مجاز است)
+    // بازیکن جدید با اختلاف کاپ ۲۰۰ و لول ۲ وارد می‌شود -> با Math.max(40, 0) باید مچ شوند!
     mm.enqueue({
       socketId: 's_new_join',
       dbUserId: 'u_new_join',
@@ -353,8 +353,8 @@ describe('MatchmakingService', () => {
       totalMatchesPlayed: 15,
     });
 
-    expect(onPvpMatched).not.toHaveBeenCalled();
-    expect(mm.getQueueSize()).toBe(2);
+    expect(onPvpMatched).toHaveBeenCalledTimes(1);
+    expect(mm.getQueueSize()).toBe(0);
     mm.dispose();
   });
 

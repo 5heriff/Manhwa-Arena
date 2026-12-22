@@ -7,12 +7,6 @@ import {
   type TransitionEvent as ReactTransitionEvent,
 } from 'react';
 import {
-  CaretLeft,
-  CaretRight,
-  ChatsCircle,
-  SmileySticker,
-} from '@phosphor-icons/react';
-import {
   CHAT_STYLE_BY_ID,
   CLAN_MESSAGE_MAX_LEN,
   CLAN_PINNED_MESSAGE_MAX_LEN,
@@ -47,6 +41,7 @@ import { useClanStore } from '../../store/clanStore';
 import { useDmStore } from '../../store/dmStore';
 import { useGameStore } from '../../store/gameStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
+import { useShopStore } from '../../store/shopStore';
 import { getCharacterPortraitUrl } from '../../utils/assets';
 import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
@@ -61,6 +56,10 @@ import {
   PlayerTitleBadge,
   SmoothImage,
 } from '../game-ui';
+import { ClanCardRequestButton } from './ClanCardRequestButton';
+import { ClanDonationMessageCard } from './ClanDonationMessageCard';
+import { ClanRequestModal } from './ClanRequestModal';
+import { DmPanel } from './DmPanel';
 
 const CLAN_STICKER_TOKEN_RE = /^\[\[sticker:([a-z0-9_]+)\]\]$/i;
 
@@ -88,10 +87,6 @@ function renderClanRoleBadge(role?: ClanRole | null) {
     </span>
   );
 }
-import { ClanCardRequestButton } from './ClanCardRequestButton';
-import { ClanDonationMessageCard } from './ClanDonationMessageCard';
-import { ClanRequestModal } from './ClanRequestModal';
-import { DmPanel } from './DmPanel';
 
 interface ChatDrawerProps {
   profile: UserProfileDTO;
@@ -127,6 +122,8 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
   const token = useGameStore((s) => s.token);
   const setActiveLobbyTab = useGameStore((s) => s.setActiveTab);
   const socketConnected = useBattleStore((s) => s.connected);
+  const cosmetics = useShopStore((s) => s.cosmetics);
+  const loadShopAll = useShopStore((s) => s.loadAll);
 
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
@@ -155,14 +152,38 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
 
   const totalUnread = Math.min(99, clanUnreadCount + dmUnreadCount);
   const canManageClan = clan?.myRole === 'LEADER' || clan?.myRole === 'CO_LEADER';
+  const currentRoom = useMemo(
+    () => rooms.find((r) => r.roomId === currentRoomId) ?? null,
+    [rooms, currentRoomId],
+  );
+  const isGlobalRoomLockedForUser = Boolean(
+    activeTab === 'global' && currentRoom?.frozen && !profile.isAdmin,
+  );
+
+  useEffect(() => {
+    if (isOpen && !cosmetics && token) {
+      void loadShopAll();
+    }
+  }, [isOpen, cosmetics, token, loadShopAll]);
 
   const unlockedStickerIdSet = useMemo(() => {
     const ids = new Set<string>(DEFAULT_EQUIPPED_STICKER_IDS);
     for (const id of profile.equippedStickerIds ?? []) {
       if (STICKER_BY_ID.has(id)) ids.add(id);
     }
+    for (const st of cosmetics?.stickers ?? []) {
+      if (st.owned && STICKER_BY_ID.has(st.id)) ids.add(st.id);
+    }
     return ids;
-  }, [profile.equippedStickerIds]);
+  }, [profile.equippedStickerIds, cosmetics?.stickers]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setStickerOpen(false);
+      setSelectedMsg(null);
+      setPinEditing(false);
+    }
+  }, [isOpen]);
 
   const lastGlobalMessageId =
     globalMessages.length > 0 ? globalMessages[globalMessages.length - 1]?.id ?? null : null;
@@ -474,12 +495,16 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
   };
 
   const handleReport = async (msg: GlobalChatMessageDTO) => {
-    await emitGlobalChatReport({
+    const res = await emitGlobalChatReport({
       messageId: msg.id,
       reportedUserId: msg.sender.userId,
       reason: 'گزارش از کشوی چت جهانی',
     });
-    showToast('گزارش شما ثبت شد.', 'info');
+    if (res.ok && res.data?.reported) {
+      showToast('گزارش شما ثبت شد.', 'info');
+    } else {
+      showToast(res.error ?? 'ثبت گزارش ناموفق بود.', 'error');
+    }
     setSelectedMsg(null);
   };
 
@@ -536,17 +561,12 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                   'linear-gradient(180deg, rgba(255, 251, 235, 0.24) 0%, rgba(255, 255, 255, 0) 100%)',
               }}
             />
-            <ChatsCircle
-              weight="fill"
-              aria-hidden="true"
-              className="relative z-10 h-6 w-6 text-amber-200 group-hover:text-white transition-colors drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]"
+            <GameIcon
+              name="chat"
+              className="relative z-10 h-6 w-6 text-amber-200 group-hover:text-white transition-colors"
             />
-            <span className="relative z-10 text-amber-200 group-hover:text-white transition-colors drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]">
-              {isOpen ? (
-                <CaretRight weight="bold" className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <CaretLeft weight="bold" className="h-4 w-4" aria-hidden="true" />
-              )}
+            <span className="relative z-10 text-amber-200 group-hover:text-white transition-colors">
+              <GameIcon name={isOpen ? 'caret_right' : 'caret_left'} className="h-4 w-4" />
             </span>
           </span>
           {!isOpen && totalUnread > 0 && (
@@ -575,6 +595,8 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     soundManager.playSfx('ui_click');
                     setActiveTab('global');
                     setSelectedMsg(null);
+                    setStickerOpen(false);
+                    setPinEditing(false);
                   }}
                 >
                   <GameIcon name="chat" className="h-3.5 w-3.5" />
@@ -588,6 +610,8 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     soundManager.playSfx('ui_click');
                     setActiveTab('clan');
                     setSelectedMsg(null);
+                    setStickerOpen(false);
+                    setPinEditing(false);
                   }}
                 >
                   <GameIcon name="shield" className="h-3.5 w-3.5" />
@@ -606,6 +630,8 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     soundManager.playSfx('ui_click');
                     setActiveTab('friends');
                     setSelectedMsg(null);
+                    setStickerOpen(false);
+                    setPinEditing(false);
                   }}
                 >
                   <GameIcon name="users" className="h-3.5 w-3.5" />
@@ -617,12 +643,6 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                   )}
                 </GameButton>
               </div>
-              {!socketConnected && (
-                <span className="shrink-0 inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-950/70 px-1.5 py-0.5 text-[9px] font-bold text-amber-200 whitespace-nowrap">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" aria-hidden="true" />
-                  <span>در حال اتصال مجدد...</span>
-                </span>
-              )}
               <button
                 type="button"
                 onClick={() => {
@@ -636,6 +656,13 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
               </button>
             </div>
 
+            {!socketConnected && (
+              <div className="shrink-0 flex items-center justify-center gap-1.5 border-b border-amber-400/35 bg-amber-950/75 px-2.5 py-1 text-[10px] font-bold text-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" aria-hidden="true" />
+                <span>در حال اتصال مجدد به سرور چت...</span>
+              </div>
+            )}
+
             {/* نوار ابزار تب فعال */}
             {activeTab === 'friends' ? (
               <DmPanel profile={profile} />
@@ -643,21 +670,35 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
             <>
             {activeTab === 'global' ? (
               <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-white/10 bg-black/35">
-                <select
-                  value={currentRoomId ?? ''}
-                  onChange={(e) => void handleSwitchRoom(e.target.value)}
-                  className="rounded bg-[#130f22] border border-amber-500/35 px-2 py-1 text-[11px] font-semibold text-amber-100 focus:outline-none"
-                >
-                  {rooms.length === 0 ? (
-                    <option value="">در حال اتصال...</option>
-                  ) : (
-                    rooms.map((r) => (
-                      <option key={r.roomId} value={r.roomId}>
-                        {r.labelFa} ({formatFaNumber(r.onlineCount)}/{formatFaNumber(r.capacity)})
-                      </option>
-                    ))
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <select
+                    value={currentRoomId ?? ''}
+                    onChange={(e) => void handleSwitchRoom(e.target.value)}
+                    className="rounded bg-[#130f22] border border-amber-500/35 px-2 py-1 text-[11px] font-semibold text-amber-100 focus:outline-none"
+                  >
+                    {rooms.length === 0 ? (
+                      <option value="">در حال اتصال...</option>
+                    ) : (
+                      rooms.map((r) => (
+                        <option key={r.roomId} value={r.roomId}>
+                          {r.labelFa} ({formatFaNumber(r.onlineCount)}/{formatFaNumber(r.capacity)})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  {currentRoom?.frozen && (
+                    <span className="shrink-0 inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+                      <GameIcon name="lock" className="h-2.5 w-2.5" />
+                      <span>قفل</span>
+                    </span>
                   )}
-                </select>
+                  {currentRoom && (currentRoom.slowModeSec ?? 0) > 0 && (
+                    <span className="shrink-0 inline-flex items-center gap-0.5 rounded border border-amber-500/45 bg-amber-950/70 px-1.5 py-0.5 text-[9px] font-bold text-amber-200 game-num">
+                      <GameIcon name="clock" className="h-2.5 w-2.5" />
+                      <span>{formatFaNumber(currentRoom.slowModeSec ?? 0)}ث</span>
+                    </span>
+                  )}
+                </div>
                 {canManageClan && (
                   <GameButton
                     variant="arcane"
@@ -822,7 +863,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     return (
                       <div key={msg.id} className="relative">
                         <div
-                          className="w-full text-right rounded-lg border px-2.5 py-1.5 transition-all hover:brightness-110"
+                          className="w-full text-right rounded-lg border px-2.5 py-1.5 transition-colors hover:brightness-110"
                           style={{
                             backgroundColor: styleDef?.bubbleBg ?? 'rgba(18,14,34,0.88)',
                             borderColor: styleDef?.bubbleBorder ?? 'rgba(255,255,255,0.12)',
@@ -1222,6 +1263,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                         stickerId={st.id}
                         sizeClass="h-11 w-11"
                         animateEnter={false}
+                        hoverOnly
                       />
                       <span className="text-[8px] font-bold text-amber-100/90 leading-tight truncate w-full text-center">
                         {st.nameFa}
@@ -1282,32 +1324,40 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
               <div className="shrink-0 flex items-center gap-1.5 p-2.5 border-t border-amber-500/25 bg-[#120d22]/95">
                 <button
                   type="button"
+                  disabled={isGlobalRoomLockedForUser}
                   onClick={() => setStickerOpen((o) => !o)}
                   className={[
-                    'p-1.5 rounded border transition-colors cursor-pointer',
+                    'p-1.5 rounded border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
                     stickerOpen
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                       : 'border-white/15 bg-black/40 text-amber-100 hover:border-amber-400/50',
                   ].join(' ')}
                   aria-label="استیکرهای مانهوایی"
                 >
-                  <SmileySticker weight="fill" className="h-4 w-4 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]" aria-hidden="true" />
+                  <GameIcon name="emote_badge" className="h-4 w-4" />
                 </button>
                 <input
                   type="text"
+                  disabled={isGlobalRoomLockedForUser}
                   maxLength={activeTab === 'global' ? GLOBAL_CHAT_MESSAGE_MAX_LEN : CLAN_MESSAGE_MAX_LEN}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleSendText();
+                    if (e.key === 'Enter' && !isGlobalRoomLockedForUser) void handleSendText();
                   }}
-                  placeholder={activeTab === 'global' ? 'پیام در چت جهانی...' : 'پیام در چت کلن...'}
-                  className="flex-1 min-w-0 rounded bg-black/60 border border-white/15 px-2.5 py-1.5 text-xs text-amber-50 placeholder:text-neutral-500 focus:outline-none focus:border-amber-400"
+                  placeholder={
+                    isGlobalRoomLockedForUser
+                      ? 'این اتاق توسط مدیریت قفل شده است...'
+                      : activeTab === 'global'
+                        ? 'پیام در چت جهانی...'
+                        : 'پیام در چت کلن...'
+                  }
+                  className="flex-1 min-w-0 rounded bg-black/60 border border-white/15 px-2.5 py-1.5 text-xs text-amber-50 placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 disabled:opacity-55"
                 />
                 <GameButton
                   variant="gold"
                   size="xs"
-                  disabled={sending || inputText.trim().length === 0}
+                  disabled={sending || isGlobalRoomLockedForUser || inputText.trim().length === 0}
                   onClick={() => void handleSendText()}
                 >
                   <GameIcon name="send" className="h-3.5 w-3.5" />

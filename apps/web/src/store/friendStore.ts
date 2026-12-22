@@ -37,6 +37,7 @@ interface FriendStoreState {
   setIncomingChallenge: (payload: FriendChallengeReceivedPayload | null) => void;
   setOutgoingChallenge: (payload: FriendChallengeSentPayload | null) => void;
   clearChallengeById: (challengeId: string) => void;
+  reset: () => void;
 }
 
 export const useFriendStore = create<FriendStoreState>((set, get) => ({
@@ -193,6 +194,9 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
                 trophies: acceptedReq.trophies,
                 league: acceptedReq.league,
                 avatarFrameId: acceptedReq.avatarFrameId,
+                collectorAvatarId: acceptedReq.collectorAvatarId ?? null,
+                avatarHeroId: acceptedReq.avatarHeroId ?? null,
+                fallbackHeroId: acceptedReq.fallbackHeroId ?? null,
                 clanTag: acceptedReq.clanTag,
                 isOnline: false,
                 presenceStatus: 'offline' as const,
@@ -214,7 +218,6 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
           searchResults: nextSearchResults,
         };
       });
-      void get().fetchFriends({ silent: true });
       useGameStore.getState().showToast('درخواست دوستی پذیرفته شد.', 'success');
       return true;
     } catch (err) {
@@ -251,7 +254,6 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
           searchResults: nextSearchResults,
         };
       });
-      void get().fetchFriends({ silent: true });
       useGameStore.getState().showToast('درخواست دوستی رد شد.', 'info');
       return true;
     } catch (err) {
@@ -288,7 +290,6 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
           searchResults: nextSearchResults,
         };
       });
-      void get().fetchFriends({ silent: true });
       useGameStore.getState().showToast('درخواست دوستی لغو شد.', 'info');
       return true;
     } catch (err) {
@@ -322,7 +323,6 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
           searchResults: nextSearchResults,
         };
       });
-      void get().fetchFriends({ silent: true });
       useGameStore.getState().showToast('بازیکن از لیست دوستان حذف شد.', 'info');
       return true;
     } catch (err) {
@@ -345,4 +345,18 @@ export const useFriendStore = create<FriendStoreState>((set, get) => ({
         state.outgoingChallenge?.challengeId === challengeId ? null : state.outgoingChallenge,
     }));
   },
+
+  reset: () =>
+    set({
+      friends: [],
+      incoming: [],
+      outgoing: [],
+      incomingCount: 0,
+      searchResults: [],
+      isLoading: false,
+      isSearching: false,
+      isBusy: false,
+      incomingChallenge: null,
+      outgoingChallenge: null,
+    }),
 }));

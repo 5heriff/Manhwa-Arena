@@ -22,6 +22,7 @@ interface TournamentStoreState {
   fetchLeaderboard: () => Promise<void>;
   enterTournament: () => Promise<boolean>;
   setQueueState: (searching: boolean, messageFa: string | null) => void;
+  reset: () => void;
 }
 
 export const useTournamentStore = create<TournamentStoreState>((set) => ({
@@ -93,4 +94,16 @@ export const useTournamentStore = create<TournamentStoreState>((set) => ({
   setQueueState: (searching, messageFa) => {
     set({ isSearchingQueue: searching, queueMessageFa: messageFa });
   },
+
+  reset: () =>
+    set({
+      tournament: null,
+      entry: null,
+      milestones: [],
+      leaderboard: null,
+      isLoading: false,
+      isBusy: false,
+      isSearchingQueue: false,
+      queueMessageFa: null,
+    }),
 }));

@@ -339,7 +339,7 @@ export function ArenaTopHud({
                       clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
                     }}
                   >
-                    <AnimatedSticker stickerId={item.id} sizeClass="h-9 w-9" animateEnter={false} />
+                    <AnimatedSticker stickerId={item.id} sizeClass="h-9 w-9" animateEnter={false} hoverOnly />
                     <span className="flex flex-col items-start min-w-0">
                       <span className="text-[10px] font-black leading-tight truncate game-title-stroke">
                         {item.nameFa}

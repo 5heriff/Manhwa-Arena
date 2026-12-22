@@ -178,51 +178,41 @@ export class LeagueService {
 
   public async getLeaderboard(userId: string, limit = 50): Promise<LeaderboardDTO> {
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+    const leaderboardUserSelect = {
+      id: true,
+      username: true,
+      trophies: true,
+      equippedFrameId: true,
+      avatarHeroId: true,
+      collectorAvatarId: true,
+      deck: {
+        orderBy: { slotIndex: 'asc' as const },
+        take: 1,
+        select: { characterId: true },
+      },
+      clanMembership: {
+        select: {
+          clan: {
+            select: {
+              id: true,
+              name: true,
+              tag: true,
+              badgeId: true,
+            },
+          },
+        },
+      },
+    };
+
     const [topUsers, currentUser, totalPlayers] = await Promise.all([
       this.prisma.user.findMany({
         orderBy: [{ trophies: 'desc' }, { updatedAt: 'asc' }],
         take: safeLimit,
-        select: {
-          id: true,
-          username: true,
-          trophies: true,
-          equippedFrameId: true,
-          collectorAvatarId: true,
-          clanMembership: {
-            select: {
-              clan: {
-                select: {
-                  id: true,
-                  name: true,
-                  tag: true,
-                  badgeId: true,
-                },
-              },
-            },
-          },
-        },
+        select: leaderboardUserSelect,
       }),
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: {
-          id: true,
-          username: true,
-          trophies: true,
-          equippedFrameId: true,
-          collectorAvatarId: true,
-          clanMembership: {
-            select: {
-              clan: {
-                select: {
-                  id: true,
-                  name: true,
-                  tag: true,
-                  badgeId: true,
-                },
-              },
-            },
-          },
-        },
+        select: leaderboardUserSelect,
       }),
       this.prisma.user.count(),
     ]);
@@ -236,7 +226,9 @@ export class LeagueService {
       trophies: u.trophies,
       league: getLeagueForTrophies(u.trophies),
       equippedFrameId: u.equippedFrameId,
+      avatarHeroId: u.avatarHeroId ?? null,
       collectorAvatarId: u.collectorAvatarId ?? null,
+      fallbackHeroId: u.deck?.[0]?.characterId ?? null,
       clanId: u.clanMembership?.clan.id ?? null,
       clanName: u.clanMembership?.clan.name ?? null,
       clanTag: u.clanMembership?.clan.tag ?? null,
@@ -259,7 +251,9 @@ export class LeagueService {
         trophies: currentUser.trophies,
         league: getLeagueForTrophies(currentUser.trophies),
         equippedFrameId: currentUser.equippedFrameId,
+        avatarHeroId: currentUser.avatarHeroId ?? null,
         collectorAvatarId: currentUser.collectorAvatarId ?? null,
+        fallbackHeroId: currentUser.deck?.[0]?.characterId ?? null,
         clanId: currentUser.clanMembership?.clan.id ?? null,
         clanName: currentUser.clanMembership?.clan.name ?? null,
         clanTag: currentUser.clanMembership?.clan.tag ?? null,

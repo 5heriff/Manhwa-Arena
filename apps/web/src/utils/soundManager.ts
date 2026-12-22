@@ -252,7 +252,9 @@ class SoundManager {
       try {
         const res = await fetch(url);
         if (!res.ok) {
-          this.markMissing(url);
+          if (res.status === 404 || res.status === 410) {
+            this.markMissing(url);
+          }
           return null;
         }
         const arrayBuffer = await res.arrayBuffer();
@@ -260,7 +262,6 @@ class SoundManager {
         this.bufferCache.set(url, decoded);
         return decoded;
       } catch {
-        this.markMissing(url);
         return null;
       } finally {
         this.bufferLoading.delete(url);
@@ -433,7 +434,9 @@ class SoundManager {
       try {
         const res = await fetch(url);
         if (!res.ok) {
-          this.markMissing(url);
+          if (res.status === 404 || res.status === 410) {
+            this.markMissing(url);
+          }
           return null;
         }
         const arrayBuffer = await res.arrayBuffer();
@@ -441,7 +444,6 @@ class SoundManager {
         this.bufferCache.set(url, decoded);
         return decoded;
       } catch {
-        this.markMissing(url);
         return null;
       } finally {
         this.bufferLoading.delete(url);

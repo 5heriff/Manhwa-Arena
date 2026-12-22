@@ -151,6 +151,8 @@ export function AvatarFrame({
           <img
             src={collectorDef.imageUrl}
             alt={collectorDef.nameFa}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-center"
             onError={() => setCollectorFailed(true)}
           />

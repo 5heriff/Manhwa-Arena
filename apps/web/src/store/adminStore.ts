@@ -54,6 +54,7 @@ interface AdminStore {
   createCustomTournament: (payload: AdminCreateCustomTournamentPayload) => Promise<boolean>;
   fetchAuditLogs: (opts?: { action?: string; q?: string; limit?: number }) => Promise<void>;
   resetAdminTransientState: () => void;
+  reset: () => void;
 }
 
 export const useAdminStore = create<AdminStore>((set, get) => ({
@@ -366,6 +367,18 @@ export const useAdminStore = create<AdminStore>((set, get) => ({
 
   resetAdminTransientState: () =>
     set({
+      isLoading: false,
+      isBusy: false,
+    }),
+
+  reset: () =>
+    set({
+      activeWarning: null,
+      pendingGifts: [],
+      overview: null,
+      config: null,
+      users: [],
+      auditLogs: [],
       isLoading: false,
       isBusy: false,
     }),

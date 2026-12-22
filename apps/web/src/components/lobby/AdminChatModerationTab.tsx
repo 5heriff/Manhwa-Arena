@@ -21,27 +21,38 @@ import { formatFaNumber } from '../../utils/format';
 import { GameButton, GameIcon } from '../game-ui';
 import { AdminConfirmButton } from './admin/AdminConfirmButton';
 import { AdminDmMonitorSection } from './admin/AdminDmMonitorSection';
-import { ADMIN_CHANNEL_LABELS_FA, formatAdminTimeFa } from './admin/adminLabels';
+import {
+  ADMIN_CHANNEL_LABELS_FA,
+  formatAdminTimeFa,
+  formatClanMessageTypeFa,
+  formatReportActionFa,
+  formatReportStatusFa,
+  formatStickerTokensFa,
+} from './admin/adminLabels';
 
 type SubTab = 'global' | 'clans' | 'dm' | 'reports' | 'automod' | 'words';
 
 export function AdminChatModerationTab({
   initialDmUserId,
   initialClanId,
+  refreshKey,
 }: {
   initialDmUserId?: string | null;
   initialClanId?: string | null;
+  refreshKey?: number;
 } = {}) {
   const token = useGameStore((s) => s.token);
   const showToast = useGameStore((s) => s.showToast);
   const setUserChatMute = useAdminStore((s) => s.setUserChatMute);
   const setUserShadowMute = useAdminStore((s) => s.setUserShadowMute);
   const setUserBan = useAdminStore((s) => s.setUserBan);
+  const storeBusy = useAdminStore((s) => s.isBusy);
 
   const [subTab, setSubTab] = useState<SubTab>(
     initialDmUserId ? 'dm' : initialClanId ? 'clans' : 'global',
   );
   const [busy, setBusy] = useState(false);
+  const isActionBusy = busy || storeBusy;
 
   useEffect(() => {
     if (initialDmUserId) setSubTab('dm');
@@ -83,13 +94,19 @@ export function AdminChatModerationTab({
   const [newBlockedWord, setNewBlockedWord] = useState('');
   const [newAllowedWord, setNewAllowedWord] = useState('');
 
+  const globalReqIdRef = useRef(0);
+  const clanReqIdRef = useRef(0);
+
   const loadGlobalChat = async (roomId = selectedRoomId) => {
     if (!token) return;
+    const reqId = ++globalReqIdRef.current;
     try {
       const res = await api.getAdminGlobalChat(token, roomId);
+      if (reqId !== globalReqIdRef.current) return;
       setRooms(res.rooms);
       setGlobalMessages(res.messages);
     } catch (err) {
+      if (reqId !== globalReqIdRef.current) return;
       showToast(err instanceof Error ? err.message : 'خطا در دریافت چت جهانی.', 'error');
     }
   };
@@ -106,10 +123,13 @@ export function AdminChatModerationTab({
 
   const loadClanMessages = async (clanId: string) => {
     if (!token) return;
+    const reqId = ++clanReqIdRef.current;
     try {
       const res = await api.getAdminClanMessages(token, clanId);
+      if (reqId !== clanReqIdRef.current) return;
       setClanMessages(res.messages);
     } catch (err) {
+      if (reqId !== clanReqIdRef.current) return;
       showToast(err instanceof Error ? err.message : 'خطا در دریافت پیام‌های کلن.', 'error');
     }
   };
@@ -187,15 +207,17 @@ export function AdminChatModerationTab({
     };
   }, []);
 
-  // Load initial data on sub-tab change
+  // Load initial data on sub-tab change or header refresh
   useEffect(() => {
     if (subTab === 'global') void loadGlobalChat(selectedRoomId);
-    else if (subTab === 'clans') void loadClans(clanQuery);
-    else if (subTab === 'reports') void loadReports(reportFilter);
+    else if (subTab === 'clans') {
+      void loadClans(clanQuery);
+      if (selectedClanId) void loadClanMessages(selectedClanId);
+    } else if (subTab === 'reports') void loadReports(reportFilter);
     else if (subTab === 'automod') void loadAutoModLogs();
     else if (subTab === 'words') void loadFilterWords();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subTab]);
+  }, [subTab, refreshKey]);
 
   // Also keep pending report count badge fresh on mount
   useEffect(() => {
@@ -225,7 +247,7 @@ export function AdminChatModerationTab({
   );
 
   const handleToggleFreeze = async () => {
-    if (!token || !currentRoom) return;
+    if (!token || !currentRoom || isActionBusy) return;
     setBusy(true);
     try {
       const res = await api.updateAdminGlobalRoomSettings(token, selectedRoomId, {
@@ -244,7 +266,7 @@ export function AdminChatModerationTab({
   };
 
   const handleSlowModeChange = async (seconds: number) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
     setBusy(true);
     try {
       const res = await api.updateAdminGlobalRoomSettings(token, selectedRoomId, {
@@ -263,7 +285,7 @@ export function AdminChatModerationTab({
   };
 
   const handleSendStaffMessage = async () => {
-    if (!token || !staffDraft.trim()) return;
+    if (!token || isActionBusy || !staffDraft.trim()) return;
     setBusy(true);
     try {
       const res = await api.sendAdminStaffMessage(token, selectedRoomId, staffDraft.trim());
@@ -280,24 +302,30 @@ export function AdminChatModerationTab({
   };
 
   const handleDeleteGlobalMessage = async (messageId: string) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
+    setBusy(true);
     try {
       await api.deleteAdminGlobalMessage(token, selectedRoomId, messageId);
       setGlobalMessages((prev) => prev.filter((m) => m.id !== messageId));
       showToast('پیام به صورت زنده حذف شد.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در حذف پیام.', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDeleteClanMessage = async (clanId: string, messageId: string) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
+    setBusy(true);
     try {
       await api.deleteAdminClanMessage(token, clanId, messageId);
       setClanMessages((prev) => prev.filter((m) => m.id !== messageId));
       showToast('پیام کلن به صورت زنده حذف شد.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در حذف پیام کلن.', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -306,7 +334,7 @@ export function AdminChatModerationTab({
     action: AdminReportResolutionAction,
     durationMinutes?: number,
   ) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
     setBusy(true);
     try {
       const res = await api.resolveAdminChatReport(token, reportId, {
@@ -327,7 +355,7 @@ export function AdminChatModerationTab({
   };
 
   const saveWords = async (nextBlocked: string[], nextAllowed: string[]) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
     setBusy(true);
     try {
       const res = await api.updateAdminFilterWords(token, {
@@ -426,7 +454,7 @@ export function AdminChatModerationTab({
             <GameButton
               variant={currentRoom?.frozen ? 'emerald' : 'crimson'}
               size="xs"
-              disabled={busy}
+              disabled={isActionBusy}
               onClick={() => void handleToggleFreeze()}
             >
               <GameIcon name={currentRoom?.frozen ? 'unlock' : 'lock'} className="h-3.5 w-3.5" />
@@ -435,8 +463,9 @@ export function AdminChatModerationTab({
 
             <select
               value={currentRoom?.slowModeSec ?? 0}
+              disabled={isActionBusy}
               onChange={(e) => void handleSlowModeChange(Number(e.target.value))}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100 disabled:opacity-50"
               title="حالت آهسته"
             >
               <option value={0}>عادی (۳ ثانیه)</option>
@@ -461,7 +490,9 @@ export function AdminChatModerationTab({
               value={staffDraft}
               onChange={(e) => setStaffDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleSendStaffMessage();
+                if (e.key === 'Enter' && !isActionBusy && staffDraft.trim()) {
+                  void handleSendStaffMessage();
+                }
               }}
               placeholder="ارسال پیام رسمی با برچسب «مدیریت»..."
               className="flex-1 rounded border border-amber-500/40 bg-slate-950 px-2.5 py-1.5 text-xs text-amber-50 placeholder:text-slate-500"
@@ -469,7 +500,7 @@ export function AdminChatModerationTab({
             <GameButton
               variant="gold"
               size="xs"
-              disabled={busy || !staffDraft.trim()}
+              disabled={isActionBusy || !staffDraft.trim()}
               onClick={() => void handleSendStaffMessage()}
             >
               <GameIcon name="megaphone" className="h-3.5 w-3.5" />
@@ -477,7 +508,7 @@ export function AdminChatModerationTab({
             </GameButton>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[340px]">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
             {filteredGlobalMessages.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
                 پیامی در این اتاق ثبت نشده است.
@@ -519,40 +550,45 @@ export function AdminChatModerationTab({
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void handleDeleteGlobalMessage(m.id)}
-                      className="px-1.5 py-1 rounded border border-rose-500/40 bg-rose-950/60 text-[10px] text-rose-200 hover:bg-rose-900/80"
+                      className="px-1.5 py-1 rounded border border-rose-500/40 bg-rose-950/60 text-[10px] text-rose-200 hover:bg-rose-900/80 disabled:opacity-50"
                       title="حذف زنده"
                     >
                       <GameIcon name="trash" className="h-3 w-3" />
                     </button>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void setUserChatMute(m.sender.userId, { durationMinutes: 15 })}
-                      className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 hover:bg-amber-900/80"
+                      className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 hover:bg-amber-900/80 disabled:opacity-50"
                       title="میوت ۱۵ دقیقه"
                     >
                       ۱۵د
                     </button>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void setUserChatMute(m.sender.userId, { durationMinutes: 60 })}
-                      className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 hover:bg-amber-900/80"
+                      className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 hover:bg-amber-900/80 disabled:opacity-50"
                       title="میوت ۱ ساعت"
                     >
                       ۱س
                     </button>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void setUserChatMute(m.sender.userId, { durationMinutes: 1440 })}
-                      className="px-1.5 py-1 rounded border border-orange-500/40 bg-orange-950/60 text-[9px] font-bold text-orange-200 hover:bg-orange-900/80"
+                      className="px-1.5 py-1 rounded border border-orange-500/40 bg-orange-950/60 text-[9px] font-bold text-orange-200 hover:bg-orange-900/80 disabled:opacity-50"
                       title="میوت ۲۴ ساعت"
                     >
                       ۲۴س
                     </button>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void setUserShadowMute(m.sender.userId, { durationMinutes: 120 })}
-                      className="px-1.5 py-1 rounded border border-violet-500/40 bg-violet-950/60 text-[10px] text-violet-200 hover:bg-violet-900/80"
+                      className="px-1.5 py-1 rounded border border-violet-500/40 bg-violet-950/60 text-[10px] text-violet-200 hover:bg-violet-900/80 disabled:opacity-50"
                       title="سکوت مخفی ۲ ساعت"
                     >
                       <GameIcon name="eye_slash" className="h-3 w-3" />
@@ -562,7 +598,7 @@ export function AdminChatModerationTab({
                       confirmLabel="تأیید"
                       variant="crimson"
                       size="xs"
-                      disabled={busy}
+                      disabled={isActionBusy}
                       onConfirm={async () => {
                         await setUserBan(m.sender.userId, {
                           isBanned: true,
@@ -580,7 +616,7 @@ export function AdminChatModerationTab({
 
       {/* 2. CLAN CHATS (200) */}
       {subTab === 'clans' && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-h-0 flex-1 max-h-[380px]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-h-0 flex-1">
           <div className="flex flex-col gap-1.5 min-h-0">
             <div className="flex items-center gap-1">
               <input
@@ -637,18 +673,23 @@ export function AdminChatModerationTab({
                         <span className="text-[11px] font-black text-slate-100">
                           {m.username ?? 'سیستم'}
                         </span>
-                        <span className="text-[9px] text-slate-500">{m.type}</span>
+                        <span className="text-[9px] text-slate-500">
+                          {formatClanMessageTypeFa(m.type)}
+                        </span>
                         <span className="text-[9px] text-slate-500 mr-auto">
                           {formatAdminTimeFa(m.createdAt, true)}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-200 break-words">{m.content}</p>
+                      <p className="text-xs text-slate-200 break-words">
+                        {formatStickerTokensFa(m.content)}
+                      </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        disabled={isActionBusy}
                         onClick={() => void handleDeleteClanMessage(selectedClanId, m.id)}
-                        className="px-1.5 py-1 rounded border border-rose-500/40 bg-rose-950/60 text-rose-200"
+                        className="px-1.5 py-1 rounded border border-rose-500/40 bg-rose-950/60 text-rose-200 disabled:opacity-50"
                         title="حذف زنده"
                       >
                         <GameIcon name="trash" className="h-3 w-3" />
@@ -656,8 +697,9 @@ export function AdminChatModerationTab({
                       {m.userId && (
                         <button
                           type="button"
+                          disabled={isActionBusy}
                           onClick={() => void setUserChatMute(m.userId!, { durationMinutes: 60 })}
-                          className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200"
+                          className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 disabled:opacity-50"
                           title="میوت ۱ ساعت"
                         >
                           میوت
@@ -674,7 +716,7 @@ export function AdminChatModerationTab({
 
       {/* 3. REPORTS QUEUE */}
       {subTab === 'reports' && (
-        <div className="flex flex-col gap-2 min-h-0 flex-1 max-h-[380px]">
+        <div className="flex flex-col gap-2 min-h-0 flex-1">
           <div className="flex items-center gap-1.5 shrink-0">
             <GameButton
               variant={reportFilter === 'PENDING' ? 'gold' : 'stone'}
@@ -757,20 +799,18 @@ export function AdminChatModerationTab({
 
                     {r.status === 'PENDING' ? (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {r.channel !== 'DM' && (
-                          <GameButton
-                            variant="crimson"
-                            size="xs"
-                            disabled={busy}
-                            onClick={() => void handleResolveReport(r.id, 'delete_message')}
-                          >
-                            حذف پیام
-                          </GameButton>
-                        )}
+                        <GameButton
+                          variant="crimson"
+                          size="xs"
+                          disabled={isActionBusy}
+                          onClick={() => void handleResolveReport(r.id, 'delete_message')}
+                        >
+                          حذف پیام
+                        </GameButton>
                         <GameButton
                           variant="stone"
                           size="xs"
-                          disabled={busy}
+                          disabled={isActionBusy}
                           onClick={() => void handleResolveReport(r.id, 'mute', 60)}
                         >
                           میوت ۱س
@@ -778,7 +818,7 @@ export function AdminChatModerationTab({
                         <GameButton
                           variant="arcane"
                           size="xs"
-                          disabled={busy}
+                          disabled={isActionBusy}
                           onClick={() => void handleResolveReport(r.id, 'shadow_mute', 120)}
                         >
                           سکوت مخفی
@@ -788,13 +828,13 @@ export function AdminChatModerationTab({
                           confirmLabel="تأیید بن"
                           variant="crimson"
                           size="xs"
-                          disabled={busy}
+                          disabled={isActionBusy}
                           onConfirm={() => handleResolveReport(r.id, 'ban')}
                         />
                         <GameButton
                           variant="emerald"
                           size="xs"
-                          disabled={busy}
+                          disabled={isActionBusy}
                           onClick={() => void handleResolveReport(r.id, 'dismiss')}
                         >
                           رد گزارش
@@ -802,7 +842,8 @@ export function AdminChatModerationTab({
                       </div>
                     ) : (
                       <div className="text-[10px] font-bold text-emerald-300">
-                        وضعیت: {r.status} {r.resolutionAction ? `(${r.resolutionAction})` : ''}
+                        وضعیت: {formatReportStatusFa(r.status)}
+                        {r.resolutionAction ? ` (${formatReportActionFa(r.resolutionAction)})` : ''}
                       </div>
                     )}
                   </div>
@@ -815,7 +856,7 @@ export function AdminChatModerationTab({
 
       {/* 4. AUTO-MOD LOGS */}
       {subTab === 'automod' && (
-        <div className="flex-1 overflow-y-auto space-y-1.5 max-h-[380px]">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5">
           {autoModLogs.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-400">
               هنوز پیامی توسط Auto-Mod مسدود نشده است.
@@ -842,15 +883,17 @@ export function AdminChatModerationTab({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
+                    disabled={isActionBusy}
                     onClick={() => void setUserChatMute(log.userId, { durationMinutes: 60 })}
-                    className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200"
+                    className="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-950/60 text-[9px] font-bold text-amber-200 disabled:opacity-50"
                   >
                     میوت ۱س
                   </button>
                   <button
                     type="button"
+                    disabled={isActionBusy}
                     onClick={() => void setUserShadowMute(log.userId, { durationMinutes: 120 })}
-                    className="px-1.5 py-1 rounded border border-violet-500/40 bg-violet-950/60 text-[10px] text-violet-200"
+                    className="px-1.5 py-1 rounded border border-violet-500/40 bg-violet-950/60 text-[10px] text-violet-200 disabled:opacity-50"
                     title="سکوت مخفی"
                   >
                     <GameIcon name="eye_slash" className="h-3 w-3" />
@@ -864,7 +907,7 @@ export function AdminChatModerationTab({
 
       {/* 5. LIVE FILTER WORDS */}
       {subTab === 'words' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto">
+        <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto content-start">
           <div className="rounded-lg border border-rose-500/35 bg-slate-900/90 p-2.5 space-y-2">
             <div className="text-xs font-black text-rose-300">لیست سیاه سفارشی (زنده)</div>
             <div className="flex items-center gap-1.5">
@@ -873,7 +916,7 @@ export function AdminChatModerationTab({
                 value={newBlockedWord}
                 onChange={(e) => setNewBlockedWord(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && newBlockedWord.trim()) {
+                  if (e.key === 'Enter' && !isActionBusy && newBlockedWord.trim()) {
                     const next = [...new Set([...blockedWords, newBlockedWord.trim()])];
                     setNewBlockedWord('');
                     void saveWords(next, allowedWords);
@@ -885,7 +928,7 @@ export function AdminChatModerationTab({
               <GameButton
                 variant="crimson"
                 size="xs"
-                disabled={busy || !newBlockedWord.trim()}
+                disabled={isActionBusy || !newBlockedWord.trim()}
                 onClick={() => {
                   const next = [...new Set([...blockedWords, newBlockedWord.trim()])];
                   setNewBlockedWord('');
@@ -907,13 +950,14 @@ export function AdminChatModerationTab({
                     <span>{w}</span>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() =>
                         void saveWords(
                           blockedWords.filter((x) => x !== w),
                           allowedWords,
                         )
                       }
-                      className="text-rose-300 hover:text-white"
+                      className="text-rose-300 hover:text-white disabled:opacity-50"
                     >
                       <GameIcon name="close" className="h-3 w-3" />
                     </button>
@@ -931,7 +975,7 @@ export function AdminChatModerationTab({
                 value={newAllowedWord}
                 onChange={(e) => setNewAllowedWord(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && newAllowedWord.trim()) {
+                  if (e.key === 'Enter' && !isActionBusy && newAllowedWord.trim()) {
                     const next = [...new Set([...allowedWords, newAllowedWord.trim()])];
                     setNewAllowedWord('');
                     void saveWords(blockedWords, next);
@@ -943,7 +987,7 @@ export function AdminChatModerationTab({
               <GameButton
                 variant="emerald"
                 size="xs"
-                disabled={busy || !newAllowedWord.trim()}
+                disabled={isActionBusy || !newAllowedWord.trim()}
                 onClick={() => {
                   const next = [...new Set([...allowedWords, newAllowedWord.trim()])];
                   setNewAllowedWord('');
@@ -965,13 +1009,14 @@ export function AdminChatModerationTab({
                     <span>{w}</span>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() =>
                         void saveWords(
                           blockedWords,
                           allowedWords.filter((x) => x !== w),
                         )
                       }
-                      className="text-emerald-300 hover:text-white"
+                      className="text-emerald-300 hover:text-white disabled:opacity-50"
                     >
                       <GameIcon name="close" className="h-3 w-3" />
                     </button>
@@ -984,7 +1029,7 @@ export function AdminChatModerationTab({
       )}
 
       {subTab === 'dm' && (
-        <AdminDmMonitorSection initialUserId={initialDmUserId} />
+        <AdminDmMonitorSection initialUserId={initialDmUserId} refreshKey={refreshKey} />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '@manhwa-arena/shared';
-import { defaultProfanityFilter } from '../ProfanityFilter.js';
+import { ProfanityFilter, defaultProfanityFilter } from '../ProfanityFilter.js';
 
 describe('ProfanityFilter', () => {
   const blockedCases: readonly string[] = [
@@ -154,5 +154,44 @@ describe('ProfanityFilter', () => {
     const elapsedMs = performance.now() - start;
     const avgMs = elapsedMs / iterations;
     expect(avgMs).toBeLessThan(1);
+  });
+
+  it.each([
+    'کص۱',
+    'کیر2',
+    'جنده😂',
+    'کصx',
+    'کؤص',
+    'بی شرففف',
+    'توله سگگگ',
+    'اب کیر',
+    'بکیرم',
+    'کس شعر',
+    'کس مغز',
+    'کس ننه',
+    'کس ده',
+    'hello😂f@ck',
+    'سلام😂k!r',
+    'تستf$ck',
+  ])('blocks mixed-token, hamza, and elongated bypass: %s', (input) => {
+    expect(defaultProfanityFilter.isProfane(input)).toBe(true);
+  });
+
+  it.each(['آنی', 'پشمام', 'خنگ', 'نامرد'])(
+    'does NOT false-positive on removed words: %s',
+    (input) => {
+      expect(defaultProfanityFilter.isProfane(input)).toBe(false);
+    },
+  );
+
+  it('lets customBlockedWords override default allowlist unless customAllowedWords allows it', () => {
+    const customFilter = new ProfanityFilter();
+    expect(customFilter.isProfane('کلن')).toBe(false);
+
+    customFilter.setCustomOverrides(['کلن'], []);
+    expect(customFilter.isProfane('کلن')).toBe(true);
+
+    customFilter.setCustomOverrides(['کلن'], ['کلن']);
+    expect(customFilter.isProfane('کلن')).toBe(false);
   });
 });

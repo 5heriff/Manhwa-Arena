@@ -113,8 +113,11 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
     };
 
     const particles: Particle[] = Array.from({ length: count }, () => createParticle(true));
+    let lastTime = performance.now();
 
     const draw = (now: number) => {
+      const dt = Math.max(0, Math.min((now - lastTime) / 16.67, 2.5));
+      lastTime = now;
       ctx.clearRect(0, 0, width, height);
 
       if (effect === 'rain') {
@@ -125,7 +128,7 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
         if (lightningAlpha > 0.005) {
           ctx.fillStyle = `rgba(219, 234, 254, ${lightningAlpha.toFixed(3)})`;
           ctx.fillRect(0, 0, width, height);
-          lightningAlpha *= 0.86;
+          lightningAlpha *= Math.pow(0.86, dt);
         }
         ctx.lineCap = 'round';
         ctx.lineWidth = 1.25;
@@ -137,8 +140,8 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
           ctx.lineTo(p.x + p.vx * 1.6, p.y + p.size);
           ctx.stroke();
 
-          p.x += p.vx;
-          p.y += p.vy;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
           if (p.y > height + 20 || p.x < -20) {
             particles[i] = createParticle(false);
             particles[i]!.x = Math.random() * (width + 60);
@@ -153,8 +156,8 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
 
-          p.x += p.vx + sway;
-          p.y += p.vy;
+          p.x += (p.vx + sway) * dt;
+          p.y += p.vy * dt;
           if (p.y > height + 10) {
             particles[i] = createParticle(false);
           } else if (p.x < -10) {
@@ -176,8 +179,8 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
 
-          p.x += p.vx + sway;
-          p.y += p.vy;
+          p.x += (p.vx + sway) * dt;
+          p.y += p.vy * dt;
           if (p.y < -10 || p.x < -15 || p.x > width + 15) {
             particles[i] = createParticle(false);
           }
@@ -195,9 +198,9 @@ export function ArenaWeatherCanvas({ effect, className = '', paused = false }: A
           ctx.fill();
           ctx.restore();
 
-          p.x += p.vx + sway;
-          p.y += p.vy;
-          p.angle += p.spin;
+          p.x += (p.vx + sway) * dt;
+          p.y += p.vy * dt;
+          p.angle += p.spin * dt;
           if (p.y > height + 16 || p.x < -20) {
             particles[i] = createParticle(false);
             particles[i]!.x = Math.random() * (width + 40);

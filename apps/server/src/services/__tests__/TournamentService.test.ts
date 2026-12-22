@@ -106,6 +106,15 @@ function createTournamentTestEnv() {
       }),
     },
     tournament: {
+      findFirst: vi.fn(async ({ where }: { where?: { status?: string; endsAt?: { gt?: Date } } }) => {
+        return (
+          tournaments.find(
+            (t) =>
+              (!where?.status || t.status === where.status) &&
+              (!where?.endsAt?.gt || t.endsAt.getTime() > where.endsAt.gt.getTime()),
+          ) ?? null
+        );
+      }),
       findUnique: vi.fn(async ({ where }: { where: { code?: string; id?: string } }) => {
         return (
           tournaments.find(
@@ -169,16 +178,23 @@ function createTournamentTestEnv() {
           return e;
         },
       ),
+      findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => {
+        const e = entries.find((x) => x.id === where.id);
+        if (!e) throw new Error('NOT_FOUND');
+        return e;
+      }),
       updateMany: vi.fn(
         async ({
           where,
           data,
         }: {
-          where: { id: string; updatedAt?: Date };
+          where: { id: string; status?: string; attempts?: number; updatedAt?: Date };
           data: Partial<MemEntry>;
         }) => {
           const e = entries.find((x) => x.id === where.id);
           if (!e) return { count: 0 };
+          if (where.status !== undefined && e.status !== where.status) return { count: 0 };
+          if (where.attempts !== undefined && e.attempts !== where.attempts) return { count: 0 };
           if (where.updatedAt && e.updatedAt.getTime() !== where.updatedAt.getTime()) {
             return { count: 0 };
           }
@@ -291,6 +307,7 @@ function createTournamentTestEnv() {
 
   return {
     users,
+    tournaments,
     entries,
     wallet,
     battlePassService,
@@ -544,5 +561,48 @@ describe('TournamentService & Fair Level-5 Mode', () => {
     expect(env.wallet.credit).toHaveBeenCalledTimes(
       nonNull[0]!.milestoneReward ? (nonNull[0]!.milestoneReward.crystalsEarned > 0 ? 2 : 1) : 0,
     );
+  });
+
+  it('preserves active custom admin tournament and never re-activates ENDED weekly tournament', async () => {
+    const env = createTournamentTestEnv();
+    const now = new Date('2026-12-22T12:00:00.000Z');
+    const endsAt = new Date(now.getTime() + 3 * 86_400_000);
+
+    // شبیه‌سازی تورنمنت سفارشی فعال ادمین
+    env.tournaments.push({
+      id: 't_custom_1',
+      code: 'CUSTOM-20261222-ABCDEF',
+      title: 'تورنمنت ویژه شب یلدا',
+      description: 'رویداد سفارشی ادمین',
+      status: 'ACTIVE',
+      startsAt: now,
+      endsAt,
+      maxWins: 8,
+      maxLosses: 3,
+      reentryCrystalCost: 30,
+    });
+
+    const fetched = await env.tournamentService.getOrCreateActiveTournament(now);
+    expect(fetched.id).toBe('t_custom_1');
+    expect(fetched.code).toBe('CUSTOM-20261222-ABCDEF');
+
+    // بستن تورنمنت سفارشی و افزودن یک تورنمنت هفتگی با وضعیت ENDED
+    env.tournaments[0]!.status = 'ENDED';
+    env.tournaments.push({
+      id: 't_week_ended',
+      code: 'WEEK-2026-W52',
+      title: 'تورنمنت هفتگی بسته‌شده',
+      description: 'بسته‌شده توسط ادمین',
+      status: 'ENDED',
+      startsAt: new Date(now.getTime() - 86_400_000),
+      endsAt,
+      maxWins: 6,
+      maxLosses: 3,
+      reentryCrystalCost: 20,
+    });
+
+    const afterEnded = await env.tournamentService.getOrCreateActiveTournament(now);
+    expect(afterEnded.id).toBe('t_week_ended');
+    expect(afterEnded.status).toBe('ENDED');
   });
 });

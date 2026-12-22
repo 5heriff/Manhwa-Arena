@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminClanDetailsDTO } from '@manhwa-arena/shared';
 import { api } from '../../../lib/api';
 import { useGameStore } from '../../../store/gameStore';
 import { formatFaNumber } from '../../../utils/format';
 import { GameButton, GameIcon } from '../../game-ui';
 import { AdminConfirmButton } from './AdminConfirmButton';
+import { formatClanRoleFa } from './adminLabels';
 
 interface AdminClansTabProps {
   onOpenClanChat?: (clanId: string) => void;
+  refreshKey?: number;
 }
 
-export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
+export function AdminClansTab({ onOpenClanChat, refreshKey }: AdminClansTabProps = {}) {
   const token = useGameStore((s) => s.token);
   const showToast = useGameStore((s) => s.showToast);
 
@@ -23,6 +25,7 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
   const [editPin, setEditPin] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const selectReqIdRef = useRef(0);
 
   const loadClans = useCallback(
     async (q = '') => {
@@ -39,22 +42,26 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
 
   const selectClan = async (clanId: string) => {
     if (!token) return;
+    const reqId = ++selectReqIdRef.current;
     setReason('');
     try {
       const res = await api.getAdminClanDetails(token, clanId);
+      if (reqId !== selectReqIdRef.current) return;
       setSelected(res.clan);
       setEditName(res.clan.name);
       setEditTag(res.clan.tag);
       setEditDesc(res.clan.description);
       setEditPin(res.clan.pinnedMessage ?? '');
     } catch (err) {
+      if (reqId !== selectReqIdRef.current) return;
       showToast(err instanceof Error ? err.message : 'خطا در دریافت جزئیات کلن.', 'error');
     }
   };
 
   useEffect(() => {
-    void loadClans('');
-  }, [loadClans]);
+    void loadClans(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadClans, refreshKey]);
 
   const handleSave = async () => {
     if (!token || !selected) return;
@@ -80,8 +87,8 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
 
   const handleTransferLeader = async (newLeaderUserId: string) => {
     if (!token || !selected) return;
-    if (!reason.trim()) {
-      showToast('برای انتقال رهبری، نوشتن دلیل الزامی است.', 'error');
+    if (reason.trim().length < 2) {
+      showToast('برای انتقال رهبری، نوشتن دلیل (حداقل ۲ کاراکتر) الزامی است.', 'error');
       return;
     }
     setBusy(true);
@@ -105,8 +112,8 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
 
   const handleDisband = async () => {
     if (!token || !selected) return;
-    if (!reason.trim()) {
-      showToast('برای انحلال کلن، نوشتن دلیل الزامی است.', 'error');
+    if (reason.trim().length < 2) {
+      showToast('برای انحلال کلن، نوشتن دلیل (حداقل ۲ کاراکتر) الزامی است.', 'error');
       return;
     }
     setBusy(true);
@@ -247,7 +254,7 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
                   variant="crimson"
                   size="xs"
                   icon="trash"
-                  disabled={busy || !reason.trim()}
+                  disabled={busy || reason.trim().length < 2}
                   onConfirm={handleDisband}
                 />
               </div>
@@ -264,7 +271,7 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
                 >
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <strong className="text-slate-100 truncate">{m.username}</strong>
-                    <span className="text-slate-400">— {m.role}</span>
+                    <span className="text-slate-400">— {formatClanRoleFa(m.role)}</span>
                     <span className="inline-flex items-center gap-0.5 text-amber-300 game-num">
                       <GameIcon name="trophy" className="h-3 w-3" />
                       {formatFaNumber(m.trophies)}
@@ -276,7 +283,7 @@ export function AdminClansTab({ onOpenClanChat }: AdminClansTabProps = {}) {
                       confirmLabel="تأیید انتقال"
                       variant="arcane"
                       size="xs"
-                      disabled={busy || !reason.trim()}
+                      disabled={busy || reason.trim().length < 2}
                       onConfirm={() => handleTransferLeader(m.userId)}
                     />
                   )}

@@ -15,7 +15,7 @@ import {
 } from '@manhwa-arena/shared';
 import { useBattleStore } from '../../store/battleStore';
 import { useSettingsStore } from '../../store/settingsStore';
-import { getBackgroundUrl } from '../../utils/assets';
+import { getBackgroundUrl, getCharacterPortraitUrl } from '../../utils/assets';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
 import {
@@ -89,6 +89,7 @@ export function ArenaView({
   const playerBannerId = useBattleStore((s) => s.playerBannerId);
   const playerTitleId = useBattleStore((s) => s.playerTitleId);
   const arenaThemeId = useBattleStore((s) => s.arenaThemeId);
+  const wasReconnected = useBattleStore((s) => s.wasReconnected);
   const opponentName = useBattleStore((s) => s.opponentName);
   const opponentTrophies = useBattleStore((s) => s.opponentTrophies);
   const opponentAvatarHeroId = useBattleStore((s) => s.opponentAvatarHeroId);
@@ -130,17 +131,17 @@ export function ArenaView({
     [arenaThemeId],
   );
 
-  // نمایش کارت رویارویی سینمایی ۲ ثانیه‌ای در شروع هر نبرد
+  // نمایش کارت رویارویی سینمایی ۲ ثانیه‌ای در شروع هر نبرد جدید (نه ریکانکت)
   useEffect(() => {
     setConfirmLeaveOpen(false);
-    if (!matchId) {
+    if (!matchId || wasReconnected) {
       setShowVsOverlay(false);
       return;
     }
     setShowVsOverlay(true);
     const t = window.setTimeout(() => setShowVsOverlay(false), 2000);
     return () => window.clearTimeout(t);
-  }, [matchId]);
+  }, [matchId, wasReconnected]);
 
   const pendingLeaveTimerRef = useRef<number | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
@@ -214,6 +215,8 @@ export function ArenaView({
   const myPlayer = state?.players[yourSide];
   const enemyPlayer = state?.players[enemySide];
   const isMyTurn = Boolean(state && !state.winner && state.activeSide === yourSide);
+  const vsPlayerHeroId = playerAvatarHeroId ?? myPlayer?.units[0]?.characterId ?? null;
+  const vsOpponentHeroId = opponentAvatarHeroId ?? enemyPlayer?.units[0]?.characterId ?? null;
 
   const selectedCaster: BattleUnit | null = useMemo(() => {
     if (!myPlayer || !selectedAction) return null;
@@ -357,7 +360,15 @@ export function ArenaView({
         />
 
         {/* تم نورپردازی و ذرات محیطی آرنا */}
-        <ArenaThemeOverlay themeId={arenaThemeId} />
+        <ArenaThemeOverlay
+          themeId={arenaThemeId}
+          paused={
+            showVsOverlay ||
+            Boolean(activeUltPanel) ||
+            confirmLeaveOpen ||
+            Boolean(state.winner && !isAnimating)
+          }
+        />
 
         {/* افکت ضربه آلتیمیت و فینیشر KO اختصاصی بازیکن مهاجم */}
         {activeFinisherVfx && (
@@ -373,7 +384,7 @@ export function ArenaView({
         {showVsOverlay && (
           <div
             dir="rtl"
-            className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
           >
             <div className="w-full max-w-[780px] flex items-center justify-between gap-3">
               {/* کارت بازیکن */}
@@ -385,9 +396,22 @@ export function ArenaView({
                     collectorAvatarId={playerCollectorAvatarId}
                     sizeClass="h-14 w-14"
                   >
-                    <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
-                      <GameIcon name="crown" className="h-7 w-7" />
-                    </div>
+                    {vsPlayerHeroId ? (
+                      <SmartImage
+                        src={getCharacterPortraitUrl(vsPlayerHeroId)}
+                        alt={playerName}
+                        className="h-full w-full object-cover object-top"
+                        fallback={
+                          <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
+                            <GameIcon name="crown" className="h-7 w-7" />
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
+                        <GameIcon name="crown" className="h-7 w-7" />
+                      </div>
+                    )}
                   </AvatarFrame>
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="text-base font-display text-amber-50 game-title-stroke truncate">
@@ -419,9 +443,22 @@ export function ArenaView({
                     collectorAvatarId={opponentCollectorAvatarId}
                     sizeClass="h-14 w-14"
                   >
-                    <div className="h-full w-full bg-[#241023] flex items-center justify-center">
-                      <GameIcon name="boss" className="h-7 w-7" />
-                    </div>
+                    {vsOpponentHeroId ? (
+                      <SmartImage
+                        src={getCharacterPortraitUrl(vsOpponentHeroId)}
+                        alt={opponentName}
+                        className="h-full w-full object-cover object-top"
+                        fallback={
+                          <div className="h-full w-full bg-[#241023] flex items-center justify-center">
+                            <GameIcon name="boss" className="h-7 w-7" />
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-[#241023] flex items-center justify-center">
+                        <GameIcon name="boss" className="h-7 w-7" />
+                      </div>
+                    )}
                   </AvatarFrame>
                   <div className="min-w-0 flex flex-col items-end gap-1">
                     <div className="text-base font-display text-rose-50 game-title-stroke truncate">
@@ -714,7 +751,7 @@ export function ArenaView({
 
       {/* مودال پایان مبارزه */}
       {state.winner && !isAnimating && (
-        <div className="absolute inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-6">
+        <div className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-6">
           <GamePanel
             variant={state.winner === yourSide ? 'gold' : 'crimson'}
             chamfer="lg"
@@ -785,6 +822,12 @@ export function ArenaView({
                         دقیقه قفل شد.
                       </div>
                     )}
+                  </div>
+                )}
+
+                {lastReward.earlyForfeitPenalty && !lastReward.abandonedPenalty && (
+                  <div className="bg-amber-500/20 border border-amber-400/55 px-3 py-2 text-amber-100 rounded text-[11px] leading-5">
+                    به دلیل تسلیم زودهنگام، پاداش کامل سکه، اکس‌پی و پیشرفت مأموریت برای این نبرد ثبت نشد.
                   </div>
                 )}
 
@@ -860,7 +903,7 @@ export function ArenaView({
                     )}
                     {lastReward.tournamentResult.status === 'ELIMINATED' && (
                       <div className="bg-rose-500/20 border border-rose-400/50 px-3 py-1.5 text-rose-200 rounded text-[11px]">
-                        حذف شدید (۳ باخت) — می‌توانید با ۲۰ کریستال دوباره وارد شوید.
+                        از این دور تورنمنت حذف شدید — می‌توانید از صفحه تورنمنت دوباره وارد شوید.
                       </div>
                     )}
                   </div>

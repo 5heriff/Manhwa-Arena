@@ -135,6 +135,9 @@ const ERROR_HTTP_MAP: Record<string, { status: number; messageFa: string }> = {
   INVALID_CHARACTER_ID: { status: 400, messageFa: 'شناسه قهرمان نامعتبر است.' },
   INVALID_COSMETIC_ID: { status: 400, messageFa: 'شناسه کازمتیک نامعتبر است.' },
   INVALID_CHEST_TYPE: { status: 400, messageFa: 'نوع صندوقچه نامعتبر است.' },
+  INVALID_GRANT_KIND: { status: 400, messageFa: 'نوع آیتم اعطایی نامعتبر است.' },
+  INVALID_BADGE_LIST: { status: 400, messageFa: 'لیست نشان‌ها نامعتبر است.' },
+  TOO_MANY_BADGES: { status: 400, messageFa: 'تعداد نشان‌های انتخاب‌شده بیش از حد مجاز است.' },
   CHEST_SLOTS_FULL: { status: 400, messageFa: 'تمام جایگاه‌های صندوقچه این بازیکن پر است.' },
   USERNAME_TAKEN: { status: 409, messageFa: 'این نام کاربری قبلاً ثبت شده است.' },
   INVALID_TROPHY_DELTA: { status: 400, messageFa: 'مقدار تغییر کاپ نامعتبر است.' },
@@ -147,6 +150,7 @@ const ERROR_HTTP_MAP: Record<string, { status: number; messageFa: string }> = {
   GIFT_NOT_FOUND: { status: 404, messageFa: 'هدیه مورد نظر یافت نشد.' },
   GIFT_EXPIRED: { status: 400, messageFa: 'مهلت دریافت این هدیه به پایان رسیده است.' },
   GIFT_ALREADY_CLAIMED: { status: 409, messageFa: 'شما قبلاً این هدیه را دریافت کرده‌اید.' },
+  GIFT_NOT_ELIGIBLE: { status: 403, messageFa: 'شما واجد شرایط دریافت این هدیه نیستید.' },
   INVALID_CURRENCY: { status: 400, messageFa: 'ارز انتخاب‌شده نامعتبر است.' },
   ADMIN_CANNOT_BAN_SELF: { status: 400, messageFa: 'امکان مسدود کردن حساب خودتان وجود ندارد.' },
   INVALID_TOURNAMENT_TITLE: { status: 400, messageFa: 'عنوان تورنمنت باید بین ۳ تا ۸۰ کاراکتر باشد.' },
@@ -252,6 +256,18 @@ export async function registerApiRoutes(
           : 'حساب کاربری شما مسدود شده است.',
       });
       return null;
+    }
+
+    if (!isUserAdmin(user)) {
+      const sysConfig = await deps.adminService.getSystemConfig();
+      if (sysConfig.maintenanceMode) {
+        await reply.code(503).send({
+          ok: false,
+          error: 'MAINTENANCE_MODE',
+          messageFa: sysConfig.maintenanceMessage,
+        });
+        return null;
+      }
     }
 
     return user;
@@ -1352,7 +1368,14 @@ export async function registerApiRoutes(
 
   app.get('/api/dm/conversations', async (request, reply) => {
     const user = await resolveAuthUser(request, reply);
-    if (!user || !deps.dmService) return;
+    if (!user) return;
+    if (!deps.dmService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس پیام خصوصی در دسترس نیست.',
+      });
+    }
     try {
       const onlineIds = deps.getOnlineUserIds?.() ?? new Set<string>();
       const presenceMap = deps.realtimeSync?.getPresenceMap();
@@ -1372,7 +1395,14 @@ export async function registerApiRoutes(
 
   app.get('/api/dm/:friendUserId/messages', async (request, reply) => {
     const user = await resolveAuthUser(request, reply);
-    if (!user || !deps.dmService) return;
+    if (!user) return;
+    if (!deps.dmService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس پیام خصوصی در دسترس نیست.',
+      });
+    }
     try {
       const params = request.params as { friendUserId: string };
       const query = (request.query ?? {}) as { limit?: string };
@@ -1415,7 +1445,14 @@ export async function registerApiRoutes(
 
   app.get('/api/admin/chat/global', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.globalChatService) return;
+    if (!admin) return;
+    if (!deps.globalChatService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس چت جهانی در دسترس نیست.',
+      });
+    }
     const query = (request.query ?? {}) as { roomId?: string };
     const roomId = (query.roomId ?? 'global:1').trim() || 'global:1';
     const rooms = deps.globalChatService.getRoomInfos();
@@ -1425,7 +1462,14 @@ export async function registerApiRoutes(
 
   app.delete('/api/admin/chat/global/:roomId/:messageId', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.globalChatService) return;
+    if (!admin) return;
+    if (!deps.globalChatService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس چت جهانی در دسترس نیست.',
+      });
+    }
     const params = request.params as { roomId: string; messageId: string };
     const roomId = decodeURIComponent(params.roomId);
     const messageId = decodeURIComponent(params.messageId);
@@ -1444,7 +1488,14 @@ export async function registerApiRoutes(
 
   app.post('/api/admin/chat/global/:roomId/settings', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.globalChatService) return;
+    if (!admin) return;
+    if (!deps.globalChatService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس چت جهانی در دسترس نیست.',
+      });
+    }
     try {
       const params = request.params as { roomId: string };
       const roomId = decodeURIComponent(params.roomId);
@@ -1476,7 +1527,14 @@ export async function registerApiRoutes(
 
   app.post('/api/admin/chat/global/:roomId/staff-message', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.globalChatService) return;
+    if (!admin) return;
+    if (!deps.globalChatService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس چت جهانی در دسترس نیست.',
+      });
+    }
     try {
       const params = request.params as { roomId: string };
       const roomId = decodeURIComponent(params.roomId);
@@ -1581,6 +1639,23 @@ export async function registerApiRoutes(
             deps.getAdminBridge?.()?.emitClanMessageDeleted(res.clanId, res.messageId);
           }
         },
+        deleteDmMessage: async (messageId) => {
+          if (!deps.dmService) return;
+          try {
+            const deleted = await deps.dmService.deleteMessageByAdmin(messageId);
+            deps.getAdminBridge?.()?.emitDmMessageDeleted?.(
+              deleted.pairKey,
+              deleted.messageId,
+              deleted.senderId,
+              deleted.receiverId,
+            );
+          } catch (err) {
+            if (err instanceof DmError && err.code === 'DM_MESSAGE_NOT_FOUND') {
+              return;
+            }
+            throw err;
+          }
+        },
       });
       return reply.send({ ok: true, report });
     } catch (err) {
@@ -1590,7 +1665,14 @@ export async function registerApiRoutes(
 
   app.get('/api/admin/chat/automod-logs', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.globalChatService) return;
+    if (!admin) return;
+    if (!deps.globalChatService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس چت جهانی در دسترس نیست.',
+      });
+    }
     const logs = deps.globalChatService.getAutoModLogs();
     return reply.send({ ok: true, logs });
   });
@@ -1627,7 +1709,14 @@ export async function registerApiRoutes(
 
   app.get('/api/admin/chat/dm/conversations', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.dmService) return;
+    if (!admin) return;
+    if (!deps.dmService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس پیام خصوصی در دسترس نیست.',
+      });
+    }
     try {
       const q = (request.query ?? {}) as { q?: string; userId?: string; limit?: string };
       const conversations = await deps.dmService.listConversationsForAdmin({
@@ -1643,7 +1732,14 @@ export async function registerApiRoutes(
 
   app.get('/api/admin/chat/dm/:pairKey/messages', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.dmService) return;
+    if (!admin) return;
+    if (!deps.dmService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس پیام خصوصی در دسترس نیست.',
+      });
+    }
     try {
       const { pairKey } = request.params as { pairKey: string };
       const messages = await deps.dmService.getMessagesForAdmin(decodeURIComponent(pairKey), 200);
@@ -1655,7 +1751,14 @@ export async function registerApiRoutes(
 
   app.delete('/api/admin/chat/dm/messages/:messageId', async (request, reply) => {
     const admin = await requireAdmin(request, reply);
-    if (!admin || !deps.dmService) return;
+    if (!admin) return;
+    if (!deps.dmService) {
+      return reply.code(503).send({
+        ok: false,
+        error: 'SERVICE_UNAVAILABLE',
+        messageFa: 'سرویس پیام خصوصی در دسترس نیست.',
+      });
+    }
     try {
       const { messageId } = request.params as { messageId: string };
       const deleted = await deps.dmService.deleteMessageByAdmin(messageId);

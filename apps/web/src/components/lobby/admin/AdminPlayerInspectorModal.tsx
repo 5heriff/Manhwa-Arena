@@ -1,11 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CHARACTERS, type AdminPlayerDetailsDTO } from '@manhwa-arena/shared';
+import {
+  ARENA_THEMES,
+  AVATAR_FRAMES,
+  BANNERS,
+  CHARACTER_BY_ID,
+  CHARACTERS,
+  CHAT_STYLES,
+  COLLECTOR_AVATARS,
+  FINISHER_VFXS,
+  PROFILE_BADGES,
+  PROFILE_SKINS,
+  SHOWCASE_AURAS,
+  STICKERS,
+  TITLES,
+  type AdminPlayerDetailsDTO,
+} from '@manhwa-arena/shared';
 import { api } from '../../../lib/api';
 import { useAdminStore } from '../../../store/adminStore';
 import { useGameStore } from '../../../store/gameStore';
 import { formatFaNumber } from '../../../utils/format';
 import { GameButton, GameIcon, GamePanel } from '../../game-ui';
 import { AdminConfirmButton } from './AdminConfirmButton';
+import {
+  formatChestStatusFa,
+  formatChestTypeFa,
+  formatClanRoleFa,
+  formatCosmeticNameFa,
+  formatMatchModeFa,
+} from './adminLabels';
+
+const COSMETIC_CATALOG_GROUPS = [
+  { label: 'قاب آواتار', items: AVATAR_FRAMES },
+  { label: 'آواتار کلکسیونی', items: COLLECTOR_AVATARS },
+  { label: 'بنر پروفایل', items: BANNERS },
+  { label: 'عنوان', items: TITLES },
+  { label: 'استایل چت', items: CHAT_STYLES },
+  { label: 'استیکر', items: STICKERS },
+  { label: 'افکت تمام‌کننده', items: FINISHER_VFXS },
+  { label: 'تم آرنا', items: ARENA_THEMES },
+  { label: 'هاله نمایشگاه', items: SHOWCASE_AURAS },
+  { label: 'نشان پروفایل', items: PROFILE_BADGES },
+  { label: 'پوسته پروفایل', items: PROFILE_SKINS },
+].filter((g) => g.items.length > 0);
 
 interface AdminPlayerInspectorModalProps {
   userId: string;
@@ -46,7 +82,7 @@ export function AdminPlayerInspectorModal({
   const [characterId, setCharacterId] = useState(CHARACTERS[0]?.id ?? 'han_yoojin');
   const [cardAmount, setCardAmount] = useState('10');
   const [cosmeticId, setCosmeticId] = useState('');
-  const [chestType, setChestType] = useState<'bronze' | 'silver' | 'gold' | 'legendary'>('gold');
+  const [chestType, setChestType] = useState<'silver' | 'gold' | 'epic' | 'legendary'>('gold');
   const [grantItemReason, setGrantItemReason] = useState('');
 
   // Profile fixes
@@ -280,7 +316,7 @@ export function AdminPlayerInspectorModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-3"
+      className="absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-3"
       onClick={onClose}
     >
       <GamePanel
@@ -350,7 +386,7 @@ export function AdminPlayerInspectorModal({
                   <span>{formatFaNumber(details.user.crystals)}</span>
                 </div>
                 <div className="col-span-2 truncate">
-                  کلن: {details.user.clanName ?? 'بدون کلن'} ({details.user.clanRole ?? '-'})
+                  کلن: {details.user.clanName ?? 'بدون کلن'} ({formatClanRoleFa(details.user.clanRole)})
                 </div>
               </div>
               <div className="text-slate-300 border-t border-white/10 pt-1.5 flex items-center justify-between gap-2">
@@ -618,13 +654,22 @@ export function AdminPlayerInspectorModal({
                 </div>
               )}
               {grantKind === 'cosmetic' && (
-                <input
-                  type="text"
+                <select
                   value={cosmeticId}
                   onChange={(e) => setCosmeticId(e.target.value)}
-                  placeholder="مثلاً frame_gold یا banner_shadow"
                   className="bg-[#1b1430] border border-white/15 rounded px-2 py-1 text-[11px] text-white"
-                />
+                >
+                  <option value="">انتخاب کازمتیک...</option>
+                  {COSMETIC_CATALOG_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.items.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.nameFa} ({item.id})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
               )}
               {grantKind === 'chest' && (
                 <select
@@ -632,9 +677,9 @@ export function AdminPlayerInspectorModal({
                   onChange={(e) => setChestType(e.target.value as typeof chestType)}
                   className="bg-[#1b1430] border border-white/15 rounded px-2 py-1 text-[11px] text-white"
                 >
-                  <option value="bronze">برنزی</option>
                   <option value="silver">نقره‌ای</option>
                   <option value="gold">طلایی</option>
+                  <option value="epic">حماسی</option>
                   <option value="legendary">افسانه‌ای</option>
                 </select>
               )}
@@ -649,7 +694,7 @@ export function AdminPlayerInspectorModal({
                 <GameButton
                   variant="gold"
                   size="xs"
-                  disabled={busy || !grantItemReason.trim()}
+                  disabled={busy || grantItemReason.trim().length < 2 || (grantKind === 'cosmetic' && !cosmeticId)}
                   onClick={() => void handleGrantItem()}
                 >
                   اعطا
@@ -681,7 +726,7 @@ export function AdminPlayerInspectorModal({
                 <GameButton
                   variant="arcane"
                   size="xs"
-                  disabled={busy || !newUsername.trim()}
+                  disabled={busy || !newUsername.trim() || renameReason.trim().length < 2}
                   onClick={() => void handleRename()}
                 >
                   ثبت نام
@@ -705,7 +750,7 @@ export function AdminPlayerInspectorModal({
                 <GameButton
                   variant="gold"
                   size="xs"
-                  disabled={busy || Number(trophyDelta) === 0}
+                  disabled={busy || Number(trophyDelta) === 0 || trophyReason.trim().length < 2}
                   onClick={() => void handleAdjustTrophies()}
                 >
                   تعدیل
@@ -722,7 +767,7 @@ export function AdminPlayerInspectorModal({
                 <GameButton
                   variant="crimson"
                   size="xs"
-                  disabled={busy || !warnMessage.trim()}
+                  disabled={busy || warnMessage.trim().length < 2}
                   onClick={() => void handleSendWarn()}
                 >
                   ارسال اخطار
@@ -743,7 +788,8 @@ export function AdminPlayerInspectorModal({
                     key={c.characterId}
                     className="bg-black/40 border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-slate-200"
                   >
-                    {c.characterId} سطح {formatFaNumber(c.level)} ({formatFaNumber(c.cards)} کارت)
+                    {CHARACTER_BY_ID.get(c.characterId)?.nameFa ?? c.characterId} سطح{' '}
+                    {formatFaNumber(c.level)} ({formatFaNumber(c.cards)} کارت)
                   </span>
                 ))}
               </div>
@@ -753,10 +799,26 @@ export function AdminPlayerInspectorModal({
                     key={cs.id}
                     className="bg-amber-900/40 border border-amber-500/30 rounded px-1.5 py-0.5 text-[10px] text-amber-200"
                   >
-                    اسلات {formatFaNumber(cs.slotIndex + 1)}: {cs.chestType} ({cs.status})
+                    اسلات {formatFaNumber(cs.slotIndex + 1)}: {formatChestTypeFa(cs.chestType)} (
+                    {formatChestStatusFa(cs.status)})
                   </span>
                 ))}
               </div>
+              {details.cosmetics.length > 0 && (
+                <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pt-1 border-t border-white/10">
+                  {details.cosmetics.map((cosmetic) => {
+                    const id = typeof cosmetic === 'string' ? cosmetic : cosmetic.cosmeticId;
+                    return (
+                      <span
+                        key={id}
+                        className="bg-violet-950/50 border border-violet-500/30 rounded px-1.5 py-0.5 text-[10px] text-violet-200"
+                      >
+                        {formatCosmeticNameFa(id)}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* ۷. ۲۰ نبرد آخر */}
@@ -769,7 +831,7 @@ export function AdminPlayerInspectorModal({
                     className="bg-black/30 border border-white/10 rounded px-2 py-1 text-[10px] flex items-center justify-between gap-2"
                   >
                     <span className="truncate text-slate-200">
-                      [{m.mode}] {m.player1Name} در برابر {m.player2Name}
+                      [{formatMatchModeFa(m.mode)}] {m.player1Name} در برابر {m.player2Name}
                     </span>
                     <span className="shrink-0 text-amber-300">
                       راند {formatFaNumber(m.turns)} • برنده:{' '}

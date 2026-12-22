@@ -3,11 +3,17 @@ import {
   ARENA_THEME_BY_ID,
   AVATAR_FRAME_BY_ID,
   BANNER_BY_ID,
+  CHARACTERS_CATALOG,
   CHARACTER_BY_ID,
   CHAT_STYLE_BY_ID,
   CHEST_DURATIONS_SEC,
+  CLAN_NAME_MAX_LEN,
+  CLAN_NAME_MIN_LEN,
+  CLAN_TAG_MAX_LEN,
+  CLAN_TAG_MIN_LEN,
   COLLECTOR_AVATAR_BY_ID,
   FINISHER_VFX_BY_ID,
+  MAX_CHEST_SLOTS,
   PROFILE_BADGE_BY_ID,
   PROFILE_SKIN_BY_ID,
   SHOWCASE_AURA_BY_ID,
@@ -158,6 +164,7 @@ export interface AdminServiceOptions {
   onClanPinnedUpdated?: (clanId: string, pinnedMessage: string | null, pinnedByUsername: string | null) => void;
   onClanMemberUpdated?: (clanId: string, reason: 'role' | 'kick', userId?: string) => void;
   onClanDisbanded?: (clanId: string, memberUserIds: string[]) => void;
+  configCacheTtlMs?: number;
 }
 
 export class AdminService {
@@ -165,6 +172,7 @@ export class AdminService {
   private readonly wallet: IWalletProvider;
   private options: AdminServiceOptions;
   private maintenanceTimer: NodeJS.Timeout | null = null;
+  private configCache: { dto: SystemConfigDTO; expiresAt: number } | null = null;
 
   constructor(
     prisma: PrismaClient,
@@ -180,19 +188,44 @@ export class AdminService {
     this.options = { ...this.options, ...options };
   }
 
+  public invalidateConfigCache(): void {
+    this.configCache = null;
+  }
+
+  private getConfigCacheTtlMs(): number {
+    if (
+      typeof this.options.configCacheTtlMs === 'number' &&
+      Number.isFinite(this.options.configCacheTtlMs)
+    ) {
+      return Math.max(0, this.options.configCacheTtlMs);
+    }
+    return process.env.NODE_ENV === 'test' ? 0 : 5000;
+  }
+
   public async getSystemConfig(): Promise<SystemConfigDTO> {
+    const ttlMs = this.getConfigCacheTtlMs();
+    const now = Date.now();
+    if (ttlMs > 0 && this.configCache && this.configCache.expiresAt > now) {
+      return this.configCache.dto;
+    }
+
     const existing = await this.prisma.systemConfig.findUnique({
       where: { id: SYSTEM_CONFIG_ID },
     });
-    if (existing) {
-      return toSystemConfigDTO(existing);
+    const dto = existing
+      ? toSystemConfigDTO(existing)
+      : toSystemConfigDTO(
+          await this.prisma.systemConfig.upsert({
+            where: { id: SYSTEM_CONFIG_ID },
+            update: {},
+            create: { ...DEFAULT_SYSTEM_CONFIG },
+          }),
+        );
+
+    if (ttlMs > 0) {
+      this.configCache = { dto, expiresAt: now + ttlMs };
     }
-    const created = await this.prisma.systemConfig.upsert({
-      where: { id: SYSTEM_CONFIG_ID },
-      update: {},
-      create: { ...DEFAULT_SYSTEM_CONFIG },
-    });
-    return toSystemConfigDTO(created);
+    return dto;
   }
 
   public async getPublicStatus(): Promise<SystemStatusDTO> {
@@ -281,6 +314,12 @@ export class AdminService {
       nextAnnouncement = trimmed.length > 0 ? trimmed.slice(0, 300) : null;
     }
 
+    const shouldClearMaintenanceSchedule = patch.maintenanceMode !== undefined;
+    if (shouldClearMaintenanceSchedule && this.maintenanceTimer) {
+      clearTimeout(this.maintenanceTimer);
+      this.maintenanceTimer = null;
+    }
+
     const updated = await this.prisma.systemConfig.upsert({
       where: { id: SYSTEM_CONFIG_ID },
       update: {
@@ -290,6 +329,7 @@ export class AdminService {
         adGoldReward: nextAdGoldReward,
         maintenanceMode: nextMaintenanceMode,
         maintenanceMessage: nextMaintenanceMessage,
+        ...(shouldClearMaintenanceSchedule ? { maintenanceScheduledAt: null } : {}),
         battlePassXpMultiplier: nextBattlePassXpMultiplier,
         pvpWinGoldMultiplier: nextPvpWinGoldMultiplier,
         globalAnnouncement: nextAnnouncement,
@@ -302,6 +342,7 @@ export class AdminService {
         adGoldReward: nextAdGoldReward,
         maintenanceMode: nextMaintenanceMode,
         maintenanceMessage: nextMaintenanceMessage,
+        maintenanceScheduledAt: null,
         battlePassXpMultiplier: nextBattlePassXpMultiplier,
         pvpWinGoldMultiplier: nextPvpWinGoldMultiplier,
         globalAnnouncement: nextAnnouncement,
@@ -309,6 +350,7 @@ export class AdminService {
     });
 
     const dto = toSystemConfigDTO(updated);
+    this.invalidateConfigCache();
 
     await this.recordAuditLog({
       adminUserId,
@@ -322,6 +364,8 @@ export class AdminService {
           adGoldReward: current.adGoldReward,
           maintenanceMode: current.maintenanceMode,
           maintenanceMessage: current.maintenanceMessage,
+          battlePassXpMultiplier: current.battlePassXpMultiplier ?? 1,
+          pvpWinGoldMultiplier: current.pvpWinGoldMultiplier ?? 1,
           globalAnnouncement: current.globalAnnouncement,
         },
         after: {
@@ -331,10 +375,16 @@ export class AdminService {
           adGoldReward: dto.adGoldReward,
           maintenanceMode: dto.maintenanceMode,
           maintenanceMessage: dto.maintenanceMessage,
+          battlePassXpMultiplier: dto.battlePassXpMultiplier ?? 1,
+          pvpWinGoldMultiplier: dto.pvpWinGoldMultiplier ?? 1,
           globalAnnouncement: dto.globalAnnouncement,
         },
       },
     });
+
+    if (shouldClearMaintenanceSchedule) {
+      this.options.onMaintenanceCountdown?.(null, dto.maintenanceMessage);
+    }
 
     if (announcementProvided && current.globalAnnouncement !== dto.globalAnnouncement) {
       this.options.onAnnouncementChanged?.(dto.globalAnnouncement, dto.updatedAt);
@@ -513,6 +563,8 @@ export class AdminService {
       },
     });
 
+    this.options.onProfileSync?.(target.id, 'admin_currency');
+
     return {
       userId: target.id,
       currency: payload.currency,
@@ -589,6 +641,7 @@ export class AdminService {
       isBanned: updated.isBanned,
       banReason: updated.banReason ?? null,
       chatMutedUntil: updated.chatMutedUntil ? updated.chatMutedUntil.toISOString() : null,
+      shadowMutedUntil: updated.shadowMutedUntil ? updated.shadowMutedUntil.toISOString() : null,
       createdAt: updated.createdAt.toISOString(),
     };
   }
@@ -652,6 +705,7 @@ export class AdminService {
       isBanned: updated.isBanned,
       banReason: updated.banReason ?? null,
       chatMutedUntil: updated.chatMutedUntil ? updated.chatMutedUntil.toISOString() : null,
+      shadowMutedUntil: updated.shadowMutedUntil ? updated.shadowMutedUntil.toISOString() : null,
       createdAt: updated.createdAt.toISOString(),
     };
   }
@@ -877,6 +931,7 @@ export class AdminService {
     });
 
     defaultProfanityFilter.setCustomOverrides(nextBlocked, nextAllowed);
+    this.invalidateConfigCache();
 
     await this.recordAuditLog({
       adminUserId,
@@ -1001,6 +1056,7 @@ export class AdminService {
     helpers?: {
       deleteGlobalMessage?: (roomId: string, messageId: string) => void;
       deleteClanMessage?: (messageId: string, clanId?: string) => Promise<void>;
+      deleteDmMessage?: (messageId: string) => Promise<void>;
     },
   ): Promise<ChatReportDTO> {
     const report = await this.prisma.chatReport.findUnique({ where: { id: reportId } });
@@ -1014,6 +1070,8 @@ export class AdminService {
         helpers?.deleteGlobalMessage?.(report.roomId, report.messageId);
       } else if (report.channel === 'CLAN') {
         await helpers?.deleteClanMessage?.(report.messageId, report.roomId ?? undefined);
+      } else if (report.channel === 'DM') {
+        await helpers?.deleteDmMessage?.(report.messageId);
       }
     } else if (action === 'mute') {
       await this.setUserChatMute(adminUserId, report.reportedUserId, {
@@ -1232,7 +1290,8 @@ export class AdminService {
 
     if (payload.kind === 'character_cards') {
       const charId = (payload.characterId ?? '').trim();
-      if (!CHARACTER_BY_ID.has(charId)) {
+      const charDef = CHARACTER_BY_ID.get(charId);
+      if (!charDef) {
         throw new Error('INVALID_CHARACTER_ID');
       }
       const amount = Math.floor(Number(payload.amount));
@@ -1249,10 +1308,11 @@ export class AdminService {
         });
         detail = { ...detail, characterId: charId, amount, unlockedNew: false, cardsAfter: updated.cardsCount };
       } else {
+        const startLevel = CHARACTERS_CATALOG.rarities[charDef.rarity].startLevel;
         const created = await this.prisma.userCharacter.create({
-          data: { userId: targetUserId, characterId: charId, level: 1, cardsCount: amount },
+          data: { userId: targetUserId, characterId: charId, level: startLevel, cardsCount: amount },
         });
-        detail = { ...detail, characterId: charId, amount, unlockedNew: true, cardsAfter: created.cardsCount };
+        detail = { ...detail, characterId: charId, amount, unlockedNew: true, level: startLevel, cardsAfter: created.cardsCount };
       }
     } else if (payload.kind === 'cosmetic') {
       const cosmeticId = (payload.cosmeticId ?? '').trim();
@@ -1268,7 +1328,7 @@ export class AdminService {
       detail = { ...detail, cosmeticId, category };
     } else if (payload.kind === 'chest') {
       const chestType = payload.chestType;
-      if (!['bronze', 'silver', 'gold', 'legendary'].includes(chestType)) {
+      if (!['silver', 'gold', 'epic', 'legendary'].includes(chestType)) {
         throw new Error('INVALID_CHEST_TYPE');
       }
       const existingChests = await this.prisma.userChest.findMany({
@@ -1277,7 +1337,7 @@ export class AdminService {
       });
       const usedSlots = new Set(existingChests.map((c) => c.slotIndex));
       let freeSlot = -1;
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < MAX_CHEST_SLOTS; i += 1) {
         if (!usedSlots.has(i)) {
           freeSlot = i;
           break;
@@ -1287,9 +1347,8 @@ export class AdminService {
         throw new Error('CHEST_SLOTS_FULL');
       }
       const durationSec =
-        chestType === 'bronze'
-          ? 1800
-          : (CHEST_DURATIONS_SEC[chestType as keyof typeof CHEST_DURATIONS_SEC] ?? 10800);
+        CHEST_DURATIONS_SEC[chestType as keyof typeof CHEST_DURATIONS_SEC] ??
+        CHEST_DURATIONS_SEC.silver;
       const created = await this.prisma.userChest.create({
         data: {
           userId: targetUserId,
@@ -1402,7 +1461,13 @@ export class AdminService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: targetUserId },
-      select: { id: true, username: true, trophies: true, peakTrophies: true },
+      select: {
+        id: true,
+        username: true,
+        trophies: true,
+        peakTrophies: true,
+        clanMembership: { select: { clanId: true } },
+      },
     });
     if (!user) throw new Error('USER_NOT_FOUND');
 
@@ -1413,6 +1478,18 @@ export class AdminService {
       where: { id: targetUserId },
       data: { trophies: nextTrophies, peakTrophies: nextPeak },
     });
+
+    if (user.clanMembership?.clanId) {
+      const members = await this.prisma.clanMember.findMany({
+        where: { clanId: user.clanMembership.clanId },
+        select: { user: { select: { trophies: true } } },
+      });
+      const totalTrophies = members.reduce((sum, m) => sum + (m.user?.trophies ?? 0), 0);
+      await this.prisma.clan.update({
+        where: { id: user.clanMembership.clanId },
+        data: { totalTrophies },
+      });
+    }
 
     await this.recordAuditLog({
       adminUserId,
@@ -1587,13 +1664,21 @@ export class AdminService {
     } = {};
 
     if (patch.name !== undefined) {
-      const cleanName = sanitizeDisplayText(patch.name, 30).trim();
-      if (cleanName.length < 2) throw new Error('INVALID_CLAN_NAME');
+      const cleanName = sanitizeDisplayText(patch.name, CLAN_NAME_MAX_LEN).trim();
+      if (cleanName.length < CLAN_NAME_MIN_LEN || cleanName.length > CLAN_NAME_MAX_LEN) {
+        throw new Error('INVALID_CLAN_NAME');
+      }
       data.name = cleanName;
     }
     if (patch.tag !== undefined) {
-      const cleanTag = patch.tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-      if (cleanTag.length < 2) throw new Error('INVALID_CLAN_TAG');
+      const cleanTag = patch.tag.trim().replace(/^#+/, '').toUpperCase();
+      if (
+        cleanTag.length < CLAN_TAG_MIN_LEN ||
+        cleanTag.length > CLAN_TAG_MAX_LEN ||
+        !/^[A-Z]+$/.test(cleanTag)
+      ) {
+        throw new Error('INVALID_CLAN_TAG');
+      }
       data.tag = cleanTag;
     }
     if (patch.description !== undefined) {
@@ -1606,7 +1691,20 @@ export class AdminService {
       data.pinnedByUsername = cleanPin ? 'مدیریت' : null;
     }
 
-    await this.prisma.clan.update({ where: { id: clanId }, data });
+    try {
+      await this.prisma.clan.update({ where: { id: clanId }, data });
+    } catch (err: unknown) {
+      const prismaErr = err as { code?: string; meta?: { target?: unknown } };
+      if (prismaErr?.code === 'P2002') {
+        const target = prismaErr.meta?.target;
+        const targetText = Array.isArray(target) ? target.join(',') : String(target ?? '');
+        if (targetText.includes('tag')) {
+          throw new Error('CLAN_TAG_TAKEN');
+        }
+        throw new Error('CLAN_NAME_TAKEN');
+      }
+      throw err;
+    }
 
     await this.recordAuditLog({
       adminUserId,
@@ -1844,29 +1942,26 @@ export class AdminService {
     if (!gift) throw new Error('GIFT_NOT_FOUND');
     if (gift.expiresAt.getTime() <= now.getTime()) throw new Error('GIFT_EXPIRED');
 
-    try {
-      const updatedUser = await this.prisma.$transaction(async (tx) => {
-        await tx.userGiftClaim.create({
-          data: { giftId, userId, claimedAt: now },
-        });
-        return tx.user.update({
-          where: { id: userId },
-          data: {
-            gold: { increment: gift.gold },
-            crystals: { increment: gift.crystals },
-          },
-          select: { gold: true, crystals: true },
-        });
-      });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, externalId: true, gold: true, crystals: true, updatedAt: true },
+    });
+    if (!user) throw new Error('USER_NOT_FOUND');
 
-      this.options.onProfileSync?.(userId, 'gift_claimed');
-      return {
-        giftId: gift.id,
-        gold: gift.gold,
-        crystals: gift.crystals,
-        newGold: updatedUser.gold,
-        newCrystals: updatedUser.crystals,
-      };
+    const userAgeMs = user.updatedAt ? now.getTime() - user.updatedAt.getTime() : 0;
+    if (gift.targetScope === 'ACTIVE_24H' && userAgeMs > 24 * 3_600_000) {
+      throw new Error('GIFT_NOT_ELIGIBLE');
+    }
+    if (gift.targetScope === 'ACTIVE_7D' && userAgeMs > 7 * 24 * 3_600_000) {
+      throw new Error('GIFT_NOT_ELIGIBLE');
+    }
+
+    let claimId: string | undefined;
+    try {
+      const claim = await this.prisma.userGiftClaim.create({
+        data: { giftId, userId, claimedAt: now },
+      });
+      claimId = claim?.id;
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
       if (code === 'P2002') {
@@ -1874,6 +1969,50 @@ export class AdminService {
       }
       throw err;
     }
+
+    let newGold = user.gold;
+    let newCrystals = user.crystals;
+    let creditedAny = false;
+    try {
+      if (gift.gold > 0) {
+        const res = await this.wallet.credit({
+          externalUserId: user.externalId,
+          currency: 'gold',
+          amount: gift.gold,
+          idempotencyKey: `global_gift_${gift.id}_${user.id}:gold`,
+          reason: `global_gift_${gift.id}`,
+          metadata: { giftId: gift.id, title: gift.title },
+        });
+        newGold = res.balanceAfter;
+        creditedAny = true;
+      }
+      if (gift.crystals > 0) {
+        const res = await this.wallet.credit({
+          externalUserId: user.externalId,
+          currency: 'crystals',
+          amount: gift.crystals,
+          idempotencyKey: `global_gift_${gift.id}_${user.id}:crystals`,
+          reason: `global_gift_${gift.id}`,
+          metadata: { giftId: gift.id, title: gift.title },
+        });
+        newCrystals = res.balanceAfter;
+        creditedAny = true;
+      }
+    } catch (err) {
+      if (!creditedAny && claimId) {
+        await this.prisma.userGiftClaim.delete({ where: { id: claimId } }).catch(() => {});
+      }
+      throw err;
+    }
+
+    this.options.onProfileSync?.(userId, 'gift_claimed');
+    return {
+      giftId: gift.id,
+      gold: gift.gold,
+      crystals: gift.crystals,
+      newGold,
+      newCrystals,
+    };
   }
 
   // ============================================================
@@ -1902,6 +2041,7 @@ export class AdminService {
         update: { maintenanceScheduledAt: null, maintenanceMessage: nextMessage },
         create: { ...DEFAULT_SYSTEM_CONFIG, maintenanceScheduledAt: null, maintenanceMessage: nextMessage },
       });
+      this.invalidateConfigCache();
       await this.recordAuditLog({
         adminUserId,
         action: 'MAINTENANCE_SCHEDULE_CANCEL',
@@ -1920,6 +2060,7 @@ export class AdminService {
       update: { maintenanceScheduledAt: targetDate, maintenanceMessage: nextMessage },
       create: { ...DEFAULT_SYSTEM_CONFIG, maintenanceScheduledAt: targetDate, maintenanceMessage: nextMessage },
     });
+    this.invalidateConfigCache();
 
     this.armMaintenanceTimer(targetDate, nextMessage);
 
@@ -1944,6 +2085,7 @@ export class AdminService {
         where: { id: SYSTEM_CONFIG_ID },
         data: { maintenanceMode: true, maintenanceScheduledAt: null },
       });
+      this.invalidateConfigCache();
       this.options.onMaintenanceCountdown?.(null, config.maintenanceMessage);
       return;
     }
@@ -1964,6 +2106,7 @@ export class AdminService {
           data: { maintenanceMode: true, maintenanceScheduledAt: null },
         })
         .then(() => {
+          this.invalidateConfigCache();
           this.options.onMaintenanceCountdown?.(null, messageFa);
         })
         .catch((err) => {

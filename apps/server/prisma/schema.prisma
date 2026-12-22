@@ -34,7 +34,7 @@ model User {
   claimedPveStages       Json      @default("[]")
   claimedLeagueIds       Json      @default("[]")
   equippedFrameId        String    @default("frame_default")
-  equippedStickerIds     Json      @default("[\"arise\",\"smile\",\"taunt\",\"shock\",\"respect\",\"gg\"]")
+  equippedStickerIds     Json      @default("[\"ez_win\",\"smile\",\"taunt\",\"shock\",\"respect\",\"gg\"]")
   bannerId               String    @default("banner_default")
   titleId                String    @default("title_rookie")
   chatStyleId            String    @default("chat_default")
@@ -245,6 +245,7 @@ model DirectMessage {
 
   @@index([pairKey, createdAt])
   @@index([receiverId, readAt])
+  @@index([senderId])
 }
 
 model ChatReport {

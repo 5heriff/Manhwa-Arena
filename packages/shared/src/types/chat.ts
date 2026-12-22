@@ -1,4 +1,5 @@
 import type { LeagueDef } from '../constants/leagues.js';
+import type { ClanMessageDTO } from './clan.js';
 
 export type GlobalChatMessageType = 'TEXT' | 'STICKER' | 'CLAN_RECRUIT' | 'STAFF';
 
@@ -264,7 +265,7 @@ export type AdminChatMonitorEventPayload =
   | { kind: 'global_message'; message: GlobalChatMessageDTO }
   | { kind: 'global_deleted'; roomId: string; messageId: string }
   | { kind: 'global_room_updated'; room: GlobalChatRoomInfoDTO }
-  | { kind: 'clan_message'; clanId: string; message: Record<string, unknown> }
+  | { kind: 'clan_message'; clanId: string; message: ClanMessageDTO }
   | { kind: 'clan_deleted'; clanId: string; messageId: string }
   | { kind: 'report_new'; report: ChatReportDTO }
   | { kind: 'automod_log'; log: AutoModLogDTO };

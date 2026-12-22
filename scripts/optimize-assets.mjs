@@ -1,8 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const ROOT_DIR = process.cwd();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT_DIR, 'apps', 'web', 'public', 'assets');
 const BACKUP_DIR = path.join(ROOT_DIR, '.asset-originals-backup');
 const IMAGE_EXTS = new Set(['.webp', '.png', '.jpg', '.jpeg']);
@@ -298,8 +301,15 @@ async function main() {
       await fs.writeFile(backupPath, inputBuf);
     }
 
-    // نوشتن اتمیک بافر کامل روی فایل مقصد
-    await fs.writeFile(file.fullPath, outputBuf);
+    // نوشتن اتمیک با فایل موقت و rename
+    const tmpPath = `${file.fullPath}.tmp-${process.pid}-${Date.now()}`;
+    await fs.writeFile(tmpPath, outputBuf);
+    try {
+      await fs.rename(tmpPath, file.fullPath);
+    } catch (err) {
+      await fs.unlink(tmpPath).catch(() => {});
+      throw err;
+    }
 
     return {
       relPath: file.relPath,

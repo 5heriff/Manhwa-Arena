@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ARENA_THEME_BY_ID,
   BANNER_BY_ID,
@@ -58,6 +58,9 @@ export function BannerBackground({
 }) {
   const def = BANNER_BY_ID.get(bannerId || DEFAULT_BANNER_ID) ?? BANNER_BY_ID.get(DEFAULT_BANNER_ID);
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [bannerId]);
   if (!def) return null;
 
   const showImage = Boolean(def.imageUrl && !imgFailed);
@@ -275,6 +278,9 @@ export function ShowcaseAuraBackground({
     SHOWCASE_AURA_BY_ID.get(DEFAULT_SHOWCASE_AURA_ID);
   const atmosphere = getShowcaseAuraAtmosphere(auraId);
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [auraId]);
   if (!def) return null;
 
   const showImage = Boolean(def.imageUrl && !imgFailed);

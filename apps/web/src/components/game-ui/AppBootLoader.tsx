@@ -29,7 +29,6 @@ export function AppBootLoader({ profile, onReady }: AppBootLoaderProps) {
   const [progress, setProgress] = useState(0);
   const [phaseLabel, setPhaseLabel] = useState('در حال آماده‌سازی فونت‌ها و منابع...');
   const [isExiting, setIsExiting] = useState(false);
-  const doneRef = useRef(false);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const criticalUrlsRef = useRef<string[] | null>(null);
@@ -101,7 +100,6 @@ export function AppBootLoader({ profile, onReady }: AppBootLoaderProps) {
     let exitTimer: number | null = null;
     let removeTimer: number | null = null;
     let failSafeTimer: number | null = null;
-    let cancelBg: (() => void) | null = null;
     let exited = false;
 
     const urlsToPreload = criticalUrlsRef.current ?? [];
@@ -153,13 +151,13 @@ export function AppBootLoader({ profile, onReady }: AppBootLoaderProps) {
 
       await Promise.all([fontsTask, assetsTask]);
       if (!active) return;
-      doneRef.current = true;
 
       setProgress(100);
       setPhaseLabel('ورود به آرنا...');
 
       // شروع پیش‌بارگذاری بی‌صدا در پس‌زمینه برای صفحات قهرمانان و فروشگاه
-      cancelBg = preloadImagesInBackground(bgUrls);
+      // (بدون لغو هنگام آنمانت شدن بوت‌لودر)
+      preloadImagesInBackground(bgUrls);
 
       // تایمر Fail-Safe امن: حداکثر ۱۵۰۰ms پس از رسیدن به ۱۰۰٪ تحت هر شرایطی وارد لابی شو
       failSafeTimer = window.setTimeout(() => {
@@ -180,7 +178,6 @@ export function AppBootLoader({ profile, onReady }: AppBootLoaderProps) {
       if (exitTimer !== null) window.clearTimeout(exitTimer);
       if (removeTimer !== null) window.clearTimeout(removeTimer);
       if (failSafeTimer !== null) window.clearTimeout(failSafeTimer);
-      cancelBg?.();
     };
   }, []);
 

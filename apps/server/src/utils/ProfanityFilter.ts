@@ -17,9 +17,12 @@ export interface ProfanityCheckResult {
 }
 
 const INTRA_WORD_SEP_RE = /[.*_\-~`'"+|\\/:;,!?؟،؛()[\]{}<>#%^&=@]+/g;
+const LATIN_INTRA_SEP_RE = /[.*_\-~`'"+|\\/:;,?؟،؛()[\]{}<>#%^&=`]+/g;
 const NON_LATIN_TOKEN_RE = /[^a-z0-9]/g;
 const PERSIAN_LETTERS_ONLY_RE = /^[\u0600-\u06FF]+$/;
 const LATIN_LETTERS_ONLY_RE = /^[a-z0-9]+$/;
+const PERSIAN_RUNS_RE = /[\u0600-\u06FF]+/g;
+const LATIN_LEET_RUNS_RE = /[a-z0-9@$!]+/g;
 const REPEAT_CHARS_RE = /(.)\1+/gu;
 
 const PHONETIC_MAP: Readonly<Record<string, string>> = {
@@ -140,7 +143,7 @@ export class ProfanityFilter {
       { label: 'binamoos_root', regex: /^بیناموس(?:ها|ی|م|ت|ش)?$/ },
       { label: 'pedarsag_root', regex: /^پدر(?:سگ|سوخته|جنده)(?:ها|ی)?$/ },
       { label: 'kesafat_root', regex: /^کثافت(?:ها|ی|م|ت|ش)?$/ },
-      { label: 'dayoos_root', regex: /^دی[وو][ثسص](?:ها|ی|م|ت|ش)?$/ },
+      { label: 'dayoos_root', regex: /^دیو[ثسص](?:ها|ی|م|ت|ش)?$/ },
       { label: 'jakesh_root', regex: /^جاکش(?:ها|ی|م|ت|ش)?$/ },
       { label: 'lashi_root', regex: /^لاشی(?:ها|ی|م|ت|ش)?$/ },
       { label: 'gayid_root', regex: /^(?:ن)?گایید(?:م|مت|ن|نت|ه|ی|یم|ید|ند)?$/ },
@@ -157,7 +160,7 @@ export class ProfanityFilter {
       { label: 'en_jende', regex: /^(?:madar|nane|naneh)?jendeh?(?:ha|i)?$/ },
       { label: 'en_haroom', regex: /^har[oa]mzadeh?$/ },
       { label: 'en_binamoos', regex: /^binam[uo]s$/ },
-      { label: 'en_fuck', regex: /^(?:mother)?f[ua]ck(?:er|ing|ed|s)?$/ },
+      { label: 'en_fuck', regex: /^(?:mother)?f[uas]ck(?:er|ing|ed|s)?$/ },
       { label: 'en_shit', regex: /^(?:bull)?shit(?:ty|s)?$/ },
       { label: 'en_bitch', regex: /^bitch(?:es|y)?$/ },
       { label: 'en_asshole', regex: /^asshole(?:s)?$/ },
@@ -207,14 +210,51 @@ export class ProfanityFilter {
       }
     }
 
-    // ۲. کامپایل exactWords + کلمات سیاه سفارشی ادمین
-    for (const raw of [...this.dataset.exactWords, ...this.customBlockedWords]) {
+    const customAllowedSet = new Set<string>();
+    for (const raw of this.customAllowedWords) {
+      const norm = normalizeForModeration(raw).spaced.replace(/\u200C/g, '');
+      if (!norm) continue;
+      customAllowedSet.add(norm);
+      customAllowedSet.add(collapseRepeats(norm));
+      const noSpace = norm.replace(/\s+/g, '');
+      if (noSpace) {
+        customAllowedSet.add(noSpace);
+        customAllowedSet.add(collapseRepeats(noSpace));
+      }
+    }
+
+    // ۲. کامپایل exactWords پیش‌فرض (رد شدن با allowlist پیش‌فرض و سفارشی)
+    for (const raw of [...this.dataset.exactWords, 'کس شعر', 'کس مغز', 'کس ننه', 'کس ده']) {
       const norm = normalizeForModeration(raw).spaced.replace(/\u200C/g, ' ').replace(/\s+/g, ' ').trim();
       if (!norm || norm === 'کس') continue;
       if (this.allowlistSet.has(norm)) continue;
 
       if (norm.includes(' ')) {
-        this.exactPhraseList.push(norm);
+        if (!this.exactPhraseList.includes(norm)) {
+          this.exactPhraseList.push(norm);
+        }
+      } else {
+        this.exactSingleWords.add(norm);
+      }
+    }
+
+    // ۲.۵ کامپایل کلمات لیست سیاه سفارشی ادمین (اولویت بالاتر از dataset.allowlist؛ فقط customAllowedWords غلبه می‌کند)
+    for (const raw of this.customBlockedWords) {
+      const norm = normalizeForModeration(raw).spaced.replace(/\u200C/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!norm) continue;
+      const compactNorm = norm.replace(/\s+/g, '');
+      if (customAllowedSet.has(norm) || customAllowedSet.has(compactNorm)) continue;
+
+      // حذف از allowlist پیش‌فرض تا checkSinglePersianToken/checkSingleLatinToken آن را رد نکنند
+      this.allowlistSet.delete(norm);
+      this.allowlistSet.delete(compactNorm);
+      this.allowlistCollapsedSet.delete(collapseRepeats(norm));
+      this.allowlistCollapsedSet.delete(collapseRepeats(compactNorm));
+
+      if (norm.includes(' ')) {
+        if (!this.exactPhraseList.includes(norm)) {
+          this.exactPhraseList.push(norm);
+        }
       } else {
         this.exactSingleWords.add(norm);
       }
@@ -222,7 +262,7 @@ export class ProfanityFilter {
       // اگر کلمه سفارشی لاتین/فینگیلیش بود، به finglishSet هم اضافه شود
       const latinOnly = norm.replace(NON_LATIN_TOKEN_RE, '');
       if (latinOnly && latinOnly.length >= 3 && LATIN_LETTERS_ONLY_RE.test(latinOnly)) {
-        if (!this.allowlistSet.has(latinOnly)) {
+        if (!customAllowedSet.has(latinOnly)) {
           this.finglishSet.add(latinOnly);
           this.finglishCollapsedSet.add(collapseRepeats(latinOnly));
         }
@@ -354,13 +394,33 @@ export class ProfanityFilter {
   private checkToken(token: string): ProfanityCheckResult {
     if (!token) return { isProfane: false };
 
-    // بررسی کلمه به صورت فارسی یا حاوی حروف فارسی
+    // بررسی کلمه کامل فارسی
     const faCandidate = stripIntraWordSeparators(token).replace(/\u200C/g, '');
     if (faCandidate && PERSIAN_LETTERS_ONLY_RE.test(faCandidate)) {
       return this.checkSinglePersianToken(token);
     }
 
-    // بررسی کلمه به صورت فینگیلیش / انگلیسی (شامل Leetspeak و جداکننده‌ها)
+    // بررسی بخش‌های فارسی داخل توکن‌های ترکیبی (مثلاً کص۱، کیر2، جنده😂، کصx)
+    if (faCandidate) {
+      const faRuns = faCandidate.match(PERSIAN_RUNS_RE);
+      if (faRuns) {
+        for (const run of faRuns) {
+          const res = this.checkSinglePersianToken(run);
+          if (res.isProfane) return res;
+        }
+      }
+    }
+
+    // بررسی بخش‌های فینگیلیش / انگلیسی (شامل Leetspeak و توکن‌های ترکیبی با ایموجی/فارسی)
+    const stripped = token.replace(LATIN_INTRA_SEP_RE, '');
+    const latinRuns = stripped.match(LATIN_LEET_RUNS_RE);
+    if (latinRuns) {
+      for (const run of latinRuns) {
+        const res = this.checkSingleLatinToken(run);
+        if (res.isProfane) return res;
+      }
+    }
+
     const leetCandidate = decodeLeetspeak(token).replace(NON_LATIN_TOKEN_RE, '');
     if (leetCandidate && LATIN_LETTERS_ONLY_RE.test(leetCandidate)) {
       return this.checkSingleLatinToken(token);
@@ -407,13 +467,20 @@ export class ProfanityFilter {
       }
     }
 
-    // مرحله ۴: بررسی عبارت‌های چندکلمه‌ای دقیق (مثل «مادر جنده»، «بی ناموس»، «کوص ننت»)
+    // مرحله ۴: بررسی عبارت‌های چندکلمه‌ای دقیق (مثل «مادر جنده»، «بی ناموس»، «کوص ننت»، «بی شرففف»، «توله سگگگ»)
     if (phraseText.includes(' ')) {
       const padded = ` ${phraseText} `;
+      const paddedCollapsed = ` ${collapseRepeats(phraseText)} `;
       const paddedPhonetic = ` ${collapseRepeats(foldPersianPhonetics(phraseText))} `;
       for (const phrase of this.exactPhraseList) {
         if (padded.includes(` ${phrase} `)) {
           return { isProfane: true, reason: `phrase:${phrase}` };
+        }
+        const collapsedPhrase = collapseRepeats(phrase);
+        if (collapsedPhrase && paddedCollapsed.includes(` ${collapsedPhrase} `)) {
+          if (!this.allowlistSet.has(collapsedPhrase)) {
+            return { isProfane: true, reason: `collapsed_phrase:${phrase}` };
+          }
         }
         const phoneticPhrase = collapseRepeats(foldPersianPhonetics(phrase));
         if (phoneticPhrase !== phrase && paddedPhonetic.includes(` ${phoneticPhrase} `)) {

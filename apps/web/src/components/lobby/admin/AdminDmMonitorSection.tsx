@@ -14,22 +14,34 @@ import { formatAdminTimeFa } from './adminLabels';
 
 interface AdminDmMonitorSectionProps {
   initialUserId?: string | null;
+  refreshKey?: number;
 }
 
-export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionProps) {
+export function AdminDmMonitorSection({ initialUserId, refreshKey }: AdminDmMonitorSectionProps) {
   const token = useGameStore((s) => s.token);
   const showToast = useGameStore((s) => s.showToast);
   const setUserChatMute = useAdminStore((s) => s.setUserChatMute);
   const setUserBan = useAdminStore((s) => s.setUserBan);
+  const storeBusy = useAdminStore((s) => s.isBusy);
 
   const [query, setQuery] = useState(initialUserId ?? '');
   const [conversations, setConversations] = useState<AdminDmConversationSummaryDTO[]>([]);
   const [selectedPairKey, setSelectedPairKey] = useState<string | null>(null);
   const [messages, setMessages] = useState<AdminDmMessageDTO[]>([]);
   const [busy, setBusy] = useState(false);
+  const isActionBusy = busy || storeBusy;
+
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
 
   const selectedPairKeyRef = useRef<string | null>(null);
   selectedPairKeyRef.current = selectedPairKey;
+  const messagesReqIdRef = useRef(0);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
   const selectedConv = conversations.find((c) => c.pairKey === selectedPairKey) ?? null;
 
@@ -49,10 +61,13 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
   const loadMessages = useCallback(
     async (pairKey: string) => {
       if (!token) return;
+      const reqId = ++messagesReqIdRef.current;
       try {
         const res = await api.getAdminDmMessages(token, pairKey);
+        if (reqId !== messagesReqIdRef.current) return;
         setMessages(res.messages);
       } catch (err) {
+        if (reqId !== messagesReqIdRef.current) return;
         showToast(err instanceof Error ? err.message : 'خطا در دریافت پیام‌های خصوصی.', 'error');
       }
     },
@@ -69,6 +84,21 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
       void loadConversations();
     }
   }, [initialUserId, loadConversations]);
+
+  useEffect(() => {
+    if (!refreshKey) return;
+    void loadConversations({ q: queryRef.current.trim() || undefined });
+    if (selectedPairKeyRef.current) {
+      void loadMessages(selectedPairKeyRef.current);
+    }
+  }, [refreshKey, loadConversations, loadMessages]);
+
+  const lastMessageId = messages.length > 0 ? (messages[messages.length - 1]?.id ?? null) : null;
+  useEffect(() => {
+    if (selectedPairKey && lastMessageId) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    }
+  }, [selectedPairKey, lastMessageId]);
 
   // Attach listener once while mounted (uses ref for selectedPairKey)
   useEffect(() => {
@@ -93,27 +123,32 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
           ].slice(-200);
         });
       }
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.pairKey === payload.pairKey
-            ? {
-                ...c,
-                lastMessage: {
-                  id: payload.message.id,
-                  senderId: payload.message.senderId,
-                  content: payload.message.content,
-                  type: payload.message.type,
-                  stickerId: payload.message.stickerId ?? null,
-                  createdAt: payload.message.createdAt,
-                },
-                totalMessages: c.totalMessages + 1,
-              }
-            : c,
-        ),
-      );
+      const exists = conversationsRef.current.some((c) => c.pairKey === payload.pairKey);
+      if (!exists) {
+        void loadConversations({ q: queryRef.current.trim() || undefined });
+      } else {
+        setConversations((prev) => {
+          const idx = prev.findIndex((c) => c.pairKey === payload.pairKey);
+          const existing = idx >= 0 ? prev[idx] : undefined;
+          if (!existing) return prev;
+          const updated: AdminDmConversationSummaryDTO = {
+            ...existing,
+            lastMessage: {
+              id: payload.message.id,
+              senderId: payload.message.senderId,
+              content: payload.message.content,
+              type: payload.message.type,
+              stickerId: payload.message.stickerId ?? null,
+              createdAt: payload.message.createdAt,
+            },
+            totalMessages: existing.totalMessages + 1,
+          };
+          return [updated, ...prev.slice(0, idx), ...prev.slice(idx + 1)];
+        });
+      }
     });
     return unsub;
-  }, []);
+  }, [loadConversations]);
 
   const handleSelectConversation = (pairKey: string) => {
     setSelectedPairKey(pairKey);
@@ -121,11 +156,38 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
   };
 
   const handleDeleteMessage = async (messageId: string) => {
-    if (!token || busy) return;
+    if (!token || isActionBusy) return;
     setBusy(true);
     try {
       await api.deleteAdminDmMessage(token, messageId);
+      const pairKey = selectedPairKey;
+      const remaining = messagesRef.current.filter((m) => m.id !== messageId);
+      const nextLast = remaining.length > 0 ? (remaining[remaining.length - 1] ?? null) : null;
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      if (pairKey) {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.pairKey !== pairKey) return c;
+            const isDeletingLast = c.lastMessage?.id === messageId;
+            return {
+              ...c,
+              totalMessages: Math.max(0, c.totalMessages - 1),
+              lastMessage: isDeletingLast
+                ? nextLast
+                  ? {
+                      id: nextLast.id,
+                      senderId: nextLast.senderId,
+                      content: nextLast.content,
+                      type: nextLast.type,
+                      stickerId: nextLast.stickerId ?? null,
+                      createdAt: nextLast.createdAt,
+                    }
+                  : null
+                : c.lastMessage,
+            };
+          }),
+        );
+      }
       showToast('پیام خصوصی به‌صورت زنده حذف شد.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در حذف پیام.', 'error');
@@ -135,7 +197,8 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
   };
 
   const handleQuickWarn = async (userId: string, username: string) => {
-    if (!token) return;
+    if (!token || isActionBusy) return;
+    setBusy(true);
     try {
       await api.warnAdminUser(
         token,
@@ -145,6 +208,8 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
       showToast(`اخطار زنده به ${username} ارسال شد.`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'خطا در ارسال اخطار.', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -262,23 +327,26 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
                     <span className="text-[10px] text-slate-200">{u.username}</span>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void handleQuickWarn(u.id, u.username)}
-                      className="text-[9px] px-1.5 py-0.5 rounded bg-amber-600/70 text-white hover:bg-amber-500"
+                      className="text-[9px] px-1.5 py-0.5 rounded bg-amber-600/70 text-white hover:bg-amber-500 disabled:opacity-50"
                     >
                       اخطار
                     </button>
                     <button
                       type="button"
+                      disabled={isActionBusy}
                       onClick={() => void setUserChatMute(u.id, { durationMinutes: 60 })}
-                      className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600/70 text-white hover:bg-purple-500"
+                      className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600/70 text-white hover:bg-purple-500 disabled:opacity-50"
                     >
                       میوت
                     </button>
                     {u.isBanned ? (
                       <button
                         type="button"
+                        disabled={isActionBusy}
                         onClick={() => void handleToggleBanUser(u.id, true)}
-                        className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-700/80 text-white hover:bg-emerald-600"
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-700/80 text-white hover:bg-emerald-600 disabled:opacity-50"
                       >
                         آنبن
                       </button>
@@ -288,6 +356,7 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
                         confirmLabel="تأیید"
                         variant="crimson"
                         size="xs"
+                        disabled={isActionBusy}
                         onConfirm={() => handleToggleBanUser(u.id, false)}
                       />
                     )}
@@ -326,9 +395,9 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
                     </div>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={isActionBusy}
                       onClick={() => void handleDeleteMessage(m.id)}
-                      className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-rose-900/70 text-rose-200 border border-rose-500/40 hover:bg-rose-800"
+                      className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-rose-900/70 text-rose-200 border border-rose-500/40 hover:bg-rose-800 disabled:opacity-50"
                       title="حذف زنده"
                     >
                       <GameIcon name="trash" className="h-3 w-3" />
@@ -336,6 +405,7 @@ export function AdminDmMonitorSection({ initialUserId }: AdminDmMonitorSectionPr
                   </div>
                 ))
               )}
+              <div ref={messagesEndRef} />
             </div>
           </>
         ) : (

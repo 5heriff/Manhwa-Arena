@@ -520,10 +520,7 @@ export class ProfileService {
           item.unlockCondition?.type === 'tournament_championships'
             ? (user.tournamentChampionships ?? 0) >= item.unlockCondition.value
             : false;
-        if (item.unlockCondition && !conditionMet) {
-          throw new Error('COSMETIC_NOT_OWNED');
-        }
-        if (!item.unlockedByDefault && !item.unlockCondition) {
+        if (!item.unlockedByDefault && !conditionMet) {
           await assertOwnedCosmetic(item.id);
         }
       }
@@ -701,14 +698,25 @@ export class ProfileService {
     }
 
     if (!accept) {
-      await this.prisma.clanInvite.update({
-        where: { id: inviteId },
+      const updated = await this.prisma.clanInvite.updateMany({
+        where: { id: inviteId, inviteeId: userId, status: 'PENDING' },
         data: { status: 'DECLINED' },
       });
+      if (updated.count !== 1) {
+        throw new Error('CLAN_INVITE_NOT_PENDING');
+      }
       return { status: 'DECLINED', clanId: invite.clanId };
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.clanInvite.updateMany({
+        where: { id: inviteId, inviteeId: userId, status: 'PENDING' },
+        data: { status: 'ACCEPTED' },
+      });
+      if (claimed.count !== 1) {
+        throw new Error('CLAN_INVITE_NOT_PENDING');
+      }
+
       const existingMembership = await tx.clanMember.findUnique({
         where: { userId },
       });
@@ -753,11 +761,6 @@ export class ProfileService {
       await tx.clan.update({
         where: { id: clan.id },
         data: { totalTrophies },
-      });
-
-      await tx.clanInvite.update({
-        where: { id: inviteId },
-        data: { status: 'ACCEPTED' },
       });
 
       await tx.clanInvite.updateMany({

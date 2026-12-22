@@ -34,6 +34,7 @@ interface RetentionStore {
   loadLeagues: () => Promise<void>;
   claimLeagueReward: (leagueId: LeagueId) => Promise<void>;
   loadLeaderboard: () => Promise<void>;
+  reset: () => void;
 }
 
 const DEFAULT_BADGES: RetentionBadgesDTO = {
@@ -263,4 +264,16 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
       // silent
     }
   },
+
+  reset: () =>
+    set({
+      activeModal: null,
+      badges: DEFAULT_BADGES,
+      questsData: null,
+      battlePass: null,
+      leagueStatus: null,
+      leaderboard: null,
+      isLoading: false,
+      isBusy: false,
+    }),
 }));

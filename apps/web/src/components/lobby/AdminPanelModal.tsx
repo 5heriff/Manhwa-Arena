@@ -11,7 +11,12 @@ import { AdminClansTab } from './admin/AdminClansTab';
 import { AdminLiveMatchesTab } from './admin/AdminLiveMatchesTab';
 import { AdminLiveOpsTab } from './admin/AdminLiveOpsTab';
 import { AdminPlayerInspectorModal } from './admin/AdminPlayerInspectorModal';
-import { ADMIN_ACTION_LABELS_FA, formatAdminDateTimeFa } from './admin/adminLabels';
+import {
+  ADMIN_ACTION_LABELS_FA,
+  formatAdminDateTimeFa,
+  formatRedisStatusFa,
+  formatUptimeFa,
+} from './admin/adminLabels';
 
 type AdminTab = 'dashboard' | 'users' | 'chat' | 'arena' | 'liveops' | 'audit';
 type ArenaSubTab = 'matches' | 'clans';
@@ -26,6 +31,7 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [arenaSubTab, setArenaSubTab] = useState<ArenaSubTab>('matches');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const overview = useAdminStore((s) => s.overview);
   const config = useAdminStore((s) => s.config);
@@ -76,13 +82,11 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
   );
 
   useEffect(() => {
-    void fetchOverview();
     void fetchConfig();
-    void loadHealth();
     return () => {
       resetAdminTransientState();
     };
-  }, [fetchOverview, fetchConfig, loadHealth, resetAdminTransientState]);
+  }, [fetchConfig, resetAdminTransientState]);
 
   useEffect(() => {
     if (activeTab === 'dashboard') {
@@ -122,6 +126,8 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
       void loadHealth();
     } else if (activeTab === 'users') {
       void searchUsers(userQuery);
+    } else if (activeTab === 'chat' || activeTab === 'arena') {
+      setRefreshKey((k) => k + 1);
     } else if (activeTab === 'audit') {
       loadAuditFiltered();
     } else if (activeTab === 'liveops') {
@@ -155,18 +161,21 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
   };
 
   const exportAuditCsv = () => {
+    const csvCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
     const header = 'id,createdAt,adminUsername,action,targetId,details';
     const rows = auditLogs.map((l) =>
       [
-        l.id,
-        l.createdAt,
-        JSON.stringify(l.adminUsername),
-        l.action,
-        l.targetId ?? '',
-        JSON.stringify(JSON.stringify(l.details)),
+        csvCell(l.id),
+        csvCell(l.createdAt),
+        csvCell(l.adminUsername),
+        csvCell(ADMIN_ACTION_LABELS_FA[l.action] ?? l.action),
+        csvCell(l.targetId ?? ''),
+        csvCell(JSON.stringify(l.details)),
       ].join(','),
     );
-    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([`\uFEFF${[header, ...rows].join('\n')}`], {
+      type: 'text/csv;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -321,7 +330,7 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
                   />
                   <HealthMetric
                     label="آپتایم سرور"
-                    value={health ? `${formatFaNumber(health.uptimeSec)} ثانیه` : '—'}
+                    value={health ? formatUptimeFa(health.uptimeSec) : '—'}
                     tone="text-slate-100"
                   />
                   <HealthMetric
@@ -336,7 +345,7 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
                   />
                   <HealthMetric
                     label="وضعیت Redis"
-                    value={health ? health.redisStatus : '—'}
+                    value={health ? formatRedisStatusFa(health.redisStatus) : '—'}
                     tone={health?.redisStatus === 'connected' ? 'text-emerald-300' : 'text-amber-300'}
                   />
                 </div>
@@ -474,6 +483,7 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
               <AdminChatModerationTab
                 initialDmUserId={dmTargetUserId}
                 initialClanId={clanTargetChatId}
+                refreshKey={refreshKey}
               />
             </div>
           )}
@@ -501,9 +511,9 @@ export function AdminPanelModal({ onClose }: AdminPanelModalProps) {
               </div>
               <div className="flex-1 min-h-0 flex flex-col">
                 {arenaSubTab === 'matches' ? (
-                  <AdminLiveMatchesTab />
+                  <AdminLiveMatchesTab refreshKey={refreshKey} />
                 ) : (
-                  <AdminClansTab onOpenClanChat={handleJumpToClanChat} />
+                  <AdminClansTab onOpenClanChat={handleJumpToClanChat} refreshKey={refreshKey} />
                 )}
               </div>
             </div>

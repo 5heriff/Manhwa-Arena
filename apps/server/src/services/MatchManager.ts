@@ -148,6 +148,7 @@ export class InMemoryMatchStore implements IMatchStore {
 export interface MatchManagerCallbacks {
   onEvents: (matchId: string, events: CombatEvent[], state: BattleState, turnDeadline: number) => void;
   onMatchEnded?: (match: MatchRecord) => void | Promise<void>;
+  onMatchCleaned?: (match: MatchRecord) => void;
 }
 
 interface MatchRuntime {
@@ -647,30 +648,54 @@ export class MatchManager {
       this.scheduleTurnTimer(matchId, nextTurnDurationMs);
       if (match.isBotMatch && match.state.activeSide === match.botSide) {
         this.triggerBotTurn(matchId);
+      } else if (!nextIsBot && !this.hasAnyExecutableAction(match.state, nextSide)) {
+        // اگر بازیکن جدید هیچ حرکت قانونی ندارد (مثلاً همه استن/منجمد)، نوبت بدون استرایک تایم‌اوت بسته شود
+        this.scheduleAutoEndTurn(matchId, nextSide);
       }
     }
 
     return { ok: true, events };
   }
 
-  public handlePlayerLeave(socketId: string, matchId?: string): { left: boolean; match?: MatchRecord } {
+  public handlePlayerLeave(
+    socketId: string,
+    matchId?: string,
+    options?: { side?: PlayerSide; userId?: string },
+  ): { left: boolean; match?: MatchRecord } {
     const match = matchId
       ? this.store.get(matchId)
       : this.store.findBySocketId(socketId);
 
     if (!match) return { left: false };
-    if (match.playerSockets.p1 !== socketId && match.playerSockets.p2 !== socketId) {
+
+    let leavingSide: PlayerSide | undefined;
+    if (match.playerSockets.p1 === socketId) {
+      leavingSide = 'p1';
+    } else if (match.playerSockets.p2 === socketId) {
+      leavingSide = 'p2';
+    } else if (options?.userId) {
+      if (match.participants.p1.userId === options.userId) {
+        leavingSide = 'p1';
+      } else if (match.participants.p2.userId === options.userId) {
+        leavingSide = 'p2';
+      }
+    }
+
+    if (!leavingSide) {
+      return { left: false };
+    }
+    if (options?.side && options.side !== leavingSide) {
       return { left: false };
     }
 
     if (match.isBotMatch && (match.mode === 'practice' || match.mode === 'pve')) {
       this.cleanupMatch(match.matchId);
+      this.callbacks.onMatchCleaned?.(match);
       return { left: true, match };
     }
 
     // خروج عمدی (کلیک روی دکمه خروج) باعث واگذاری فوری مسابقه می‌شود
     if (!match.state.winner) {
-      const leavingSide: PlayerSide = match.playerSockets.p1 === socketId ? 'p1' : 'p2';
       const winnerSide: PlayerSide = leavingSide === 'p1' ? 'p2' : 'p1';
       match.state.winner = winnerSide;
       match.endedByForfeit = true;
@@ -726,6 +751,7 @@ export class MatchManager {
 
       if (current.isBotMatch && (current.mode === 'practice' || current.mode === 'pve')) {
         this.cleanupMatch(current.matchId);
+        this.callbacks.onMatchCleaned?.(current);
         return;
       }
 

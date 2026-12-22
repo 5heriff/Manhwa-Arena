@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 export interface CountdownTextProps {
   targetIso?: string | null;
@@ -6,6 +6,7 @@ export interface CountdownTextProps {
   intervalMs?: number;
   className?: string;
   dir?: 'ltr' | 'rtl';
+  onComplete?: () => void;
 }
 
 function formatHms(targetIso: string, nowMs: number): string {
@@ -33,13 +34,32 @@ export const CountdownText = memo(function CountdownText({
   intervalMs = 1000,
   className = '',
   dir,
+  onComplete,
 }: CountdownTextProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (!targetIso) return;
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), intervalMs);
+    const targetMs = new Date(targetIso).getTime();
+    const initialNow = Date.now();
+    setNowMs(initialNow);
+
+    if (targetMs <= initialNow) {
+      onCompleteRef.current?.();
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      const next = Date.now();
+      setNowMs(next);
+      if (next >= targetMs) {
+        window.clearInterval(id);
+        onCompleteRef.current?.();
+      }
+    }, intervalMs);
+
     return () => window.clearInterval(id);
   }, [targetIso, intervalMs]);
 
