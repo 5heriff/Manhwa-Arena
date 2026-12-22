@@ -152,7 +152,7 @@ export class FriendService {
       if (namePart) usernameFilter = namePart;
     } else {
       const upper = query.toUpperCase();
-      if (/^[0-9A-Z]{2,4}$/.test(upper)) {
+      if (/^[0-9A-Z]{2,8}$/.test(upper)) {
         tagCandidate = upper;
       }
     }

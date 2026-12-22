@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CLAN_BADGES,
   CLAN_CREATION_COST_GOLD,
@@ -6,6 +6,7 @@ import {
   CLAN_NAME_MIN_LEN,
   CLAN_TAG_MAX_LEN,
   CLAN_TAG_MIN_LEN,
+  isValidClanTag,
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { openClanProfile } from '../../store/clanInspectStore';
@@ -22,10 +23,13 @@ type DiscoveryTab = 'search' | 'create';
 
 export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
   const searchResults = useClanStore((s) => s.searchResults);
+  const tagSuggestions = useClanStore((s) => s.tagSuggestions);
+  const isLoadingTagSuggestions = useClanStore((s) => s.isLoadingTagSuggestions);
   const invites = useClanStore((s) => s.invites);
   const isLoading = useClanStore((s) => s.isLoading);
   const isBusy = useClanStore((s) => s.isBusy);
   const searchClans = useClanStore((s) => s.searchClans);
+  const fetchTagSuggestions = useClanStore((s) => s.fetchTagSuggestions);
   const fetchInvites = useClanStore((s) => s.fetchInvites);
   const respondInvite = useClanStore((s) => s.respondInvite);
   const createClan = useClanStore((s) => s.createClan);
@@ -33,6 +37,7 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
 
   const [tab, setTab] = useState<DiscoveryTab>('search');
   const [query, setQuery] = useState('');
+  const didAutoFetchSuggestionsRef = useRef(false);
 
   // فرم ساخت کلن جدید
   const [name, setName] = useState('');
@@ -46,6 +51,17 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
     void searchClans('');
     void fetchInvites();
   }, [searchClans, fetchInvites]);
+
+  useEffect(() => {
+    if (tab === 'create' && !didAutoFetchSuggestionsRef.current) {
+      didAutoFetchSuggestionsRef.current = true;
+      void fetchTagSuggestions({ tag, name });
+    }
+  }, [tab, fetchTagSuggestions, tag, name]);
+
+  const cleanedTag = tag.trim().toUpperCase();
+  const isTagValid = isValidClanTag(cleanedTag);
+  const tagMissingLetter = cleanedTag.length >= CLAN_TAG_MIN_LEN && !/[A-Z]/.test(cleanedTag);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -315,7 +331,7 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
 
               <div>
                 <label className="block text-[10px] font-bold text-[#96A0B5] mb-1">
-                  تگ ({formatFaNumber(CLAN_TAG_MIN_LEN)}-{formatFaNumber(CLAN_TAG_MAX_LEN)} حرف)
+                  تگ ({formatFaNumber(CLAN_TAG_MIN_LEN)} تا {formatFaNumber(CLAN_TAG_MAX_LEN)} حرف یا عدد)
                 </label>
                 <input
                   type="text"
@@ -324,11 +340,71 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                   minLength={CLAN_TAG_MIN_LEN}
                   maxLength={CLAN_TAG_MAX_LEN}
                   value={tag}
-                  onChange={(e) => setTag(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())}
-                  placeholder="SHDW"
+                  onChange={(e) =>
+                    setTag(
+                      e.target.value
+                        .replace(/[^a-zA-Z0-9]/g, '')
+                        .toUpperCase()
+                        .slice(0, CLAN_TAG_MAX_LEN),
+                    )
+                  }
+                  placeholder="SHDW7"
                   className="w-full h-9 px-2.5 bg-[#090B10] border border-[#262F42] text-xs text-center font-bold tracking-widest latin-code text-[#38BDF8] uppercase focus:outline-none focus:border-[#E6A83A]"
                 />
               </div>
+            </div>
+
+            {/* دکمه و چیپ‌های پیشنهاد تگ آزاد */}
+            <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 bg-[#090B10] border border-[#262F42]">
+              <button
+                type="button"
+                disabled={isLoadingTagSuggestions}
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  void fetchTagSuggestions({ tag, name });
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 bg-[#181E2B] border border-[#E6A83A]/50 hover:border-[#E6A83A] text-[10px] font-bold text-[#E6A83A] transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                <GameIcon name="sparkle" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                <span>{isLoadingTagSuggestions ? 'در حال بررسی...' : 'پیشنهاد تگ'}</span>
+              </button>
+
+              {tagSuggestions.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  {tagSuggestions.map((suggested) => {
+                    const isSelected = cleanedTag === suggested;
+                    return (
+                      <button
+                        key={suggested}
+                        type="button"
+                        dir="ltr"
+                        onClick={() => {
+                          soundManager.playSfx('ui_click');
+                          setTag(suggested);
+                        }}
+                        className={[
+                          'px-2 py-0.5 text-[10px] font-bold latin-code border transition-colors cursor-pointer',
+                          isSelected
+                            ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#F1EFEA]'
+                            : 'bg-[#11151E] border-[#262F42] text-[#38BDF8] hover:border-[#E6A83A] hover:text-[#E6A83A]',
+                        ].join(' ')}
+                      >
+                        #{suggested}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="text-[10px] text-[#647087]">
+                  {isTagValid ? 'تگ آزاد را می‌توانید انتخاب کنید.' : 'حداقل یک حرف انگلیسی در تگ الزامی است.'}
+                </span>
+              )}
+
+              {tagMissingLetter && (
+                <span className="w-full text-[9.5px] font-bold text-rose-400">
+                  تگ کلن نباید فقط عدد باشد؛ حداقل یک حرف انگلیسی وارد کنید.
+                </span>
+              )}
             </div>
 
             <div>
@@ -432,7 +508,7 @@ export function ClanDiscoveryView({ profile }: ClanDiscoveryViewProps) {
                 type="submit"
                 variant={canAfford ? 'gold' : 'stone'}
                 size="md"
-                disabled={isBusy || !canAfford || name.trim().length < CLAN_NAME_MIN_LEN || tag.trim().length < CLAN_TAG_MIN_LEN}
+                disabled={isBusy || !canAfford || name.trim().length < CLAN_NAME_MIN_LEN || !isTagValid}
               >
                 <GameIcon name="gold" className="h-4 w-4" />
                 <span>تأسیس کلن ({CLAN_CREATION_COST_GOLD.toLocaleString('fa-IR')} سکه)</span>

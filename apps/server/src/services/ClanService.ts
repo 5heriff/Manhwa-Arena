@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import {
   CHARACTERS_CATALOG,
   CHARACTER_BY_ID,
@@ -19,9 +19,9 @@ import {
   CLAN_REQUEST_AMOUNT_BY_RARITY,
   CLAN_REQUEST_COOLDOWN_MS,
   CLAN_TAG_MAX_LEN,
-  CLAN_TAG_MIN_LEN,
   DEFAULT_EQUIPPED_FRAME_ID,
   getLeagueForTrophies,
+  isValidClanTag,
   type ClanChallengeStatus,
   type ClanChampionDTO,
   type ClanDetailDTO,
@@ -58,8 +58,40 @@ export function parseDonorIds(raw: unknown): string[] {
   return raw.filter((item): item is string => typeof item === 'string');
 }
 
+const CLAN_TAG_THEMED_PREFIXES = [
+  'SHDW',
+  'DARK',
+  'FANG',
+  'KING',
+  'WOLF',
+  'APEX',
+  'NOVA',
+  'IRON',
+  'RAGE',
+  'SOUL',
+  'MURI',
+  'AURA',
+  'ZERO',
+  'BLAD',
+  'CLAN',
+] as const;
+
+const CLAN_TAG_SINGLE_SUFFIXES = ['7', '9', 'X', '1', 'Z', '3', '5', '8', '2', '4', '6', '0', 'K', 'V'] as const;
+const CLAN_TAG_DOUBLE_SUFFIXES = ['99', '77', '07', '01', '13', '24', '88', '11', '44', '66'] as const;
+
+function shuffleStrings(items: readonly string[]): string[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 export function normalizeClanTag(raw: string): string {
-  return raw.trim().toUpperCase();
+  return raw.trim().replace(/^#+/, '').toUpperCase();
 }
 
 export function computeClanDonationState(
@@ -764,6 +796,119 @@ export class ClanService {
     return { clanId: membership.clanId, clan: myClan.clan };
   }
 
+  public async suggestAvailableTags(options?: {
+    preferredTag?: string;
+    clanName?: string;
+    count?: number;
+  }): Promise<string[]> {
+    const targetCount = Math.max(1, Math.min(12, Math.floor(options?.count ?? 4)));
+    const preferred = normalizeClanTag(options?.preferredTag ?? '').replace(/[^A-Z0-9]/g, '');
+    const seen = new Set<string>();
+    const candidates: string[] = [];
+
+    const tryAdd = (raw: string) => {
+      const cleaned = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, CLAN_TAG_MAX_LEN);
+      if (!cleaned || seen.has(cleaned)) return;
+      if (preferred && cleaned === preferred) return;
+      if (!isValidClanTag(cleaned)) return;
+      if (defaultProfanityFilter.isProfane(cleaned)) return;
+      seen.add(cleaned);
+      candidates.push(cleaned);
+    };
+
+    const addVariantsForBase = (rawBase: string) => {
+      const base = rawBase.replace(/[^A-Z0-9]/g, '').toUpperCase();
+      if (!base) return;
+      const base4 = base.slice(0, 4);
+      const base3 = base.slice(0, 3);
+
+      for (const sfx of ['7', '9', 'X', '1', 'Z', '3', '5', '8', '2', '4', '6']) {
+        if (base4.length >= 2) tryAdd(`${base4}${sfx}`);
+      }
+      for (const dbl of ['99', '77', '01', '07', '24', '88']) {
+        if (base3.length === 3) tryAdd(`${base3}${dbl}`);
+      }
+      for (const sfx of ['7', '9', 'X', '1', 'Z']) {
+        if (base3.length === 3) tryAdd(`${base3}${sfx}`);
+      }
+    };
+
+    if (preferred) {
+      addVariantsForBase(preferred);
+    }
+
+    const nameAscii = (options?.clanName ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (nameAscii.length >= 3) {
+      tryAdd(nameAscii.slice(0, 4));
+      tryAdd(nameAscii.slice(0, 5));
+      addVariantsForBase(nameAscii);
+    }
+
+    const shuffledPrefixes = shuffleStrings(CLAN_TAG_THEMED_PREFIXES);
+    const shuffledSingles = shuffleStrings(CLAN_TAG_SINGLE_SUFFIXES);
+    const shuffledDoubles = shuffleStrings(CLAN_TAG_DOUBLE_SUFFIXES);
+
+    for (let i = 0; i < shuffledPrefixes.length; i++) {
+      const prefix = shuffledPrefixes[i]!;
+      const sfx1 = shuffledSingles[i % shuffledSingles.length]!;
+      const sfx2 = shuffledSingles[(i + 5) % shuffledSingles.length]!;
+      const dbl = shuffledDoubles[i % shuffledDoubles.length]!;
+      tryAdd(`${prefix}${sfx1}`);
+      tryAdd(`${prefix.slice(0, 3)}${dbl}`);
+      tryAdd(`${prefix}${sfx2}`);
+      tryAdd(prefix);
+    }
+
+    const takenRows =
+      candidates.length > 0
+        ? await this.prisma.clan.findMany({
+            where: { tag: { in: candidates } },
+            select: { tag: true },
+          })
+        : [];
+    const takenSet = new Set(takenRows.map((row) => row.tag));
+
+    const available: string[] = [];
+    for (const candidate of candidates) {
+      if (!takenSet.has(candidate)) {
+        available.push(candidate);
+        if (available.length >= targetCount) return available;
+      }
+    }
+
+    const fallbackCandidates: string[] = [];
+    const fallbackSeen = new Set<string>(seen);
+    if (preferred) fallbackSeen.add(preferred);
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (let attempt = 0; attempt < 40 && fallbackCandidates.length < targetCount * 4; attempt++) {
+      let code = '';
+      for (let i = 0; i < 3; i++) {
+        code += letters[randomInt(0, letters.length)]!;
+      }
+      code += String(randomInt(10, 99));
+      if (!fallbackSeen.has(code) && isValidClanTag(code) && !defaultProfanityFilter.isProfane(code)) {
+        fallbackSeen.add(code);
+        fallbackCandidates.push(code);
+      }
+    }
+
+    if (fallbackCandidates.length > 0) {
+      const fallbackTakenRows = await this.prisma.clan.findMany({
+        where: { tag: { in: fallbackCandidates } },
+        select: { tag: true },
+      });
+      const fallbackTaken = new Set(fallbackTakenRows.map((row) => row.tag));
+      for (const candidate of fallbackCandidates) {
+        if (!fallbackTaken.has(candidate)) {
+          available.push(candidate);
+          if (available.length >= targetCount) break;
+        }
+      }
+    }
+
+    return available;
+  }
+
   public async createClan(
     userId: string,
     input: CreateClanInput,
@@ -777,11 +922,7 @@ export class ClanService {
     }
 
     const tag = normalizeClanTag(input.tag ?? '');
-    if (
-      tag.length < CLAN_TAG_MIN_LEN ||
-      tag.length > CLAN_TAG_MAX_LEN ||
-      !/^[A-Z]+$/.test(tag)
-    ) {
+    if (!isValidClanTag(tag)) {
       throw new Error('CLAN_TAG_INVALID');
     }
 

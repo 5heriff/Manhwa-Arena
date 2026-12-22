@@ -17,7 +17,10 @@ import {
   FINISHER_VFX_BY_ID,
   MAX_EQUIPPED_BADGES,
   PLAYER_TAG_ALPHABET,
+  PLAYER_TAG_ESCALATED_LENGTH,
+  PLAYER_TAG_ESCALATION_ATTEMPTS,
   PLAYER_TAG_LENGTH,
+  PLAYER_TAG_LOOKUP_REGEX,
   PROFILE_BADGE_BY_ID,
   PROFILE_BIO_MAX_LEN,
   PROFILE_SKIN_BY_ID,
@@ -43,9 +46,12 @@ export function normalizePlayerTag(raw: string): string {
   return raw.trim().replace(/^#+/, '').toUpperCase();
 }
 
-export function generatePlayerTag(rng: (max: number) => number = (max) => randomInt(0, max)): string {
+export function generatePlayerTag(
+  rng: (max: number) => number = (max) => randomInt(0, max),
+  length: number = PLAYER_TAG_LENGTH,
+): string {
   let tag = '';
-  for (let i = 0; i < PLAYER_TAG_LENGTH; i++) {
+  for (let i = 0; i < length; i++) {
     tag += PLAYER_TAG_ALPHABET[rng(PLAYER_TAG_ALPHABET.length)];
   }
   return tag;
@@ -57,7 +63,12 @@ export async function generateUniquePlayerTag(
   rng: (max: number) => number = (max) => randomInt(0, max),
 ): Promise<string> {
   for (let i = 0; i < maxAttempts; i++) {
-    const candidate = generatePlayerTag(rng);
+    const length =
+      i >= PLAYER_TAG_ESCALATION_ATTEMPTS ? PLAYER_TAG_ESCALATED_LENGTH : PLAYER_TAG_LENGTH;
+    const candidate = generatePlayerTag(rng, length);
+    if (defaultProfanityFilter.isProfane(candidate)) {
+      continue;
+    }
     const exists = await prisma.user.findUnique({
       where: { playerTag: candidate },
       select: { id: true },
@@ -82,10 +93,10 @@ export function isLikelyPlayerTag(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed) return false;
   const withoutHash = trimmed.replace(/^#+/, '').toUpperCase();
-  if (trimmed.startsWith('#') && /^[0-9A-Z]{4}$/.test(withoutHash)) {
+  if (trimmed.startsWith('#') && PLAYER_TAG_LOOKUP_REGEX.test(withoutHash)) {
     return true;
   }
-  return /^[0-9A-Z]{4}$/.test(withoutHash);
+  return PLAYER_TAG_LOOKUP_REGEX.test(withoutHash);
 }
 
 export interface SendClanInviteResult {
@@ -130,7 +141,7 @@ export class ProfileService {
     }
 
     const shouldTryTag =
-      (hashIdx !== -1 && tagPart.length > 0) || /^[0-9A-Z]{4}$/.test(tagPart);
+      (hashIdx !== -1 && tagPart.length > 0) || PLAYER_TAG_LOOKUP_REGEX.test(tagPart);
 
     const includeSpec = {
       characters: {

@@ -222,14 +222,17 @@ function createClanTestEnv() {
           messages: clanMessages,
         };
       }),
-      findMany: vi.fn(async () =>
-        Array.from(clans.values()).map((c) => {
-          const clanMembers = Array.from(members.values())
-            .filter((m) => m.clanId === c.id)
-            .map((m) => ({ user: users.get(m.userId)! }));
-          return { ...c, _count: { members: clanMembers.length }, members: clanMembers };
-        }),
-      ),
+      findMany: vi.fn(async ({ where }: { where?: { tag?: { in?: string[] } } } = {}) => {
+        const tagIn = where?.tag?.in;
+        return Array.from(clans.values())
+          .filter((c) => (tagIn ? tagIn.includes(c.tag) : true))
+          .map((c) => {
+            const clanMembers = Array.from(members.values())
+              .filter((m) => m.clanId === c.id)
+              .map((m) => ({ user: users.get(m.userId)! }));
+            return { ...c, _count: { members: clanMembers.length }, members: clanMembers };
+          });
+      }),
       count: vi.fn(async ({ where }: { where?: { totalTrophies?: { gt?: number } } } = {}) => {
         const gt = where?.totalTrophies?.gt;
         return Array.from(clans.values()).filter((c) =>
@@ -504,6 +507,7 @@ function createClanTestEnv() {
 
   return {
     service,
+    prisma,
     users,
     clans,
     members,
@@ -553,6 +557,52 @@ describe('ClanService — Phase 3 Step 1', () => {
     await expect(
       env.service.createClan('u3', { name: 'کلن دوم', tag: 'SHDW' }),
     ).rejects.toThrow('CLAN_TAG_TAKEN');
+  });
+
+  it('accepts alphanumeric 3-5 char clan tags with at least one letter, rejects invalid ones, and suggests only free tags', async () => {
+    const env = createClanTestEnv();
+    env.addUser('u1', 'LeaderOne', 2000, 300);
+    env.addUser('u2', 'LeaderTwo', 2000, 300);
+
+    // رد تگ صرفاً عددی، کاراکتر غیرمجاز، کوتاه‌تر از ۳ و بلندتر از ۵
+    for (const invalidTag of ['1234', '12345', 'SH@DW', 'AB', 'ABCDEF']) {
+      await expect(
+        env.service.createClan('u1', { name: 'کلن تست', tag: invalidTag }),
+      ).rejects.toThrow('CLAN_TAG_INVALID');
+    }
+
+    // پذیرش تگ ترکیبی حروف و عدد ۵ کاراکتری
+    const created = await env.service.createClan('u1', { name: 'ارتش سایه ۷', tag: 'shdw7' });
+    expect(created.clan.tag).toBe('SHDW7');
+
+    // ساخت چند کلن با تگ‌های واریانت نزدیک به SHDW تا از پیشنهادها حذف شوند
+    await env.service.createClan('u2', { name: 'کلن دوم', tag: 'SHDW9' });
+
+    const suggestions = await env.service.suggestAvailableTags({
+      preferredTag: 'SHDW',
+      count: 4,
+    });
+    expect(suggestions).toHaveLength(4);
+    expect(new Set(suggestions).size).toBe(4);
+    expect(suggestions).not.toContain('SHDW');
+    expect(suggestions).not.toContain('SHDW7');
+    expect(suggestions).not.toContain('SHDW9');
+    for (const tag of suggestions) {
+      expect(tag).toMatch(/^[A-Z0-9]{3,5}$/);
+      expect(tag).toMatch(/[A-Z]/);
+    }
+    // فقط یک کوئری واحد findMany برای بررسی تگ‌ها
+    expect(env.prisma.clan.findMany).toHaveBeenCalledTimes(1);
+
+    // پیشنهاد بدون preferredTag از لیست مانهوایی/گیمینگ
+    const genericSuggestions = await env.service.suggestAvailableTags({ count: 4 });
+    expect(genericSuggestions).toHaveLength(4);
+    for (const tag of genericSuggestions) {
+      expect(tag).toMatch(/^[A-Z0-9]{3,5}$/);
+      expect(tag).toMatch(/[A-Z]/);
+      expect(tag).not.toBe('SHDW7');
+      expect(tag).not.toBe('SHDW9');
+    }
   });
 
   it('transfers leadership to oldest CO_LEADER when leader leaves, and deletes clan when last member leaves', async () => {

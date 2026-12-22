@@ -11,13 +11,15 @@ import {
   type ClanSummaryDTO,
   type UpdateClanSettingsInput,
 } from '@manhwa-arena/shared';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { useGameStore } from './gameStore';
 
 interface ClanStore {
   clan: ClanDetailDTO | null;
   donationState: ClanDonationStateDTO | null;
   searchResults: ClanSummaryDTO[];
+  tagSuggestions: string[];
+  isLoadingTagSuggestions: boolean;
   invites: ClanInviteDTO[];
   isLoading: boolean;
   isBusy: boolean;
@@ -27,6 +29,7 @@ interface ClanStore {
   fetchInvites: (options?: { silent?: boolean }) => Promise<void>;
   respondInvite: (inviteId: string, accept: boolean) => Promise<boolean>;
   searchClans: (query?: string) => Promise<void>;
+  fetchTagSuggestions: (opts?: { tag?: string; name?: string }) => Promise<string[]>;
   createClan: (payload: {
     name: string;
     tag: string;
@@ -54,6 +57,8 @@ export const useClanStore = create<ClanStore>((set, get) => ({
   clan: null,
   donationState: null,
   searchResults: [],
+  tagSuggestions: [],
+  isLoadingTagSuggestions: false,
   invites: [],
   isLoading: false,
   isBusy: false,
@@ -141,6 +146,20 @@ export const useClanStore = create<ClanStore>((set, get) => ({
     }
   },
 
+  fetchTagSuggestions: async (opts) => {
+    const token = useGameStore.getState().token;
+    if (!token) return [];
+    set({ isLoadingTagSuggestions: true });
+    try {
+      const res = await api.getClanTagSuggestions(token, opts);
+      set({ tagSuggestions: res.suggestions, isLoadingTagSuggestions: false });
+      return res.suggestions;
+    } catch {
+      set({ isLoadingTagSuggestions: false });
+      return [];
+    }
+  },
+
   createClan: async (payload) => {
     const token = useGameStore.getState().token;
     if (!token) return false;
@@ -151,12 +170,20 @@ export const useClanStore = create<ClanStore>((set, get) => ({
       set({
         clan: res.clan,
         donationState: res.donationState,
+        tagSuggestions: [],
         isBusy: false,
       });
       useGameStore.getState().showToast(`کلن «${res.clan.name}» با موفقیت تأسیس شد!`, 'success');
       return true;
     } catch (err) {
       set({ isBusy: false });
+      if (err instanceof ApiError && err.code === 'CLAN_TAG_TAKEN') {
+        if (err.suggestions && err.suggestions.length > 0) {
+          set({ tagSuggestions: err.suggestions });
+        } else {
+          void get().fetchTagSuggestions({ tag: payload.tag, name: payload.name });
+        }
+      }
       useGameStore
         .getState()
         .showToast(err instanceof Error ? err.message : 'ساخت کلن ناموفق بود.', 'error');
@@ -320,5 +347,13 @@ export const useClanStore = create<ClanStore>((set, get) => ({
 
   setDonationState: (donationState) => set({ donationState }),
 
-  clear: () => set({ clan: null, donationState: null, searchResults: [], hasLoaded: false }),
+  clear: () =>
+    set({
+      clan: null,
+      donationState: null,
+      searchResults: [],
+      tagSuggestions: [],
+      isLoadingTagSuggestions: false,
+      hasLoaded: false,
+    }),
 }));

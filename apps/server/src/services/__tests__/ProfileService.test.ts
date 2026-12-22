@@ -16,6 +16,7 @@ import {
   sanitizeBio,
 } from '../ProfileService.js';
 import type { RealtimeSyncService } from '../RealtimeSyncService.js';
+import { defaultProfanityFilter } from '../../utils/ProfanityFilter.js';
 
 interface MemUser {
   id: string;
@@ -445,33 +446,46 @@ function createProfileTestEnv() {
 }
 
 describe('ProfileService', () => {
-  it('تولید تگ یکتای ۴ کاراکتری خوانا (#XXXX) و عدم تکرار', async () => {
+  it('تولید تگ یکتای ۵ حرفی فقط انگلیسی (^[A-Z]{5}$)، فیلتر کلمات نامناسب و ارتقا به ۶ حرفی پس از ۸ برخورد', async () => {
     const env = createProfileTestEnv();
-    env.addUser({ id: 'u1', username: 'Ali', playerTag: '4F9K' });
+    env.addUser({ id: 'u1', username: 'Ali', playerTag: 'ABCDE' });
 
     const single = generatePlayerTag();
     expect(single).toHaveLength(PLAYER_TAG_LENGTH);
+    expect(single).toMatch(/^[A-Z]{5}$/);
     for (const ch of single) {
       expect(PLAYER_TAG_ALPHABET).toContain(ch);
     }
     expect(normalizePlayerTag(' #4f9k ')).toBe('4F9K');
 
-    // برخورد عمدی روی اولین تولید و پذیرش دومین کاندید
+    // برخورد عمدی روی اولین تولید (ABCDE) و پذیرش دومین کاندید (FGHIJ)
     let call = 0;
     const seqValues = [
-      // 4F9K (idx: 4->2, 14->F, ...) — ساده با رشته کنترل‌شده
-      PLAYER_TAG_ALPHABET.indexOf('4'),
-      PLAYER_TAG_ALPHABET.indexOf('F'),
-      PLAYER_TAG_ALPHABET.indexOf('9'),
-      PLAYER_TAG_ALPHABET.indexOf('K'),
-      PLAYER_TAG_ALPHABET.indexOf('7'),
-      PLAYER_TAG_ALPHABET.indexOf('M'),
-      PLAYER_TAG_ALPHABET.indexOf('2'),
-      PLAYER_TAG_ALPHABET.indexOf('Q'),
+      ...'ABCDE'.split('').map((ch) => PLAYER_TAG_ALPHABET.indexOf(ch)),
+      ...'FGHIJ'.split('').map((ch) => PLAYER_TAG_ALPHABET.indexOf(ch)),
     ];
     const tag = await generateUniquePlayerTag(env.prisma, 10, () => seqValues[call++] ?? 0);
-    expect(tag).toBe('7M2Q');
-    expect(tag).not.toBe('4F9K');
+    expect(tag).toBe('FGHIJ');
+    expect(tag).toMatch(/^[A-Z]{5}$/);
+    expect(tag).not.toBe('ABCDE');
+
+    // بعد از ۸ برخورد متوالی باید خودکار به تگ ۶ حرفی ارتقا یابد
+    env.addUser({ id: 'u2', username: 'Collide', playerTag: 'AAAAA' });
+    const escalated = await generateUniquePlayerTag(env.prisma, 12, () => 0);
+    expect(escalated).toBe('AAAAAA');
+    expect(escalated).toMatch(/^[A-Z]{6}$/);
+
+    // رد کاندید توهین‌آمیز توسط فیلتر کلمات نامناسب
+    const profaneSpy = vi.spyOn(defaultProfanityFilter, 'isProfane');
+    profaneSpy.mockImplementationOnce(() => true);
+    const seq2 = [
+      ...'BADWD'.split('').map((ch) => PLAYER_TAG_ALPHABET.indexOf(ch)),
+      ...'CLEAN'.split('').map((ch) => PLAYER_TAG_ALPHABET.indexOf(ch)),
+    ];
+    let call2 = 0;
+    const cleanTag = await generateUniquePlayerTag(env.prisma, 10, () => seq2[call2++] ?? 0);
+    expect(cleanTag).toBe('CLEAN');
+    profaneSpy.mockRestore();
   });
 
   it('جلوگیری از انتخاب قهرمان قفل‌شده به‌عنوان آواتار و قهرمان محبوب', async () => {

@@ -101,6 +101,15 @@ export const CLAN_NAME_MIN_LEN = 3;
 export const CLAN_NAME_MAX_LEN = 24;
 export const CLAN_TAG_MIN_LEN = 3;
 export const CLAN_TAG_MAX_LEN = 5;
+export const CLAN_TAG_REGEX = /^[A-Z0-9]{3,5}$/;
+export function isValidClanTag(tag: string): boolean {
+  return (
+    tag.length >= CLAN_TAG_MIN_LEN &&
+    tag.length <= CLAN_TAG_MAX_LEN &&
+    CLAN_TAG_REGEX.test(tag) &&
+    /[A-Z]/.test(tag)
+  );
+}
 export const CLAN_DESCRIPTION_MAX_LEN = 160;
 export const CLAN_CHAT_HISTORY_LIMIT = 100;
 export const CLAN_MESSAGE_MAX_LEN = 240;

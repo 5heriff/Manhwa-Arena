@@ -81,7 +81,7 @@ const ERROR_HTTP_MAP: Record<string, { status: number; messageFa: string }> = {
   CLAN_NAME_INVALID: { status: 400, messageFa: 'نام کلن باید بین ۳ تا ۲۴ کاراکتر باشد.' },
   CLAN_NAME_PROFANITY: { status: 400, messageFa: 'نام کلن شامل کلمات نامناسب است.' },
   PROFILE_BIO_PROFANITY: { status: 400, messageFa: 'بیوگرافی پروفایل شامل کلمات نامناسب است.' },
-  CLAN_TAG_INVALID: { status: 400, messageFa: 'تگ کلن باید ۳ تا ۵ حرف بزرگ انگلیسی باشد.' },
+  CLAN_TAG_INVALID: { status: 400, messageFa: 'تگ کلن باید ۳ تا ۵ کاراکتر (حروف انگلیسی و عدد) باشد.' },
   CLAN_DESCRIPTION_TOO_LONG: { status: 400, messageFa: 'توضیحات کلن بیش از حد طولانی است.' },
   CLAN_BADGE_INVALID: { status: 400, messageFa: 'نشان کلن انتخاب‌شده معتبر نیست.' },
   CLAN_MIN_TROPHIES_INVALID: { status: 400, messageFa: 'حداقل کاپ ورودی نامعتبر است.' },
@@ -144,7 +144,7 @@ const ERROR_HTTP_MAP: Record<string, { status: number; messageFa: string }> = {
   WARNING_MESSAGE_REQUIRED: { status: 400, messageFa: 'متن اخطار الزامی است.' },
   CLAN_MEMBER_NOT_FOUND: { status: 404, messageFa: 'این کاربر عضو این کلن نیست.' },
   INVALID_CLAN_NAME: { status: 400, messageFa: 'نام کلن نامعتبر است.' },
-  INVALID_CLAN_TAG: { status: 400, messageFa: 'تگ کلن نامعتبر است.' },
+  INVALID_CLAN_TAG: { status: 400, messageFa: 'تگ کلن باید ۳ تا ۵ کاراکتر (حروف انگلیسی و عدد) باشد.' },
   GIFT_TITLE_REQUIRED: { status: 400, messageFa: 'عنوان هدیه الزامی است.' },
   GIFT_REWARD_REQUIRED: { status: 400, messageFa: 'حداقل مقدار سکه یا کریستال باید بیشتر از صفر باشد.' },
   GIFT_NOT_FOUND: { status: 404, messageFa: 'هدیه مورد نظر یافت نشد.' },
@@ -742,6 +742,23 @@ export async function registerApiRoutes(
     }
   });
 
+  /** پیشنهاد تگ‌های آزاد کلن (۴ تگ معتبر و یکتا) */
+  app.get('/api/clans/tag-suggestions', { config: routeLimit(30) }, async (request, reply) => {
+    const user = await resolveAuthUser(request, reply);
+    if (!user) return;
+    try {
+      const query = (request.query ?? {}) as { tag?: string; name?: string };
+      const suggestions = await deps.clanService.suggestAvailableTags({
+        preferredTag: query.tag,
+        clanName: query.name,
+        count: 4,
+      });
+      return reply.send({ ok: true, suggestions });
+    } catch (err) {
+      return handleApiError(reply, err);
+    }
+  });
+
   /** اطلاعات کلن فعلی کاربر + تاریخچه ۱۰۰ پیام آخر + وضعیت سقف اهدای روزانه */
   app.get('/api/clans/me', async (request, reply) => {
     const user = await resolveAuthUser(request, reply);
@@ -835,6 +852,25 @@ export async function registerApiRoutes(
         profile,
       });
     } catch (err) {
+      if (err instanceof Error && err.message === 'CLAN_TAG_TAKEN') {
+        const body = (request.body ?? {}) as { tag?: string; name?: string };
+        let suggestions: string[] = [];
+        try {
+          suggestions = await deps.clanService.suggestAvailableTags({
+            preferredTag: body.tag,
+            clanName: body.name,
+            count: 4,
+          });
+        } catch {
+          suggestions = [];
+        }
+        return reply.code(409).send({
+          ok: false,
+          error: 'CLAN_TAG_TAKEN',
+          messageFa: ERROR_HTTP_MAP.CLAN_TAG_TAKEN?.messageFa ?? 'این تگ کلن قبلاً ثبت شده است.',
+          suggestions,
+        });
+      }
       return handleApiError(reply, err);
     }
   });

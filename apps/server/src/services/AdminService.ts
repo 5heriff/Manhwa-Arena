@@ -9,8 +9,8 @@ import {
   CHEST_DURATIONS_SEC,
   CLAN_NAME_MAX_LEN,
   CLAN_NAME_MIN_LEN,
-  CLAN_TAG_MAX_LEN,
-  CLAN_TAG_MIN_LEN,
+  PLAYER_TAG_LOOKUP_REGEX,
+  isValidClanTag,
   COLLECTOR_AVATAR_BY_ID,
   FINISHER_VFX_BY_ID,
   MAX_CHEST_SLOTS,
@@ -449,6 +449,9 @@ export class AdminService {
   public async searchUsers(query?: string, limit = 20): Promise<AdminUserSummaryDTO[]> {
     const q = (query ?? '').trim();
     const take = Math.max(1, Math.min(20, Math.floor(limit)));
+    const tagCandidate = q.replace(/^#+/, '').replace(/[^0-9a-zA-Z]/g, '').toUpperCase();
+    const shouldMatchTag =
+      (q.startsWith('#') && tagCandidate.length >= 2) || PLAYER_TAG_LOOKUP_REGEX.test(tagCandidate);
 
     const rows = await this.prisma.user.findMany({
       where: q
@@ -457,6 +460,7 @@ export class AdminService {
               { username: { contains: q, mode: 'insensitive' } },
               { externalId: { contains: q, mode: 'insensitive' } },
               { id: q },
+              ...(shouldMatchTag ? [{ playerTag: { equals: tagCandidate } }] : []),
             ],
           }
         : undefined,
@@ -1672,11 +1676,7 @@ export class AdminService {
     }
     if (patch.tag !== undefined) {
       const cleanTag = patch.tag.trim().replace(/^#+/, '').toUpperCase();
-      if (
-        cleanTag.length < CLAN_TAG_MIN_LEN ||
-        cleanTag.length > CLAN_TAG_MAX_LEN ||
-        !/^[A-Z]+$/.test(cleanTag)
-      ) {
+      if (!isValidClanTag(cleanTag)) {
         throw new Error('INVALID_CLAN_TAG');
       }
       data.tag = cleanTag;

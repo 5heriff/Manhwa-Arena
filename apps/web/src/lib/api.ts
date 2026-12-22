@@ -75,6 +75,21 @@ interface ApiErrorShape {
   ok: false;
   error?: string;
   messageFa?: string;
+  suggestions?: string[];
+}
+
+export class ApiError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+  public readonly suggestions?: string[];
+
+  constructor(message: string, status: number, code?: string, suggestions?: string[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.suggestions = suggestions;
+  }
 }
 
 async function request<T>(
@@ -121,7 +136,12 @@ async function request<T>(
 
   if (!res.ok) {
     const err = data as ApiErrorShape;
-    throw new Error(err.messageFa ?? err.error ?? 'خطا در ارتباط با سرور');
+    throw new ApiError(
+      err.messageFa ?? err.error ?? 'خطا در ارتباط با سرور',
+      res.status,
+      err.error,
+      Array.isArray(err.suggestions) ? err.suggestions : undefined,
+    );
   }
   return data as T;
 }
@@ -339,6 +359,16 @@ export const api = {
   searchClans: (token: string, q?: string) => {
     const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
     return request<{ ok: true; clans: ClanSummaryDTO[] }>(`/api/clans${qs}`, { token });
+  },
+
+  getClanTagSuggestions: (token: string, opts?: { tag?: string; name?: string }) => {
+    const params = new URLSearchParams();
+    if (opts?.tag?.trim()) params.set('tag', opts.tag.trim());
+    if (opts?.name?.trim()) params.set('name', opts.name.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return request<{ ok: true; suggestions: string[] }>(`/api/clans/tag-suggestions${qs}`, {
+      token,
+    });
   },
 
   getMyClan: (token: string) =>
