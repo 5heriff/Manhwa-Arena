@@ -137,7 +137,7 @@ export type CombatEvent =
   | { type: 'SHIELD'; targetId: string; amount: number; duration: number }
   | { type: 'STATUS_APPLIED'; targetId: string; status: StatusId; duration: number }
   | { type: 'STATUS_REMOVED'; targetId: string; status: StatusId }
-  | { type: 'STATUS_TICK'; targetId: string; status: 'bleed' | 'poison' | 'regen'; amount: number }
+  | { type: 'STATUS_TICK'; targetId: string; status: 'bleed' | 'poison' | 'regen' | 'fatigue'; amount: number }
   | { type: 'AURA_CHANGE'; targetId: string; delta: number; current: number }
   | { type: 'ENERGY_CHANGE'; side: PlayerSide; delta: number; current: number }
   | { type: 'CHEAT_DEATH'; targetId: string }

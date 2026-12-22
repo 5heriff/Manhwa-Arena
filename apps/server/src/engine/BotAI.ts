@@ -9,11 +9,92 @@ import {
   StatusId,
 } from '@manhwa-arena/shared';
 
+export type BotDifficulty = 'novice' | 'intermediate' | 'skilled' | 'master';
+
+export interface BotDifficultyParams {
+  mistakeRate: number;
+  mistakePoolDepth: number;
+  randomTargetRate: number;
+  earlyEndChanceAt1Energy: number;
+  earlyEndChanceAt2Energy: number;
+  delayUltimateChance: number;
+}
+
+export const BOT_DIFFICULTY_ORDER: readonly BotDifficulty[] = [
+  'novice',
+  'intermediate',
+  'skilled',
+  'master',
+];
+
+export const BOT_DIFFICULTY_PARAMS: Readonly<Record<BotDifficulty, BotDifficultyParams>> = {
+  novice: {
+    mistakeRate: 0.55,
+    mistakePoolDepth: 4,
+    randomTargetRate: 0.60,
+    earlyEndChanceAt1Energy: 0.45,
+    earlyEndChanceAt2Energy: 0.15,
+    delayUltimateChance: 0.35,
+  },
+  intermediate: {
+    mistakeRate: 0.24,
+    mistakePoolDepth: 2,
+    randomTargetRate: 0.20,
+    earlyEndChanceAt1Energy: 0.12,
+    earlyEndChanceAt2Energy: 0,
+    delayUltimateChance: 0.10,
+  },
+  skilled: {
+    mistakeRate: 0.08,
+    mistakePoolDepth: 2,
+    randomTargetRate: 0.05,
+    earlyEndChanceAt1Energy: 0,
+    earlyEndChanceAt2Energy: 0,
+    delayUltimateChance: 0,
+  },
+  master: {
+    mistakeRate: 0.04,
+    mistakePoolDepth: 2,
+    randomTargetRate: 0,
+    earlyEndChanceAt1Energy: 0,
+    earlyEndChanceAt2Energy: 0,
+    delayUltimateChance: 0,
+  },
+};
+
+/**
+ * تعیین سطح سختی ربات بر اساس کاپ بازیکن و تعداد باخت متوالی اخیر.
+ * سقف سختی قفل شده روی 'master' است و پس از ۲ باخت متوالی یک پله کاهش می‌یابد.
+ */
+export function resolveBotDifficulty(
+  trophies: number,
+  recentLossStreak = 0,
+): BotDifficulty {
+  let index = 0;
+  if (trophies >= 1400) {
+    index = 3; // master (capped)
+  } else if (trophies >= 700) {
+    index = 2; // skilled
+  } else if (trophies >= 250) {
+    index = 1; // intermediate
+  } else {
+    index = 0; // novice
+  }
+
+  if (recentLossStreak >= 2) {
+    index = Math.max(0, index - 1);
+  }
+
+  return BOT_DIFFICULTY_ORDER[index] ?? 'novice';
+}
+
 export interface BotTurnRunnerOptions {
   botSide: PlayerSide;
   getState: () => BattleState | undefined;
   executeAction: (action: CombatActionInput) => boolean;
   endTurn: () => void;
+  difficulty?: BotDifficulty;
+  rng?: () => number;
   isCancelled?: () => boolean;
   signal?: AbortSignal;
   minDelayMs?: number;
@@ -25,8 +106,8 @@ interface CandidateAction {
   score: number;
 }
 
-const DEFAULT_MIN_DELAY_MS = 1500;
-const DEFAULT_MAX_DELAY_MS = 3000;
+const DEFAULT_MIN_DELAY_MS = 750;
+const DEFAULT_MAX_DELAY_MS = 1200;
 const MAX_ACTIONS_PER_TURN = 12;
 
 export class BotAI {
@@ -44,9 +125,16 @@ export class BotAI {
    * تصمیم‌گیری هوشمندانه برای اکشن بعدی ربات در نوبت فعلی.
    * اگر اکشن منطقی یا قابل پرداختی باقی نمانده باشد، null برمی‌گرداند تا نوبت پایان یابد.
    */
-  public decideNextAction(state: BattleState, botSide: PlayerSide): CombatActionInput | null {
+  public decideNextAction(
+    state: BattleState,
+    botSide: PlayerSide,
+    difficulty: BotDifficulty = 'skilled',
+    rng: () => number = Math.random,
+    options?: { actionsTakenThisTurn?: number },
+  ): CombatActionInput | null {
     if (state.winner || state.activeSide !== botSide) return null;
 
+    const params = BOT_DIFFICULTY_PARAMS[difficulty];
     const botPlayer = state.players[botSide];
     const enemySide: PlayerSide = botSide === 'p1' ? 'p2' : 'p1';
     const enemyPlayer = state.players[enemySide];
@@ -74,7 +162,15 @@ export class BotAI {
         const skill = charDef.skills[slot];
         if (!this.canCastSkill(botPlayer.energy, caster, slot, skill)) continue;
 
-        const targetId = this.pickTargetId(skill, caster, aliveAllies, aliveEnemies, taunters);
+        const targetId = this.pickTargetId(
+          skill,
+          caster,
+          aliveAllies,
+          aliveEnemies,
+          taunters,
+          params.randomTargetRate,
+          rng,
+        );
         if (skill.target === 'single_enemy' && !targetId) continue;
 
         const score = this.scoreAction(
@@ -101,8 +197,45 @@ export class BotAI {
 
     if (candidates.length === 0) return null;
 
+    const hasUltimateCandidate = candidates.some((c) => c.action.skillSlot === 'ultimate');
+    const canEarlyEnd = options?.actionsTakenThisTurn !== 0;
+    if (canEarlyEnd && !hasUltimateCandidate) {
+      if (
+        botPlayer.energy === 1 &&
+        params.earlyEndChanceAt1Energy > 0 &&
+        rng() < params.earlyEndChanceAt1Energy
+      ) {
+        return null;
+      }
+      if (
+        botPlayer.energy === 2 &&
+        params.earlyEndChanceAt2Energy > 0 &&
+        rng() < params.earlyEndChanceAt2Energy
+      ) {
+        return null;
+      }
+    }
+
     candidates.sort((a, b) => b.score - a.score);
-    return candidates[0]?.action ?? null;
+
+    let selectionPool = candidates;
+    if (
+      candidates[0]?.action.skillSlot === 'ultimate' &&
+      params.delayUltimateChance > 0
+    ) {
+      const nonUltCandidates = candidates.filter((c) => c.action.skillSlot !== 'ultimate');
+      if (nonUltCandidates.length > 0 && rng() < params.delayUltimateChance) {
+        selectionPool = nonUltCandidates;
+      }
+    }
+
+    if (selectionPool.length > 1 && params.mistakeRate > 0 && rng() < params.mistakeRate) {
+      const maxAltIndex = Math.min(params.mistakePoolDepth, selectionPool.length - 1);
+      const altIndex = Math.min(maxAltIndex, 1 + Math.floor(rng() * maxAltIndex));
+      return selectionPool[altIndex]?.action ?? selectionPool[0]?.action ?? null;
+    }
+
+    return selectionPool[0]?.action ?? null;
   }
 
   /**
@@ -126,7 +259,13 @@ export class BotAI {
       const state = options.getState();
       if (!state || state.winner || state.activeSide !== options.botSide) return;
 
-      const action = this.decideNextAction(state, options.botSide);
+      const action = this.decideNextAction(
+        state,
+        options.botSide,
+        options.difficulty ?? 'skilled',
+        options.rng ?? Math.random,
+        { actionsTakenThisTurn: actionsTaken },
+      );
       if (!action) break;
 
       const ok = options.executeAction(action);
@@ -171,11 +310,27 @@ export class BotAI {
     aliveAllies: BattleUnit[],
     aliveEnemies: BattleUnit[],
     taunters: BattleUnit[],
+    randomTargetRate: number,
+    rng: () => number,
   ): string | undefined {
     if (skill.target === 'single_enemy') {
       // قانون Taunt: اگر دشمنی Taunt دارد، فقط از بین Tauntها انتخاب کن
-      const pool = taunters.length > 0 ? taunters : aliveEnemies;
-      const sorted = [...pool].sort((a, b) => {
+      if (taunters.length > 0) {
+        const sortedTaunters = [...taunters].sort((a, b) => {
+          const aHpRatio = a.hp / a.maxHp;
+          const bHpRatio = b.hp / b.maxHp;
+          if (Math.abs(aHpRatio - bHpRatio) > 0.01) return aHpRatio - bHpRatio;
+          return a.hp - b.hp;
+        });
+        return sortedTaunters[0]?.instanceId;
+      }
+
+      if (aliveEnemies.length > 1 && randomTargetRate > 0 && rng() < randomTargetRate) {
+        const idx = Math.min(aliveEnemies.length - 1, Math.max(0, Math.floor(rng() * aliveEnemies.length)));
+        return aliveEnemies[idx]?.instanceId;
+      }
+
+      const sorted = [...aliveEnemies].sort((a, b) => {
         const aHpRatio = a.hp / a.maxHp;
         const bHpRatio = b.hp / b.maxHp;
         // اولویت به دشمن کم‌جان‌تر (با کمی برتری برای دشمن دارای mark یا def_down)
@@ -230,6 +385,8 @@ export class BotAI {
     }
 
     const lowestAllyRatio = Math.min(...aliveAllies.map((a) => a.hp / a.maxHp));
+    const avgAllyRatio =
+      aliveAllies.reduce((sum, a) => sum + a.hp / a.maxHp, 0) / aliveAllies.length;
     const hasHeal = skill.effects.some((e) => e.type === 'heal');
     const hasShield = skill.effects.some((e) => e.type === 'shield');
     const hasDamage = skill.effects.some(
@@ -244,7 +401,10 @@ export class BotAI {
 
     // ۲. مدیریت هوشمند هیل و سپر
     if (hasHeal && !hasDamage) {
-      if (lowestAllyRatio < 0.5) {
+      if (slot === 'ultimate' && lowestAllyRatio >= 0.72 && avgAllyRatio > 0.8) {
+        // تیم سالم است؛ آلتیمیت هیل را هدر نده
+        score -= 950;
+      } else if (lowestAllyRatio < 0.5) {
         score += 350;
       } else if (lowestAllyRatio < 0.75) {
         score += 120;

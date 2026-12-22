@@ -6,6 +6,7 @@ import {
 import { getCharacterStandUrl } from '../../utils/assets';
 import { FACTION_VISUALS } from '../arena/constants';
 import { SmartImage } from '../common/SmartImage';
+import { GameIcon } from '../game-ui';
 
 interface LobbyPedestalHeroProps {
   characterId: string;
@@ -66,7 +67,7 @@ export function LobbyPedestalHero({
             className="h-full w-full object-contain object-bottom pointer-events-none"
             fallback={
               <div className="flex flex-col items-center justify-center h-[160px] w-[110px] mb-4">
-                <span className="text-6xl drop-shadow">{factionVis.icon}</span>
+                <GameIcon name={factionVis.icon} className="h-14 w-14 opacity-40" />
               </div>
             }
           />

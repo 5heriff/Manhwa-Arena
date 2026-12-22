@@ -1,9 +1,11 @@
 import type { FactionId, RarityId } from './combat.js';
 import type { SynergyStat } from './catalog.js';
+import type { TournamentMatchResultDTO } from './tournament.js';
 
 export type ChestType = 'silver' | 'gold' | 'epic' | 'legendary';
 export type ChestStatus = 'locked' | 'unlocking' | 'ready';
-export type MatchMode = 'pvp' | 'bot' | 'practice' | 'pve';
+export type MatchMode = 'pvp' | 'bot' | 'practice' | 'pve' | 'friendly' | 'tournament';
+export type MatchEndReason = 'normal' | 'forfeit' | 'disconnect_timeout' | 'afk_timeout';
 export type WalletCurrency = 'gold' | 'crystals' | 'toman_mock';
 
 export interface UserCharacterDTO {
@@ -68,14 +70,32 @@ export interface UserProfileDTO {
   id: string;
   externalId: string;
   username: string;
+  playerTag?: string;
+  bio?: string | null;
+  avatarHeroId?: string | null;
+  collectorAvatarId?: string | null;
+  showcaseHeroId?: string | null;
+  showcaseAuraId?: string;
+  profileSkinId?: string;
+  equippedBadges?: string[];
   trophies: number;
   gold: number;
   crystals: number;
   chestCycleIndex: number;
   totalMatchesPlayed: number;
   pveMaxStageUnlocked: number;
+  isAdmin: boolean;
   equippedFrameId?: string;
   equippedStickerIds?: string[];
+  bannerId?: string;
+  titleId?: string;
+  chatStyleId?: string;
+  finisherVfxId?: string;
+  arenaThemeId?: string;
+  clanId?: string | null;
+  clanName?: string | null;
+  clanTag?: string | null;
+  clanBadgeId?: string | null;
   characters: UserCharacterDTO[];
   deck: string[]; // 3 characterIds ordered by slotIndex
   chests: UserChestDTO[];
@@ -107,6 +127,7 @@ export interface MatchRewardDTO {
   newTrophies: number;
   goldEarned: number;
   newGold: number;
+  pvpGoldCapReached?: boolean;
   crystalsEarned?: number;
   newCrystals?: number;
   chestAwarded: {
@@ -120,6 +141,12 @@ export interface MatchRewardDTO {
   pveStage?: number;
   pveMaxStageUnlocked?: number;
   pveStageUnlockedNext?: boolean;
+  pveFirstClear?: boolean;
+  earlyForfeitPenalty?: boolean;
+  abandonedPenalty?: boolean;
+  leaverStrikeCount?: number;
+  leaverLockoutSec?: number;
+  tournamentResult?: TournamentMatchResultDTO;
 }
 
 export interface ShopItemDTO {

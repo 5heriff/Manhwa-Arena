@@ -38,7 +38,7 @@ export function AdWatchModal({
   const percent = Math.min(100, Math.round((elapsed / Math.max(1, durationSec)) * 100));
 
   return (
-    <div className="absolute inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="absolute inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4">
       <GamePanel
         variant="arcane"
         chamfer="lg"

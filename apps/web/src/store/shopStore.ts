@@ -5,6 +5,7 @@ import type {
   AdWatchTokenDTO,
   CosmeticsStateDTO,
   DailyOffersResponseDTO,
+  UpdateProfilePayload,
 } from '@manhwa-arena/shared';
 import { api } from '../lib/api';
 import { soundManager } from '../utils/soundManager';
@@ -22,6 +23,7 @@ interface ShopStore {
   claimDailyOffer: (slotIndex: number) => Promise<void>;
   purchaseCosmetic: (cosmeticId: string) => Promise<void>;
   equipFrame: (frameId: string) => Promise<void>;
+  equipCosmetic: (payload: UpdateProfilePayload, successMsg?: string) => Promise<void>;
   toggleSticker: (stickerId: string) => Promise<void>;
   startAd: (placement: AdPlacement, chestSlotIndex?: number) => Promise<void>;
   completeActiveAd: () => Promise<void>;
@@ -120,6 +122,29 @@ export const useShopStore = create<ShopStore>((set, get) => ({
       useGameStore
         .getState()
         .showToast(err instanceof Error ? err.message : 'خطا در تغییر قاب.', 'error');
+    }
+  },
+
+  equipCosmetic: async (payload, successMsg = 'آیتم کازمتیک تجهیز شد.') => {
+    const token = useGameStore.getState().token;
+    if (!token) return;
+    set({ isBusy: true });
+    try {
+      const res = await api.updateOwnProfile(token, payload);
+      soundManager.playSfx('ui_click');
+      useGameStore.setState({ profile: res.profile });
+      try {
+        const cosmRes = await api.getCosmetics(token);
+        set({ cosmetics: cosmRes.cosmetics, isBusy: false });
+      } catch {
+        set({ isBusy: false });
+      }
+      useGameStore.getState().showToast(successMsg, 'success');
+    } catch (err) {
+      set({ isBusy: false });
+      useGameStore
+        .getState()
+        .showToast(err instanceof Error ? err.message : 'خطا در تجهیز آیتم.', 'error');
     }
   },
 

@@ -1,20 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AUTO_END_TURN_DELAY_MS,
   BattleState,
   CHARACTER_BY_ID,
   CHARACTERS,
   CHARACTERS_CATALOG,
   CombatActionInput,
   CombatEvent,
+  DEFAULT_ARENA_THEME_ID,
+  FRIENDLY_DUEL_TOURNAMENT_LEVEL,
+  MatchEndReason,
   MatchMode,
   PlayerSide,
   PveStageDef,
   RECONNECT_GRACE_MS,
   TEAM_SIZE,
+  TOURNAMENT_STANDARD_LEVEL,
   TeamMemberSelection,
   TURN_DURATION_MS,
 } from '@manhwa-arena/shared';
-import { BotAI } from '../engine/BotAI.js';
+import { BotAI, type BotDifficulty } from '../engine/BotAI.js';
 import { CombatEngine } from '../engine/CombatEngine.js';
 
 export interface MatchParticipantMeta {
@@ -22,6 +27,13 @@ export interface MatchParticipantMeta {
   userId: string;
   username: string;
   trophies: number;
+  avatarHeroId?: string | null;
+  frameId?: string;
+  collectorAvatarId?: string | null;
+  bannerId?: string;
+  titleId?: string;
+  finisherVfxId?: string;
+  arenaThemeId?: string;
 }
 
 export interface MatchSideStats {
@@ -29,17 +41,53 @@ export interface MatchSideStats {
   damageDealt: number;
 }
 
+export function resolveSharedArenaTheme(
+  p1Theme?: string | null,
+  p2Theme?: string | null,
+  rng: () => number = Math.random,
+): string {
+  const t1 = p1Theme && p1Theme !== DEFAULT_ARENA_THEME_ID ? p1Theme : null;
+  const t2 = p2Theme && p2Theme !== DEFAULT_ARENA_THEME_ID ? p2Theme : null;
+  if (t1 && t2) {
+    return rng() < 0.5 ? t1 : t2;
+  }
+  return t1 ?? t2 ?? DEFAULT_ARENA_THEME_ID;
+}
+
+export const ROPE_PENALTY_TURN_DURATION_MS = 10_000;
+export const ROPE_PENALTY_TIMEOUT_THRESHOLD = 2;
+export const AFK_FORFEIT_TIMEOUT_THRESHOLD = 4;
+
+/**
+ * پاک‌سازی کامل BattleState پیش از ارسال به کلاینت:
+ * خنثی‌سازی `rngSeed` تا هیچ کاربری نتواند کریتیکال یا استان/انجماد بعدی PRNG را پیش‌بینی کند.
+ */
+export function sanitizeBattleStateForClient(state: BattleState): BattleState {
+  return {
+    ...state,
+    rngSeed: 0,
+  };
+}
+
 export interface MatchRecord {
   matchId: string;
   mode: MatchMode;
   pveStage?: number;
+  arenaThemeId: string;
   state: BattleState;
   turnDeadline: number;
   isBotMatch: boolean;
   botSide?: PlayerSide;
+  /** صرفاً داخلی سرور — هرگز به کلاینت ارسال نشود */
+  botDifficulty?: BotDifficulty;
   playerSockets: Partial<Record<PlayerSide, string>>;
   participants: Record<PlayerSide, MatchParticipantMeta>;
   stats: Record<PlayerSide, MatchSideStats>;
+  consecutiveTimeouts: Record<PlayerSide, number>;
+  actedInCurrentTurn: boolean;
+  endedByForfeit?: boolean;
+  endReason?: MatchEndReason;
+  abandonedSide?: PlayerSide;
   rewardProcessed: boolean;
   createdAt: number;
 }
@@ -52,6 +100,8 @@ export interface IMatchStore {
   set(match: MatchRecord): void;
   delete(matchId: string): void;
   findBySocketId(socketId: string): MatchRecord | undefined;
+  countActive(): number;
+  getAllActive?(): MatchRecord[];
 }
 
 export class InMemoryMatchStore implements IMatchStore {
@@ -77,6 +127,22 @@ export class InMemoryMatchStore implements IMatchStore {
     }
     return undefined;
   }
+
+  public countActive(): number {
+    let active = 0;
+    for (const match of this.matches.values()) {
+      if (!match.state.winner) active += 1;
+    }
+    return active;
+  }
+
+  public getAllActive(): MatchRecord[] {
+    const list: MatchRecord[] = [];
+    for (const match of this.matches.values()) {
+      if (!match.state.winner) list.push(match);
+    }
+    return list;
+  }
 }
 
 export interface MatchManagerCallbacks {
@@ -86,6 +152,7 @@ export interface MatchManagerCallbacks {
 
 interface MatchRuntime {
   turnTimer?: NodeJS.Timeout;
+  autoEndTurnTimer?: NodeJS.Timeout;
   disconnectTimers: Partial<Record<PlayerSide, NodeJS.Timeout>>;
   botRunId: number;
   botAbort?: AbortController;
@@ -138,11 +205,15 @@ export class MatchManager {
     playerTeamInput?: TeamMemberSelection[],
     botTeamInput?: TeamMemberSelection[],
     options?: {
-      mode?: 'bot' | 'practice' | 'pve';
+      mode?: 'bot' | 'practice' | 'pve' | 'tournament';
       pveStage?: number;
       playerMeta?: Partial<MatchParticipantMeta>;
       botName?: string;
       botTrophies?: number;
+      botDifficulty?: BotDifficulty;
+      botAvatarHeroId?: string | null;
+      botFrameId?: string;
+      botBannerId?: string;
     },
   ): { match: MatchRecord; initialEvents: CombatEvent[] } {
     const existingBySocket = this.store.findBySocketId(socketId);
@@ -155,18 +226,28 @@ export class MatchManager {
     }
 
     const mode: MatchMode = options?.mode ?? 'practice';
-    const playerTeam = this.normalizeTeam(playerTeamInput, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']);
+    const rawPlayerTeam = this.normalizeTeam(playerTeamInput, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']);
+    const playerTeam =
+      mode === 'tournament'
+        ? rawPlayerTeam.map((m) => ({ characterId: m.characterId, level: TOURNAMENT_STANDARD_LEVEL }))
+        : rawPlayerTeam;
     const botClampMode = mode === 'practice' || mode === 'pve' ? 'matched_bot' : 'player';
-    const botTeam =
+    const rawBotTeam =
       mode === 'practice' && !botTeamInput
-        ? this.buildPracticeBotTeam(playerTeam, ['chung_myung', 'arthur_leywin', 'bai_xiaochun'])
+        ? this.buildPracticeBotTeam(playerTeam, ['jin_muwon', 'arthur_leywin', 'jin_taekyung'])
         : this.normalizeTeam(
             botTeamInput,
-            ['chung_myung', 'arthur_leywin', 'bai_xiaochun'],
+            ['jin_muwon', 'arthur_leywin', 'jin_taekyung'],
             botClampMode,
           );
+    const botTeam =
+      mode === 'tournament'
+        ? rawBotTeam.map((m) => ({ characterId: m.characterId, level: TOURNAMENT_STANDARD_LEVEL }))
+        : rawBotTeam;
 
-    const matchId = `${mode === 'pve' ? 'pve' : 'match'}_${randomUUID().slice(0, 8)}`;
+    const matchIdPrefix =
+      mode === 'pve' ? 'pve' : mode === 'tournament' ? 'tourn' : 'match';
+    const matchId = `${matchIdPrefix}_${randomUUID().slice(0, 8)}`;
     const { state, events } = this.engine.createMatch(
       matchId,
       { userId, team: playerTeam },
@@ -174,14 +255,20 @@ export class MatchManager {
     );
 
     const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const botDifficulty: BotDifficulty =
+      options?.botDifficulty ??
+      (mode === 'practice' ? 'intermediate' : mode === 'tournament' ? 'skilled' : 'skilled');
+
     const match: MatchRecord = {
       matchId,
       mode,
       pveStage: mode === 'pve' ? options?.pveStage : undefined,
+      arenaThemeId: resolveSharedArenaTheme(options?.playerMeta?.arenaThemeId, null),
       state,
       turnDeadline,
       isBotMatch: true,
       botSide: 'p2',
+      botDifficulty,
       playerSockets: { p1: socketId },
       participants: {
         p1: {
@@ -189,17 +276,29 @@ export class MatchManager {
           userId,
           username: options?.playerMeta?.username ?? 'قهرمان آرنا',
           trophies: options?.playerMeta?.trophies ?? 0,
+          avatarHeroId: options?.playerMeta?.avatarHeroId ?? null,
+          frameId: options?.playerMeta?.frameId,
+          collectorAvatarId: options?.playerMeta?.collectorAvatarId ?? null,
+          bannerId: options?.playerMeta?.bannerId,
+          titleId: options?.playerMeta?.titleId,
+          finisherVfxId: options?.playerMeta?.finisherVfxId,
+          arenaThemeId: options?.playerMeta?.arenaThemeId,
         },
         p2: {
           userId: BOT_USER_ID,
           username: options?.botName ?? 'ربات تمرینی آرنا',
           trophies: options?.botTrophies ?? 0,
+          avatarHeroId: options?.botAvatarHeroId ?? botTeam[0]?.characterId ?? null,
+          frameId: options?.botFrameId,
+          bannerId: options?.botBannerId,
         },
       },
       stats: {
         p1: { ultimatesCast: 0, damageDealt: 0 },
         p2: { ultimatesCast: 0, damageDealt: 0 },
       },
+      consecutiveTimeouts: { p1: 0, p2: 0 },
+      actedInCurrentTurn: false,
       rewardProcessed: false,
       createdAt: Date.now(),
     };
@@ -244,6 +343,7 @@ export class MatchManager {
     const match: MatchRecord = {
       matchId,
       mode: 'pvp',
+      arenaThemeId: resolveSharedArenaTheme(p1.meta.arenaThemeId, p2.meta.arenaThemeId),
       state,
       turnDeadline,
       isBotMatch: false,
@@ -253,6 +353,132 @@ export class MatchManager {
         p1: { ultimatesCast: 0, damageDealt: 0 },
         p2: { ultimatesCast: 0, damageDealt: 0 },
       },
+      consecutiveTimeouts: { p1: 0, p2: 0 },
+      actedInCurrentTurn: false,
+      rewardProcessed: false,
+      createdAt: Date.now(),
+    };
+
+    this.store.set(match);
+    this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
+    this.registerUserMappings(match);
+    this.scheduleTurnTimer(matchId);
+
+    return { match, initialEvents: events };
+  }
+
+  /** ساخت نبرد دوستانه با لول برابر (Tournament Standard — لول ۵) و بدون کاپ/پاداش */
+  public createFriendlyMatch(
+    p1: { socketId: string; meta: MatchParticipantMeta; team: TeamMemberSelection[] },
+    p2: { socketId: string; meta: MatchParticipantMeta; team: TeamMemberSelection[] },
+  ): { match: MatchRecord; initialEvents: CombatEvent[] } {
+    for (const sid of [p1.socketId, p2.socketId]) {
+      const existing = this.store.findBySocketId(sid);
+      if (existing) this.cleanupMatch(existing.matchId);
+    }
+    for (const uid of [p1.meta.userId, p2.meta.userId]) {
+      const existingId = this.userMatchMap.get(uid);
+      if (existingId) this.cleanupMatch(existingId);
+    }
+
+    const p1Team = this.normalizeTeam(p1.team, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']).map(
+      (member) => ({
+        characterId: member.characterId,
+        level: FRIENDLY_DUEL_TOURNAMENT_LEVEL,
+      }),
+    );
+    const p2Team = this.normalizeTeam(p2.team, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']).map(
+      (member) => ({
+        characterId: member.characterId,
+        level: FRIENDLY_DUEL_TOURNAMENT_LEVEL,
+      }),
+    );
+
+    const matchId = `friendly_${randomUUID().slice(0, 8)}`;
+    const { state, events } = this.engine.createMatch(
+      matchId,
+      { userId: p1.meta.userId, team: p1Team },
+      { userId: p2.meta.userId, team: p2Team },
+    );
+
+    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const match: MatchRecord = {
+      matchId,
+      mode: 'friendly',
+      arenaThemeId: resolveSharedArenaTheme(p1.meta.arenaThemeId, p2.meta.arenaThemeId),
+      state,
+      turnDeadline,
+      isBotMatch: false,
+      playerSockets: { p1: p1.socketId, p2: p2.socketId },
+      participants: { p1: p1.meta, p2: p2.meta },
+      stats: {
+        p1: { ultimatesCast: 0, damageDealt: 0 },
+        p2: { ultimatesCast: 0, damageDealt: 0 },
+      },
+      consecutiveTimeouts: { p1: 0, p2: 0 },
+      actedInCurrentTurn: false,
+      rewardProcessed: false,
+      createdAt: Date.now(),
+    };
+
+    this.store.set(match);
+    this.runtimes.set(matchId, { disconnectTimers: {}, botRunId: 0 });
+    this.registerUserMappings(match);
+    this.scheduleTurnTimer(matchId);
+
+    return { match, initialEvents: events };
+  }
+
+  /** ساخت نبرد تورنمنت هفتگی بین دو بازیکن با لول برابر ۵ */
+  public createTournamentMatch(
+    p1: { socketId: string; meta: MatchParticipantMeta; team: TeamMemberSelection[] },
+    p2: { socketId: string; meta: MatchParticipantMeta; team: TeamMemberSelection[] },
+  ): { match: MatchRecord; initialEvents: CombatEvent[] } {
+    for (const sid of [p1.socketId, p2.socketId]) {
+      const existing = this.store.findBySocketId(sid);
+      if (existing) this.cleanupMatch(existing.matchId);
+    }
+    for (const uid of [p1.meta.userId, p2.meta.userId]) {
+      const existingId = this.userMatchMap.get(uid);
+      if (existingId) this.cleanupMatch(existingId);
+    }
+
+    const p1Team = this.normalizeTeam(p1.team, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']).map(
+      (member) => ({
+        characterId: member.characterId,
+        level: TOURNAMENT_STANDARD_LEVEL,
+      }),
+    );
+    const p2Team = this.normalizeTeam(p2.team, ['han_yoojin', 'jin_taekyung', 'ryu_hanbin']).map(
+      (member) => ({
+        characterId: member.characterId,
+        level: TOURNAMENT_STANDARD_LEVEL,
+      }),
+    );
+
+    const matchId = `tourn_${randomUUID().slice(0, 8)}`;
+    const { state, events } = this.engine.createMatch(
+      matchId,
+      { userId: p1.meta.userId, team: p1Team },
+      { userId: p2.meta.userId, team: p2Team },
+    );
+
+    const turnDeadline = Date.now() + TURN_DURATION_MS;
+    const match: MatchRecord = {
+      matchId,
+      mode: 'tournament',
+      arenaThemeId: resolveSharedArenaTheme(p1.meta.arenaThemeId, p2.meta.arenaThemeId),
+      state,
+      turnDeadline,
+      isBotMatch: false,
+      playerSockets: { p1: p1.socketId, p2: p2.socketId },
+      participants: { p1: p1.meta, p2: p2.meta },
+      stats: {
+        p1: { ultimatesCast: 0, damageDealt: 0 },
+        p2: { ultimatesCast: 0, damageDealt: 0 },
+      },
+      consecutiveTimeouts: { p1: 0, p2: 0 },
+      actedInCurrentTurn: false,
       rewardProcessed: false,
       createdAt: Date.now(),
     };
@@ -267,6 +493,11 @@ export class MatchManager {
 
   public getMatch(matchId: string): MatchRecord | undefined {
     return this.store.get(matchId);
+  }
+
+  /** تعداد نبردهای فعال در حال اجرا */
+  public getActiveMatchCount(): number {
+    return this.store.countActive();
   }
 
   /** دریافت مسابقه فعال کاربر بر اساس userId (برای بازیابی اتصال) */
@@ -317,6 +548,11 @@ export class MatchManager {
     return { match, side };
   }
 
+  /** بررسی اینکه آیا بازیکن در نوبت هنوز حرکت قانونی دارد یا خیر (منبع واحد سمت سرور) */
+  public hasAnyExecutableAction(matchState: BattleState, playerSide: PlayerSide): boolean {
+    return this.engine.hasAnyExecutableAction(matchState, playerSide);
+  }
+
   public handlePlayerAction(
     matchId: string,
     side: PlayerSide,
@@ -328,11 +564,23 @@ export class MatchManager {
     const result = this.engine.executeAction(match.state, { ...action, side });
     if (!result.ok) return result;
 
+    // ریست شمارنده تایم‌اوت هنگام اکشن دستی بازیکن
+    match.consecutiveTimeouts[side] = 0;
+    match.actedInCurrentTurn = true;
+
     this.accumulateMatchStats(match, result.events);
     this.callbacks.onEvents(matchId, result.events, match.state, match.turnDeadline);
 
     if (match.state.winner) {
+      match.endReason = 'normal';
+      match.abandonedSide = undefined;
       this.finalizeMatch(match);
+    } else if (!match.isBotMatch || side !== match.botSide) {
+      if (this.hasAnyExecutableAction(match.state, side)) {
+        this.clearAutoEndTurnTimer(matchId);
+      } else {
+        this.scheduleAutoEndTurn(matchId, side);
+      }
     }
 
     return result;
@@ -341,6 +589,7 @@ export class MatchManager {
   public handleEndTurn(
     matchId: string,
     requestingSide?: PlayerSide,
+    options?: { isTimeout?: boolean },
   ): { ok: boolean; error?: string; events: CombatEvent[] } {
     const match = this.store.get(matchId);
     if (!match) return { ok: false, error: 'MATCH_NOT_FOUND', events: [] };
@@ -351,17 +600,51 @@ export class MatchManager {
 
     this.stopTimers(matchId);
 
+    const endingSide = match.state.activeSide;
+    const isBotTurn = Boolean(match.isBotMatch && endingSide === match.botSide);
+    if (options?.isTimeout) {
+      if (!isBotTurn && !match.actedInCurrentTurn) {
+        match.consecutiveTimeouts[endingSide] =
+          (match.consecutiveTimeouts[endingSide] ?? 0) + 1;
+        if (match.consecutiveTimeouts[endingSide] >= AFK_FORFEIT_TIMEOUT_THRESHOLD) {
+          const winnerSide: PlayerSide = endingSide === 'p1' ? 'p2' : 'p1';
+          match.state.winner = winnerSide;
+          match.endedByForfeit = true;
+          match.endReason = 'afk_timeout';
+          match.abandonedSide = endingSide;
+          this.store.set(match);
+          const endEvents: CombatEvent[] = [{ type: 'MATCH_END', winner: winnerSide }];
+          this.callbacks.onEvents(matchId, endEvents, match.state, match.turnDeadline);
+          this.finalizeMatch(match);
+          return { ok: true, events: endEvents };
+        }
+      }
+    } else if (!isBotTurn) {
+      match.consecutiveTimeouts[endingSide] = 0;
+    }
+
     const events = this.engine.endTurn(match.state);
+    match.actedInCurrentTurn = false;
     this.accumulateMatchStats(match, events);
-    match.turnDeadline = Date.now() + TURN_DURATION_MS;
+
+    const nextSide = match.state.activeSide;
+    const nextIsBot = Boolean(match.isBotMatch && nextSide === match.botSide);
+    const nextTurnDurationMs =
+      !nextIsBot && (match.consecutiveTimeouts[nextSide] ?? 0) >= ROPE_PENALTY_TIMEOUT_THRESHOLD
+        ? ROPE_PENALTY_TURN_DURATION_MS
+        : TURN_DURATION_MS;
+
+    match.turnDeadline = Date.now() + nextTurnDurationMs;
     this.store.set(match);
 
     this.callbacks.onEvents(matchId, events, match.state, match.turnDeadline);
 
     if (match.state.winner) {
+      match.endReason = 'normal';
+      match.abandonedSide = undefined;
       this.finalizeMatch(match);
     } else {
-      this.scheduleTurnTimer(matchId);
+      this.scheduleTurnTimer(matchId, nextTurnDurationMs);
       if (match.isBotMatch && match.state.activeSide === match.botSide) {
         this.triggerBotTurn(matchId);
       }
@@ -380,15 +663,19 @@ export class MatchManager {
       return { left: false };
     }
 
-    if (match.isBotMatch) {
+    if (match.isBotMatch && (match.mode === 'practice' || match.mode === 'pve')) {
       this.cleanupMatch(match.matchId);
       return { left: true, match };
     }
 
-    // در PvP خروج عمدی (کلیک روی دکمه خروج) باعث واگذاری فوری مسابقه می‌شود
+    // خروج عمدی (کلیک روی دکمه خروج) باعث واگذاری فوری مسابقه می‌شود
     if (!match.state.winner) {
-      const winnerSide: PlayerSide = match.playerSockets.p1 === socketId ? 'p2' : 'p1';
+      const leavingSide: PlayerSide = match.playerSockets.p1 === socketId ? 'p1' : 'p2';
+      const winnerSide: PlayerSide = leavingSide === 'p1' ? 'p2' : 'p1';
       match.state.winner = winnerSide;
+      match.endedByForfeit = true;
+      match.endReason = 'forfeit';
+      match.abandonedSide = leavingSide;
       this.callbacks.onEvents(
         match.matchId,
         [{ type: 'MATCH_END', winner: winnerSide }],
@@ -437,13 +724,16 @@ export class MatchManager {
       // اگر بازیکن در مهلت مقرر دوباره متصل نشده باشد
       if (current.playerSockets[side]) return;
 
-      if (current.isBotMatch) {
+      if (current.isBotMatch && (current.mode === 'practice' || current.mode === 'pve')) {
         this.cleanupMatch(current.matchId);
         return;
       }
 
       const winnerSide: PlayerSide = side === 'p1' ? 'p2' : 'p1';
       current.state.winner = winnerSide;
+      current.endedByForfeit = true;
+      current.endReason = 'disconnect_timeout';
+      current.abandonedSide = side;
       this.callbacks.onEvents(
         current.matchId,
         [{ type: 'MATCH_END', winner: winnerSide }],
@@ -452,6 +742,59 @@ export class MatchManager {
       );
       this.finalizeMatch(current);
     }, this.reconnectGraceMs);
+  }
+
+  public getLiveMatchesSnapshot(): Array<{
+    matchId: string;
+    mode: string;
+    turn: number;
+    startedAt: string;
+    elapsedSec: number;
+    p1: { dbUserId?: string; username: string; trophies: number };
+    p2: { dbUserId?: string; username: string; trophies: number; isBot: boolean };
+  }> {
+    const now = Date.now();
+    const list = this.store.getAllActive?.() ?? [];
+    return list
+      .map((m) => ({
+        matchId: m.matchId,
+        mode: m.mode,
+        turn: m.state.turn,
+        startedAt: new Date(m.createdAt).toISOString(),
+        elapsedSec: Math.max(0, Math.floor((now - m.createdAt) / 1000)),
+        p1: {
+          dbUserId: m.participants.p1.dbUserId,
+          username: m.participants.p1.username,
+          trophies: m.participants.p1.trophies,
+        },
+        p2: {
+          dbUserId: m.participants.p2.dbUserId,
+          username: m.participants.p2.username,
+          trophies: m.participants.p2.trophies,
+          isBot: m.isBotMatch,
+        },
+      }))
+      .sort((a, b) => b.elapsedSec - a.elapsedSec);
+  }
+
+  public forceEndMatchByAdmin(matchId: string): {
+    matchId: string;
+    p1DbUserId?: string;
+    p2DbUserId?: string;
+    p1SocketId?: string;
+    p2SocketId?: string;
+  } | null {
+    const match = this.store.get(matchId);
+    if (!match) return null;
+    const info = {
+      matchId: match.matchId,
+      p1DbUserId: match.participants.p1.dbUserId,
+      p2DbUserId: match.participants.p2.dbUserId,
+      p1SocketId: match.playerSockets.p1,
+      p2SocketId: match.playerSockets.p2,
+    };
+    this.cleanupMatch(matchId);
+    return info;
   }
 
   public cleanupMatch(matchId: string): void {
@@ -516,7 +859,7 @@ export class MatchManager {
     }
   }
 
-  private scheduleTurnTimer(matchId: string): void {
+  private scheduleTurnTimer(matchId: string, durationMs = TURN_DURATION_MS): void {
     const runtime = this.runtimes.get(matchId);
     if (!runtime) return;
 
@@ -527,8 +870,8 @@ export class MatchManager {
     runtime.turnTimer = setTimeout(() => {
       const match = this.store.get(matchId);
       if (!match || match.state.winner) return;
-      this.handleEndTurn(matchId);
-    }, TURN_DURATION_MS);
+      this.handleEndTurn(matchId, undefined, { isTimeout: true });
+    }, durationMs);
   }
 
   private triggerBotTurn(matchId: string): void {
@@ -547,6 +890,7 @@ export class MatchManager {
 
     void this.botAI.runTurn({
       botSide,
+      difficulty: match.botDifficulty ?? 'skilled',
       signal: botAbort.signal,
       getState: () => this.store.get(matchId)?.state,
       isCancelled: () => {
@@ -569,6 +913,30 @@ export class MatchManager {
     });
   }
 
+  private scheduleAutoEndTurn(matchId: string, side: PlayerSide): void {
+    const runtime = this.runtimes.get(matchId);
+    if (!runtime) return;
+
+    this.clearAutoEndTurnTimer(matchId);
+    runtime.autoEndTurnTimer = setTimeout(() => {
+      const rt = this.runtimes.get(matchId);
+      if (rt) rt.autoEndTurnTimer = undefined;
+
+      const current = this.store.get(matchId);
+      if (!current || current.state.winner || current.state.activeSide !== side) return;
+      if (this.hasAnyExecutableAction(current.state, side)) return;
+
+      this.handleEndTurn(matchId, side);
+    }, AUTO_END_TURN_DELAY_MS);
+  }
+
+  private clearAutoEndTurnTimer(matchId: string): void {
+    const runtime = this.runtimes.get(matchId);
+    if (!runtime?.autoEndTurnTimer) return;
+    clearTimeout(runtime.autoEndTurnTimer);
+    runtime.autoEndTurnTimer = undefined;
+  }
+
   private stopTimers(matchId: string): void {
     const runtime = this.runtimes.get(matchId);
     if (!runtime) return;
@@ -576,6 +944,7 @@ export class MatchManager {
       clearTimeout(runtime.turnTimer);
       runtime.turnTimer = undefined;
     }
+    this.clearAutoEndTurnTimer(matchId);
     if (runtime.botAbort) {
       runtime.botAbort.abort();
       runtime.botAbort = undefined;

@@ -182,11 +182,47 @@ export class LeagueService {
       this.prisma.user.findMany({
         orderBy: [{ trophies: 'desc' }, { updatedAt: 'asc' }],
         take: safeLimit,
-        select: { id: true, username: true, trophies: true, equippedFrameId: true },
+        select: {
+          id: true,
+          username: true,
+          trophies: true,
+          equippedFrameId: true,
+          collectorAvatarId: true,
+          clanMembership: {
+            select: {
+              clan: {
+                select: {
+                  id: true,
+                  name: true,
+                  tag: true,
+                  badgeId: true,
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, username: true, trophies: true, equippedFrameId: true },
+        select: {
+          id: true,
+          username: true,
+          trophies: true,
+          equippedFrameId: true,
+          collectorAvatarId: true,
+          clanMembership: {
+            select: {
+              clan: {
+                select: {
+                  id: true,
+                  name: true,
+                  tag: true,
+                  badgeId: true,
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.user.count(),
     ]);
@@ -200,6 +236,11 @@ export class LeagueService {
       trophies: u.trophies,
       league: getLeagueForTrophies(u.trophies),
       equippedFrameId: u.equippedFrameId,
+      collectorAvatarId: u.collectorAvatarId ?? null,
+      clanId: u.clanMembership?.clan.id ?? null,
+      clanName: u.clanMembership?.clan.name ?? null,
+      clanTag: u.clanMembership?.clan.tag ?? null,
+      clanBadgeId: u.clanMembership?.clan.badgeId ?? null,
       isCurrentUser: u.id === currentUser.id,
     }));
 
@@ -218,6 +259,11 @@ export class LeagueService {
         trophies: currentUser.trophies,
         league: getLeagueForTrophies(currentUser.trophies),
         equippedFrameId: currentUser.equippedFrameId,
+        collectorAvatarId: currentUser.collectorAvatarId ?? null,
+        clanId: currentUser.clanMembership?.clan.id ?? null,
+        clanName: currentUser.clanMembership?.clan.name ?? null,
+        clanTag: currentUser.clanMembership?.clan.tag ?? null,
+        clanBadgeId: currentUser.clanMembership?.clan.badgeId ?? null,
         isCurrentUser: true,
       };
     }

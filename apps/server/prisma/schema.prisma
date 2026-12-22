@@ -10,21 +10,51 @@ datasource db {
 model User {
   id                 String   @id @default(cuid())
   externalId         String   @unique
+  playerTag          String   @unique
   username           String
+  bio                String?
+  avatarHeroId       String?
+  collectorAvatarId  String?
+  showcaseHeroId     String?
+  showcaseAuraId     String   @default("aura_default")
+  profileSkinId      String   @default("skin_default")
+  equippedBadges     Json     @default("[]")
   trophies           Int      @default(0)
+  peakTrophies       Int      @default(0)
+  bestWinStreak      Int      @default(0)
+  currentWinStreak   Int      @default(0)
+  highestPveStage    Int      @default(0)
+  tournamentBestWins Int      @default(0)
+  tournamentChampionships Int @default(0)
   gold               Int      @default(500)
   crystals           Int      @default(100)
   chestCycleIndex     Int      @default(0)
   totalMatchesPlayed     Int       @default(0)
   pveMaxStageUnlocked    Int       @default(1)
+  claimedPveStages       Json      @default("[]")
   claimedLeagueIds       Json      @default("[]")
   equippedFrameId        String    @default("frame_default")
   equippedStickerIds     Json      @default("[\"arise\",\"smile\",\"taunt\",\"shock\",\"respect\",\"gg\"]")
+  bannerId               String    @default("banner_default")
+  titleId                String    @default("title_rookie")
+  chatStyleId            String    @default("chat_default")
+  finisherVfxId          String    @default("vfx_default")
+  arenaThemeId           String    @default("theme_default")
   dailyOfferSeed         String?
   claimedDailyOfferSlots Json      @default("[]")
   adViewsToday           Int       @default(0)
   adLastResetDate        String?
   lastAdWatchedAt        DateTime?
+  pvpGoldWinsToday       Int       @default(0)
+  pvpGoldLastResetDate   String?
+  clanDonationsToday     Int       @default(0)
+  clanDonationResetDate  String?
+  lastCardRequestAt      DateTime?
+  isAdmin                Boolean   @default(false)
+  isBanned               Boolean   @default(false)
+  banReason              String?
+  chatMutedUntil         DateTime?
+  shadowMutedUntil       DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
@@ -35,16 +65,249 @@ model User {
   dailyQuests        DailyQuest[]
   seasonPassProgress SeasonPassProgress[]
   cosmetics          UserCosmetic[]
+  clanMembership     ClanMember?
+  clanMessages       ClanMessage[]
+  sentClanInvites        ClanInvite[] @relation("ClanInviteSender")
+  receivedClanInvites    ClanInvite[] @relation("ClanInviteReceiver")
+  sentFriendRequests     Friendship[] @relation("FriendRequester")
+  receivedFriendRequests Friendship[] @relation("FriendAddressee")
+  sentDirectMessages     DirectMessage[] @relation("DirectMessageSender")
+  receivedDirectMessages DirectMessage[] @relation("DirectMessageReceiver")
+  tournamentEntries      TournamentEntry[]
+  adminAuditLogs         AdminAuditLog[]
+  giftClaims             UserGiftClaim[]
   matchesAsP1        MatchLog[]           @relation("MatchPlayer1")
   matchesAsP2        MatchLog[]           @relation("MatchPlayer2")
 
   @@index([trophies])
 }
 
+model Clan {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  tag           String   @unique
+  description   String   @default("")
+  badgeId       String   @default("badge_shadow")
+  minTrophies   Int      @default(0)
+  isOpen        Boolean  @default(true)
+  totalTrophies    Int       @default(0)
+  maxMembers       Int       @default(30)
+  pinnedMessage    String?
+  pinnedByUsername String?
+  lastRecruitAt    DateTime?
+  createdAt        DateTime  @default(now())
+
+  members  ClanMember[]
+  messages ClanMessage[]
+  invites  ClanInvite[]
+
+  @@index([totalTrophies])
+  @@index([isOpen, minTrophies])
+}
+
+model ClanMember {
+  id                String   @id @default(cuid())
+  clanId            String
+  userId            String   @unique
+  role              String   @default("MEMBER") // LEADER | CO_LEADER | MEMBER
+  donationsThisWeek Int      @default(0)
+  joinedAt          DateTime @default(now())
+
+  clan Clan @relation(fields: [clanId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clanId])
+}
+
+model ClanMessage {
+  id              String   @id @default(cuid())
+  clanId          String
+  userId          String?
+  type                  String // CHAT | SYSTEM | DONATION_REQUEST | FRIENDLY_CHALLENGE
+  content               String
+  cardId                String?
+  requestedAmount       Int?
+  donatedAmount         Int      @default(0)
+  donorIds              Json     @default("[]")
+  challengeStatus       String? // OPEN | IN_PROGRESS | COMPLETED | CANCELLED
+  challengeOpponentName String?
+  challengeWinnerName   String?
+  challengeMatchId      String?
+  createdAt             DateTime @default(now())
+
+  clan Clan  @relation(fields: [clanId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([clanId, createdAt])
+}
+
+model ClanInvite {
+  id        String   @id @default(cuid())
+  clanId    String
+  inviterId String
+  inviteeId String
+  status    String   @default("PENDING") // PENDING | ACCEPTED | DECLINED
+  createdAt DateTime @default(now())
+
+  clan    Clan @relation(fields: [clanId], references: [id], onDelete: Cascade)
+  inviter User @relation("ClanInviteSender", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee User @relation("ClanInviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([clanId, inviteeId])
+  @@index([inviteeId, status])
+  @@index([clanId])
+}
+
+model Friendship {
+  id          String   @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      String   @default("PENDING") // PENDING | ACCEPTED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([requesterId])
+  @@index([addresseeId])
+}
+
+model Tournament {
+  id                 String   @id @default(cuid())
+  code               String   @unique
+  title              String
+  description        String
+  status             String   @default("ACTIVE") // ACTIVE | ENDED
+  startsAt           DateTime
+  endsAt             DateTime
+  maxWins            Int      @default(6)
+  maxLosses          Int      @default(3)
+  reentryCrystalCost Int      @default(20)
+  createdAt          DateTime @default(now())
+
+  entries TournamentEntry[]
+
+  @@index([status, endsAt])
+}
+
+model TournamentEntry {
+  id                String   @id @default(cuid())
+  tournamentId      String
+  userId            String
+  currentWins       Int      @default(0)
+  currentLosses     Int      @default(0)
+  bestWins          Int      @default(0)
+  status            String   @default("IDLE") // IDLE | ACTIVE | ELIMINATED | COMPLETED
+  attempts          Int      @default(0)
+  claimedMilestones Json     @default("[]")
+  updatedAt         DateTime @updatedAt
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId, bestWins])
+  @@index([userId])
+}
+
 model SystemConfig {
-  key       String   @id
-  value     Json
-  updatedAt DateTime @updatedAt
+  id                 String   @id @default("default")
+  adsEnabled         Boolean  @default(true)
+  adDailyCap         Int      @default(3)
+  adCooldownSec      Int      @default(600)
+  adGoldReward       Int      @default(80)
+  maintenanceMode        Boolean   @default(false)
+  maintenanceMessage     String    @default("سرور در حال به‌روزرسانی است. لطفاً دقایقی دیگر تلاش کنید.")
+  maintenanceScheduledAt DateTime?
+  battlePassXpMultiplier Float     @default(1)
+  pvpWinGoldMultiplier   Float     @default(1)
+  globalAnnouncement     String?
+  customBlockedWords Json     @default("[]")
+  customAllowedWords Json     @default("[]")
+  updatedAt          DateTime @updatedAt
+}
+
+model DirectMessage {
+  id         String    @id @default(cuid())
+  pairKey    String
+  senderId   String
+  receiverId String
+  type       String    @default("TEXT") // TEXT | STICKER
+  content    String
+  stickerId  String?
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  sender   User @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("DirectMessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([pairKey, createdAt])
+  @@index([receiverId, readAt])
+}
+
+model ChatReport {
+  id                String    @id @default(cuid())
+  channel           String    // GLOBAL | CLAN | DM
+  roomId            String?
+  messageId         String
+  messageContent    String
+  contextMessages   Json      @default("[]")
+  reporterUserId    String
+  reportedUserId    String
+  reason            String
+  status            String    @default("PENDING") // PENDING | RESOLVED | DISMISSED
+  resolvedByAdminId String?
+  resolutionAction  String?
+  resolvedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([reportedUserId])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminUserId String
+  action      String
+  targetId    String?
+  details     Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  adminUser User @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([createdAt])
+}
+
+model GlobalGift {
+  id               String          @id @default(cuid())
+  title            String
+  message          String
+  gold             Int             @default(0)
+  crystals         Int             @default(0)
+  targetScope      String          @default("ALL") // ALL | ACTIVE_24H | ACTIVE_7D
+  createdByAdminId String
+  expiresAt        DateTime
+  createdAt        DateTime        @default(now())
+
+  claims UserGiftClaim[]
+
+  @@index([expiresAt])
+}
+
+model UserGiftClaim {
+  id        String   @id @default(cuid())
+  giftId    String
+  userId    String
+  claimedAt DateTime @default(now())
+
+  gift GlobalGift @relation(fields: [giftId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([giftId, userId])
+  @@index([userId])
 }
 
 model UserCosmetic {

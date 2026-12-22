@@ -154,7 +154,7 @@ export function DevAudioTester({ onClose }: DevAudioTesterProps) {
           <div>
             <h1 className="text-sm font-black text-amber-300">تست سریع افکت‌های صوتی (DEV)</h1>
             <p className="text-[10px] text-neutral-400">
-              مسیر: <code className="text-violet-300" dir="ltr">/assets/audio/sfx/*.mp3</code> — ۱۳ فایل فعال
+              مسیر: <code className="text-violet-300" dir="ltr">/assets/audio/sfx/*.aud</code> — ۱۳ فایل فعال
             </p>
           </div>
         </div>
@@ -226,7 +226,7 @@ export function DevAudioTester({ onClose }: DevAudioTesterProps) {
                     />
                   </div>
                   <div className="text-[10px] font-mono text-violet-300 truncate" dir="ltr">
-                    {item.name}.mp3
+                    {item.name}.aud
                   </div>
                   <div className="text-[10px] text-neutral-400 truncate">{item.descFa}</div>
                   <div className="text-[9px] text-neutral-500 tabular-nums" dir="ltr">

@@ -45,7 +45,7 @@ export function PveTowerModal({
       <div
         key={stageDef.stage}
         className={[
-          'relative flex flex-col justify-between border-2 p-2.5 transition-all overflow-hidden',
+          'relative flex flex-col justify-between border-2 p-2.5 transition-transform overflow-hidden',
           isLocked
             ? 'bg-neutral-950/85 border-white/15 opacity-62'
             : isBoss
@@ -199,7 +199,7 @@ export function PveTowerModal({
 
   return (
     <div
-      className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <GamePanel

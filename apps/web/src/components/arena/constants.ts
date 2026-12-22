@@ -1,12 +1,12 @@
 import type { EmoteId, FactionId, RarityId, StatusId } from '@manhwa-arena/shared';
 
 export const EMOTE_ITEMS: Array<{ id: EmoteId; icon: string; labelFa: string }> = [
-  { id: 'arise', icon: 'arise', labelFa: 'برخیز!' },
-  { id: 'smile', icon: 'smile', labelFa: 'طبق نقشه پیش رفت' },
-  { id: 'taunt', icon: 'taunt', labelFa: 'شانس آوردی!' },
-  { id: 'shock', icon: 'shock', labelFa: 'عجب حرکتی!' },
-  { id: 'respect', icon: 'respect', labelFa: 'وقت تمام شد' },
-  { id: 'gg', icon: 'gg', labelFa: 'خسته نباشی' },
+  { id: 'arise', icon: 'arise', labelFa: 'پوزخند پیروزی' },
+  { id: 'shock', icon: 'shock', labelFa: 'شوک و تعجب!' },
+  { id: 'gg', icon: 'gg', labelFa: 'نبرد عالی / GG' },
+  { id: 'smile', icon: 'smile', labelFa: 'عرق سرد...' },
+  { id: 'taunt', icon: 'taunt', labelFa: 'خشم نبرد!' },
+  { id: 'respect', icon: 'respect', labelFa: 'احترام موریم' },
 ];
 
 export interface FactionVisual {

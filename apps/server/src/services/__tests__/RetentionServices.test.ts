@@ -294,10 +294,14 @@ describe('League system & LeagueService', () => {
 });
 
 describe('Daily quests & QuestService', () => {
-  it('picks 3 unique balanced daily quests and computes end of UTC day', () => {
+  it('picks 3 unique balanced daily quests totaling 240..300 gold and computes end of UTC day', () => {
     const picked = pickDailyQuests(3);
     expect(picked).toHaveLength(3);
     expect(new Set(picked.map((q) => q.questType)).size).toBe(3);
+
+    const totalGold = picked.reduce((sum, q) => sum + q.rewardGold, 0);
+    expect(totalGold).toBeGreaterThanOrEqual(240);
+    expect(totalGold).toBeLessThanOrEqual(300);
 
     const end = getEndOfUtcDay(new Date('2026-12-20T15:30:00.000Z'));
     expect(end.toISOString()).toBe('2026-12-21T00:00:00.000Z');

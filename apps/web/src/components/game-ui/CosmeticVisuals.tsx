@@ -1,0 +1,315 @@
+import { useState } from 'react';
+import {
+  ARENA_THEME_BY_ID,
+  BANNER_BY_ID,
+  CHAT_STYLE_BY_ID,
+  DEFAULT_ARENA_THEME_ID,
+  DEFAULT_BANNER_ID,
+  DEFAULT_CHAT_STYLE_ID,
+  DEFAULT_PROFILE_SKIN_ID,
+  DEFAULT_SHOWCASE_AURA_ID,
+  DEFAULT_TITLE_ID,
+  PROFILE_BADGE_BY_ID,
+  PROFILE_SKIN_BY_ID,
+  SHOWCASE_AURA_BY_ID,
+  TITLE_BY_ID,
+} from '@manhwa-arena/shared';
+import { ArenaWeatherCanvas } from '../arena/ArenaWeatherCanvas';
+import { useSettingsStore } from '../../store/settingsStore';
+import { GameIcon } from './GameIcon';
+
+export function PlayerTitleBadge({
+  titleId,
+  compact = false,
+  className = '',
+}: {
+  titleId?: string | null;
+  compact?: boolean;
+  className?: string;
+}) {
+  const def = TITLE_BY_ID.get(titleId || DEFAULT_TITLE_ID) ?? TITLE_BY_ID.get(DEFAULT_TITLE_ID);
+  if (!def) return null;
+
+  return (
+    <span
+      className={[
+        'inline-flex items-center rounded border font-black tracking-tight select-none',
+        compact ? 'px-1.5 py-0.5 text-[9px] leading-none' : 'px-2 py-0.5 text-[10px] leading-tight',
+        className,
+      ].join(' ')}
+      style={{
+        color: def.textColor,
+        backgroundColor: def.badgeBg,
+        borderColor: `${def.textColor}55`,
+        boxShadow: def.glowColor !== 'none' ? `0 0 10px ${def.glowColor}` : undefined,
+      }}
+    >
+      {def.nameFa}
+    </span>
+  );
+}
+
+export function BannerBackground({
+  bannerId,
+  className = '',
+}: {
+  bannerId?: string | null;
+  className?: string;
+}) {
+  const def = BANNER_BY_ID.get(bannerId || DEFAULT_BANNER_ID) ?? BANNER_BY_ID.get(DEFAULT_BANNER_ID);
+  const [imgFailed, setImgFailed] = useState(false);
+  if (!def) return null;
+
+  const showImage = Boolean(def.imageUrl && !imgFailed);
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+      style={{ background: def.gradientCss }}
+    >
+      {showImage && (
+        <>
+          <img
+            src={def.imageUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+            onError={() => setImgFailed(true)}
+          />
+          <div className="absolute inset-0 bg-gradient-to-l from-black/70 via-black/35 to-black/65" />
+        </>
+      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          boxShadow: `inset 0 0 36px ${def.glowColor}`,
+        }}
+      />
+    </div>
+  );
+}
+
+export function ChatStylePreview({
+  chatStyleId,
+  sampleName = 'شکارچی سایه',
+  sampleText = 'آماده حمله به برج!',
+  compact = false,
+}: {
+  chatStyleId?: string | null;
+  sampleName?: string;
+  sampleText?: string;
+  compact?: boolean;
+}) {
+  const def =
+    CHAT_STYLE_BY_ID.get(chatStyleId || DEFAULT_CHAT_STYLE_ID) ??
+    CHAT_STYLE_BY_ID.get(DEFAULT_CHAT_STYLE_ID);
+  if (!def) return null;
+
+  return (
+    <div
+      className={[
+        'w-full rounded-lg border text-right',
+        compact ? 'px-2 py-1' : 'px-2.5 py-1.5',
+      ].join(' ')}
+      style={{
+        backgroundColor: def.bubbleBg,
+        borderColor: def.bubbleBorder,
+        boxShadow: def.nameGlow !== 'none' ? `0 0 12px ${def.bubbleBorder}` : undefined,
+      }}
+    >
+      <div
+        className="text-[10px] font-black truncate"
+        style={{
+          color: def.nameColor,
+          textShadow: def.nameGlow !== 'none' ? def.nameGlow : undefined,
+        }}
+      >
+        {sampleName}
+      </div>
+      <div className="text-[9.5px] text-slate-100/90 truncate">{sampleText}</div>
+    </div>
+  );
+}
+
+export function ArenaThemeOverlay({
+  themeId,
+  className = '',
+  paused = false,
+}: {
+  themeId?: string | null;
+  className?: string;
+  paused?: boolean;
+}) {
+  const weatherParticlesEnabled = useSettingsStore((s) => s.weatherParticlesEnabled);
+  const def =
+    ARENA_THEME_BY_ID.get(themeId || DEFAULT_ARENA_THEME_ID) ??
+    ARENA_THEME_BY_ID.get(DEFAULT_ARENA_THEME_ID);
+  if (!def || def.style === 'default') return null;
+
+  const weather = def.weatherEffect ?? 'none';
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 z-[2] overflow-hidden ${className}`}
+    >
+      <div
+        className="absolute inset-0"
+        style={{ background: def.overlayGradient }}
+      />
+      <div
+        className="absolute inset-x-0 top-0 h-28"
+        style={{
+          background: `radial-gradient(ellipse at 50% 0%, ${def.ambientColor} 0%, transparent 72%)`,
+        }}
+      />
+      {weatherParticlesEnabled && weather !== 'none' && <ArenaWeatherCanvas effect={weather} paused={paused} />}
+    </div>
+  );
+}
+
+export { FinisherVfxOverlay, type FinisherVfxIntensity, type FinisherVfxOverlayProps } from '../arena/FinisherVfxOverlay';
+
+export function getProfileSkinClass(skinId?: string | null): string {
+  const def =
+    PROFILE_SKIN_BY_ID.get(skinId || DEFAULT_PROFILE_SKIN_ID) ??
+    PROFILE_SKIN_BY_ID.get(DEFAULT_PROFILE_SKIN_ID);
+  return def?.cssClass ?? 'profile-skin-default';
+}
+
+export function ProfileBadgeChip({
+  badgeId,
+  compact = false,
+}: {
+  badgeId: string;
+  compact?: boolean;
+}) {
+  const def = PROFILE_BADGE_BY_ID.get(badgeId);
+  if (!def) return null;
+
+  return (
+    <span
+      title={def.nameFa}
+      className={[
+        'inline-flex items-center gap-1 rounded-md border font-bold select-none',
+        compact ? 'px-1.5 py-0.5 text-[9px] leading-none' : 'px-2 py-0.5 text-[10px] leading-tight',
+      ].join(' ')}
+      style={{
+        color: def.accentColor,
+        borderColor: `${def.primaryColor}88`,
+        backgroundColor: 'rgba(9,11,20,0.82)',
+        boxShadow: `0 0 10px ${def.glowColor}`,
+      }}
+    >
+      <GameIcon name={def.icon} className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+      <span>{def.nameFa}</span>
+    </span>
+  );
+}
+
+export interface ShowcaseAuraAtmosphere {
+  rimLightFilter: string;
+  fogColor: string;
+  vignetteColor: string;
+  groundShadowColor: string;
+}
+
+const SHOWCASE_AURA_ATMOSPHERE: Record<string, ShowcaseAuraAtmosphere> = {
+  aura_void_rift: {
+    rimLightFilter:
+      'drop-shadow(0 0 14px rgba(192,132,252,0.52)) drop-shadow(0 0 3px rgba(216,180,254,0.68)) drop-shadow(0 12px 22px rgba(9,4,20,0.85))',
+    fogColor: 'rgba(19, 7, 36, 0.94)',
+    vignetteColor: 'rgba(12, 4, 24, 0.72)',
+    groundShadowColor: 'rgba(8, 2, 18, 0.88)',
+  },
+  aura_golden_flame: {
+    rimLightFilter:
+      'drop-shadow(0 0 14px rgba(251,146,60,0.52)) drop-shadow(0 0 3px rgba(253,224,71,0.68)) drop-shadow(0 12px 22px rgba(24,10,2,0.85))',
+    fogColor: 'rgba(28, 12, 4, 0.94)',
+    vignetteColor: 'rgba(20, 8, 2, 0.7)',
+    groundShadowColor: 'rgba(14, 5, 1, 0.88)',
+  },
+  aura_frost_storm: {
+    rimLightFilter:
+      'drop-shadow(0 0 14px rgba(56,189,248,0.52)) drop-shadow(0 0 3px rgba(186,230,253,0.7)) drop-shadow(0 12px 22px rgba(4,16,28,0.85))',
+    fogColor: 'rgba(6, 20, 34, 0.94)',
+    vignetteColor: 'rgba(4, 14, 26, 0.72)',
+    groundShadowColor: 'rgba(2, 10, 20, 0.88)',
+  },
+  aura_sword_circle: {
+    rimLightFilter:
+      'drop-shadow(0 0 14px rgba(52,211,153,0.48)) drop-shadow(0 0 3px rgba(209,250,229,0.65)) drop-shadow(0 12px 22px rgba(4,20,16,0.85))',
+    fogColor: 'rgba(6, 22, 18, 0.94)',
+    vignetteColor: 'rgba(4, 15, 13, 0.72)',
+    groundShadowColor: 'rgba(2, 10, 8, 0.88)',
+  },
+  aura_default: {
+    rimLightFilter:
+      'drop-shadow(0 0 10px rgba(167,139,250,0.28)) drop-shadow(0 12px 22px rgba(0,0,0,0.88))',
+    fogColor: 'rgba(10, 10, 20, 0.94)',
+    vignetteColor: 'rgba(6, 6, 14, 0.72)',
+    groundShadowColor: 'rgba(3, 3, 8, 0.88)',
+  },
+};
+
+export function getShowcaseAuraAtmosphere(auraId?: string | null): ShowcaseAuraAtmosphere {
+  return (
+    SHOWCASE_AURA_ATMOSPHERE[auraId || DEFAULT_SHOWCASE_AURA_ID] ??
+    SHOWCASE_AURA_ATMOSPHERE.aura_default!
+  );
+}
+
+export function ShowcaseAuraBackground({
+  auraId,
+  className = '',
+  cinematic = false,
+}: {
+  auraId?: string | null;
+  className?: string;
+  cinematic?: boolean;
+}) {
+  const def =
+    SHOWCASE_AURA_BY_ID.get(auraId || DEFAULT_SHOWCASE_AURA_ID) ??
+    SHOWCASE_AURA_BY_ID.get(DEFAULT_SHOWCASE_AURA_ID);
+  const atmosphere = getShowcaseAuraAtmosphere(auraId);
+  const [imgFailed, setImgFailed] = useState(false);
+  if (!def) return null;
+
+  const showImage = Boolean(def.imageUrl && !imgFailed);
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 overflow-hidden rounded-xl ${className}`}
+      style={{ background: def.gradientCss }}
+    >
+      {showImage && (
+        <>
+          <img
+            src={def.imageUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={[
+              'absolute inset-0 h-full w-full object-cover object-center',
+              cinematic ? 'opacity-95 blur-[0.5px] scale-[1.03]' : 'opacity-85',
+            ].join(' ')}
+            onError={() => setImgFailed(true)}
+          />
+          {cinematic ? (
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(ellipse at 50% 44%, transparent 32%, ${atmosphere.vignetteColor} 100%)`,
+              }}
+            />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-t from-[#090a12]/80 via-transparent to-[#090a12]/35" />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

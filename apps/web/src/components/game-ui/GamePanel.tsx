@@ -37,7 +37,7 @@ const VARIANT_PALETTE: Record<
     frameDark: '#473112',
     innerGlow: 'rgba(227, 190, 118, 0.22)',
     rivetFill: '#d8b064',
-    outerShadow: 'drop-shadow(0 14px 28px rgba(0,0,0,0.85))',
+    outerShadow: 'none',
   },
   gold: {
     bgTop: '#2a1f10',
@@ -48,7 +48,7 @@ const VARIANT_PALETTE: Record<
     frameDark: '#6b420b',
     innerGlow: 'rgba(251, 191, 36, 0.34)',
     rivetFill: '#fcd34d',
-    outerShadow: 'drop-shadow(0 16px 32px rgba(0,0,0,0.88)) drop-shadow(0 0 18px rgba(245,158,11,0.2))',
+    outerShadow: 'none',
   },
   crimson: {
     bgTop: '#2c1119',
@@ -59,7 +59,7 @@ const VARIANT_PALETTE: Record<
     frameDark: '#4a1019',
     innerGlow: 'rgba(244, 63, 94, 0.26)',
     rivetFill: '#e87979',
-    outerShadow: 'drop-shadow(0 14px 28px rgba(0,0,0,0.88)) drop-shadow(0 0 16px rgba(225,29,72,0.18))',
+    outerShadow: 'none',
   },
   arcane: {
     bgTop: '#1e1435',
@@ -70,7 +70,7 @@ const VARIANT_PALETTE: Record<
     frameDark: '#361f5e',
     innerGlow: 'rgba(167, 139, 250, 0.28)',
     rivetFill: '#c4b5fd',
-    outerShadow: 'drop-shadow(0 14px 28px rgba(0,0,0,0.88)) drop-shadow(0 0 16px rgba(139,92,246,0.22))',
+    outerShadow: 'none',
   },
   stone: {
     bgTop: '#1b1d29',
@@ -81,7 +81,7 @@ const VARIANT_PALETTE: Record<
     frameDark: '#262936',
     innerGlow: 'rgba(148, 163, 184, 0.16)',
     rivetFill: '#94a3b8',
-    outerShadow: 'drop-shadow(0 10px 22px rgba(0,0,0,0.82))',
+    outerShadow: 'none',
   },
 };
 
@@ -115,7 +115,7 @@ export function GamePanel({
       dir={dir}
       onClick={onClick}
       className={['relative select-none', className].join(' ')}
-      style={{ filter: pal.outerShadow, ...style }}
+      style={style}
     >
       {/* قاب بیرونی حجاری‌شده با خط جوهر مشکی و لبه فلزی پخ‌خورده */}
       <div

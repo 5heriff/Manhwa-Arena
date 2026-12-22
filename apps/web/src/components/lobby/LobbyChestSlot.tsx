@@ -113,7 +113,7 @@ export function LobbyChestSlot({
       }}
     >
       <div
-        className="relative h-full w-full px-2 py-1.5 flex items-center justify-between gap-1.5 overflow-hidden"
+        className="relative h-full w-full px-2 py-1.5 flex flex-col justify-between gap-1 overflow-hidden"
         style={{
           clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 8px)',
           background: 'linear-gradient(180deg, #1f1b2d 0%, #0e0e18 65%, #07070e 100%)',
@@ -126,11 +126,11 @@ export function LobbyChestSlot({
           style={{ background: isReady ? '#34d399' : meta.color }}
         />
 
-        {/* تصویر صندوقچه روی سکو */}
-        <div className="relative z-10 flex items-center gap-1.5 min-w-0">
+        {/* ردیف بالا: تصویر صندوقچه، نام و زمان بدون تداخل با دکمه‌ها */}
+        <div className="relative z-10 flex items-center gap-2 min-w-0">
           <div
             className={[
-              'relative h-12 w-12 shrink-0 flex items-center justify-center',
+              'relative h-10 w-10 shrink-0 flex items-center justify-center',
               isReady ? 'animate-bounce' : '',
             ].join(' ')}
           >
@@ -138,36 +138,43 @@ export function LobbyChestSlot({
               src={getChestImageUrl(chest.chestType)}
               alt={CHEST_LABELS_FA[chest.chestType]}
               className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] pointer-events-none"
-              fallback={<GameIcon name={meta.icon} className="h-9 w-9" />}
+              fallback={<GameIcon name={meta.icon} className="h-8 w-8" />}
             />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-[10.5px] font-black text-amber-50 truncate game-title-stroke leading-tight">
               {CHEST_LABELS_FA[chest.chestType].replace('صندوقچه ', '')}
             </div>
             <div
               className={[
-                'text-[10px] game-num leading-tight mt-0.5',
+                'text-[10.5px] game-num leading-tight mt-0.5 whitespace-nowrap',
                 isReady ? 'text-emerald-300' : isUnlocking ? 'text-sky-300' : 'text-neutral-300',
               ].join(' ')}
             >
               {isReady ? (
                 'آماده!'
               ) : isUnlocking ? (
-                <span className="inline-flex items-center gap-0.5"><GameIcon name="hourglass" className="h-2.5 w-2.5" /> {formatDuration(remainingSec)}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <GameIcon name="hourglass" className="h-3 w-3 shrink-0" />
+                  <span dir="ltr">{formatDuration(remainingSec)}</span>
+                </span>
               ) : (
-                <span className="inline-flex items-center gap-0.5"><GameIcon name="clock" className="h-2.5 w-2.5" /> {formatDuration(chest.durationSec)}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <GameIcon name="clock" className="h-3 w-3 shrink-0" />
+                  <span dir="ltr">{formatDuration(chest.durationSec)}</span>
+                </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* دکمه عمل */}
-        <div className="relative z-10 flex flex-col gap-1 shrink-0">
+        {/* ردیف پایین: دکمه‌های عمل تمام‌عرض بدون هم‌پوشانی */}
+        <div className="relative z-10 flex items-center justify-between gap-1.5 w-full">
           {isReady ? (
             <GameButton
               variant="emerald"
               size="xs"
+              fullWidth
               disabled={isBusy}
               onClick={() => {
                 soundManager.playSfx('ui_click');
@@ -186,8 +193,12 @@ export function LobbyChestSlot({
                   soundManager.playSfx('ui_click');
                   onOpenChest(slotIdx, true);
                 }}
+                className="flex-1 min-w-0"
               >
-                <span className="inline-flex items-center gap-0.5"><GameIcon name="crystal" className="h-2.5 w-2.5" /> {instantCost}</span>
+                <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                  <GameIcon name="crystal" className="h-2.5 w-2.5 shrink-0" />
+                  <span>{instantCost}</span>
+                </span>
               </GameButton>
               {adStatus?.enabled && adStatus.remainingToday > 0 && (
                 <button
@@ -197,9 +208,10 @@ export function LobbyChestSlot({
                     soundManager.playSfx('ui_click');
                     void startAd('reduce_chest_time', slotIdx);
                   }}
-                  className="text-[8px] font-black text-emerald-300 hover:text-white cursor-pointer disabled:opacity-50"
+                  title="کاهش زمان با تبلیغ"
+                  className="shrink-0 h-6 px-2 rounded bg-emerald-950/85 border border-emerald-400/50 text-[8.5px] font-black text-emerald-300 hover:text-white hover:bg-emerald-900/90 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
-                  کاهش زمان (تبلیغ)
+                  کاهش (تبلیغ)
                 </button>
               )}
             </>
@@ -213,6 +225,7 @@ export function LobbyChestSlot({
                   soundManager.playSfx('ui_click');
                   onStartUnlock(slotIdx);
                 }}
+                className="flex-1 min-w-0"
               >
                 شروع
               </GameButton>
@@ -223,9 +236,12 @@ export function LobbyChestSlot({
                   soundManager.playSfx('ui_click');
                   onOpenChest(slotIdx, true);
                 }}
-                className="text-[9px] game-num text-sky-200 hover:text-white cursor-pointer active:scale-95 transition"
+                className="shrink-0 h-6 px-1.5 rounded bg-sky-950/75 border border-sky-400/40 text-[9px] game-num text-sky-200 hover:text-white cursor-pointer active:scale-95 transition whitespace-nowrap"
               >
-                <span className="inline-flex items-center gap-0.5"><GameIcon name="crystal" className="h-2.5 w-2.5" /> {instantCost} فوری</span>
+                <span className="inline-flex items-center gap-0.5">
+                  <GameIcon name="crystal" className="h-2.5 w-2.5 shrink-0" />
+                  <span>{instantCost}</span>
+                </span>
               </button>
             </>
           )}

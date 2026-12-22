@@ -22,44 +22,44 @@ const BUTTON_PALETTE: Record<
   }
 > = {
   gold: {
-    face: 'linear-gradient(180deg, #fde073 0%, #eab308 38%, #c27803 78%, #92400e 100%)',
-    rim: 'linear-gradient(180deg, #fef3c7 0%, #d97706 60%, #78350f 100%)',
+    face: 'linear-gradient(180deg, #D97706 0%, #B45309 55%, #92400E 100%)',
+    rim: 'linear-gradient(180deg, #F59E0B 0%, #B45309 65%, #78350F 100%)',
     lip: '#4a2104',
-    glow: '0 6px 18px rgba(234, 179, 8, 0.32), 0 3px 0 #07070d',
+    glow: '0 2px 4px rgba(0, 0, 0, 0.35)',
     text: 'text-amber-50',
-    specular: 'rgba(255, 251, 235, 0.55)',
+    specular: 'rgba(255, 251, 235, 0.22)',
   },
   emerald: {
-    face: 'linear-gradient(180deg, #6ee7b7 0%, #10b981 40%, #047857 82%, #064e3b 100%)',
-    rim: 'linear-gradient(180deg, #d1fae5 0%, #059669 65%, #022c22 100%)',
+    face: 'linear-gradient(180deg, #10B981 0%, #047857 58%, #065F46 100%)',
+    rim: 'linear-gradient(180deg, #34D399 0%, #059669 65%, #022C22 100%)',
     lip: '#022c22',
-    glow: '0 6px 18px rgba(16, 185, 129, 0.34), 0 3px 0 #07070d',
+    glow: '0 2px 4px rgba(0, 0, 0, 0.35)',
     text: 'text-emerald-50',
-    specular: 'rgba(236, 253, 245, 0.5)',
+    specular: 'rgba(236, 253, 245, 0.2)',
   },
   crimson: {
-    face: 'linear-gradient(180deg, #fb7185 0%, #e11d48 40%, #9f1239 82%, #680923 100%)',
-    rim: 'linear-gradient(180deg, #fecdd3 0%, #be123c 65%, #4c0519 100%)',
+    face: 'linear-gradient(180deg, #E11D48 0%, #9F1239 60%, #881337 100%)',
+    rim: 'linear-gradient(180deg, #FB7185 0%, #BE123C 65%, #4C0519 100%)',
     lip: '#3f0515',
-    glow: '0 6px 18px rgba(225, 29, 72, 0.36), 0 3px 0 #07070d',
+    glow: '0 2px 4px rgba(0, 0, 0, 0.35)',
     text: 'text-rose-50',
-    specular: 'rgba(255, 228, 230, 0.45)',
+    specular: 'rgba(255, 228, 230, 0.2)',
   },
   arcane: {
-    face: 'linear-gradient(180deg, #c4b5fd 0%, #8b5cf6 40%, #5b21b6 82%, #3b0764 100%)',
-    rim: 'linear-gradient(180deg, #ede9fe 0%, #7c3aed 65%, #2e1065 100%)',
+    face: 'linear-gradient(180deg, #7C3AED 0%, #5B21B6 60%, #4C1D95 100%)',
+    rim: 'linear-gradient(180deg, #A78BFA 0%, #7C3AED 65%, #2E1065 100%)',
     lip: '#230a4d',
-    glow: '0 6px 18px rgba(139, 92, 246, 0.36), 0 3px 0 #07070d',
+    glow: '0 2px 4px rgba(0, 0, 0, 0.35)',
     text: 'text-violet-50',
-    specular: 'rgba(245, 243, 255, 0.48)',
+    specular: 'rgba(245, 243, 255, 0.2)',
   },
   stone: {
-    face: 'linear-gradient(180deg, #4b5267 0%, #2b3042 44%, #1a1d2a 85%, #11131d 100%)',
-    rim: 'linear-gradient(180deg, #94a3b8 0%, #475569 60%, #1e293b 100%)',
+    face: 'linear-gradient(180deg, #3B4256 0%, #232838 55%, #171A26 100%)',
+    rim: 'linear-gradient(180deg, #64748B 0%, #475569 60%, #1E293B 100%)',
     lip: '#090a12',
-    glow: '0 4px 12px rgba(0, 0, 0, 0.65), 0 3px 0 #07070d',
+    glow: '0 2px 4px rgba(0, 0, 0, 0.35)',
     text: 'text-neutral-100',
-    specular: 'rgba(226, 232, 240, 0.28)',
+    specular: 'rgba(226, 232, 240, 0.14)',
   },
 };
 
@@ -126,7 +126,7 @@ export function GameButton({
       >
         <span
           className={[
-            'relative flex w-full items-center justify-center gap-1.5 overflow-hidden font-black leading-tight',
+            'relative flex w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-tight',
             sz.pad,
             sz.text,
             disabled ? 'text-neutral-400' : pal.text,
@@ -156,7 +156,13 @@ export function GameButton({
             }}
           />
 
-          <span className="relative z-10 inline-flex items-center justify-center gap-1.5 game-title-stroke">
+          <span
+            className={[
+              'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold',
+              variant === 'stone' ? '' : 'game-btn-colored-content',
+            ].join(' ')}
+            style={{ textShadow: '0 1px 2px rgba(0, 0, 0, 0.25)' }}
+          >
             {children}
           </span>
         </span>

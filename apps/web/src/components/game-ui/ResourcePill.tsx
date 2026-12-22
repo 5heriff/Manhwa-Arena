@@ -177,8 +177,26 @@ export function ResourcePill({
           />
           <span className={['relative z-10 game-num', st.text].join(' ')}>{formatted}</span>
           {showPlus && (
-            <span className="relative z-10 inline-flex h-4 w-4 items-center justify-center rounded-sm bg-emerald-500 text-[10px] font-black text-neutral-950 shadow">
-              +
+            <span
+              className="relative z-10 inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] p-[1px] shadow-[0_2px_6px_rgba(0,0,0,0.65)] transition-all duration-150 group-hover:scale-110 group-hover:brightness-115 group-active:scale-95"
+              style={{
+                background: 'linear-gradient(180deg, #fde68a 0%, #c8922f 55%, #065f46 100%)',
+              }}
+            >
+              <span
+                className="relative flex h-full w-full items-center justify-center rounded-[4px] overflow-hidden"
+                style={{
+                  background: 'linear-gradient(180deg, #34d399 0%, #10b981 48%, #047857 100%)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[45%] bg-gradient-to-b from-white/50 to-transparent"
+                />
+                <svg viewBox="0 0 16 16" className="relative z-10 h-3 w-3 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]" aria-hidden="true">
+                  <path d="M8 2.5v11M2.5 8h11" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" />
+                </svg>
+              </span>
             </span>
           )}
         </span>
@@ -193,7 +211,7 @@ export function ResourcePill({
         onClick={onClick}
         title={st.label}
         className={[
-          'inline-flex items-center select-none cursor-pointer transition-transform duration-100 hover:brightness-115 active:translate-y-[1px] active:scale-[0.97]',
+          'group inline-flex items-center select-none cursor-pointer transition-transform duration-100 hover:brightness-115 active:translate-y-[1px] active:scale-[0.97]',
           className,
         ].join(' ')}
       >

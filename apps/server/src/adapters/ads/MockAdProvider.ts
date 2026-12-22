@@ -30,6 +30,13 @@ export class MockAdProvider implements IAdProvider {
     const expiresAtMs = now + 2 * 60 * 1000;
     const readyAtMs = now + Math.max(0, this.durationSec - 1) * 1000;
 
+    // باطل کردن توکن قبلی استفاده‌نشده همان کاربر (حداکثر ۱ توکن فعال هم‌زمان)
+    for (const [existingToken, existingSession] of this.sessions) {
+      if (existingSession.userId === params.userId && !existingSession.consumed) {
+        this.sessions.delete(existingToken);
+      }
+    }
+
     this.sessions.set(token, {
       userId: params.userId,
       placement: params.placement,

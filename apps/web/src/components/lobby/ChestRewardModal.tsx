@@ -24,7 +24,7 @@ const CHEST_ICONS = {
 
 export function ChestRewardModal({ reward, onClose }: ChestRewardModalProps) {
   return (
-    <div className="absolute inset-0 z-[70] bg-black/84 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-4">
       <GamePanel variant="gold" chamfer="lg" className="w-full max-w-lg" contentClassName="p-5 space-y-4">
         <div className="text-center">
           <div className="mx-auto h-16 w-16 mb-1 flex items-center justify-center">

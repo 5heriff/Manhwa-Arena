@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type { SeasonPassRewardDef, SeasonPassRewardStatus } from '@manhwa-arena/shared';
 import { useRetentionStore } from '../../store/retentionStore';
 import { soundManager } from '../../utils/soundManager';
@@ -15,7 +15,7 @@ const CARD_INNER_CLIP =
 const HEX_CLIP =
   'polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)';
 
-function RewardCard({
+const RewardCard = memo(function RewardCard({
   reward,
   status,
   isPremiumTrack,
@@ -61,7 +61,7 @@ function RewardCard({
         onClaim();
       }}
       className={[
-        'relative w-[104px] h-[116px] p-[2px] transition-all duration-150 shrink-0',
+        'relative w-[104px] h-[116px] p-[2px] transition-transform duration-150 shrink-0',
         canClaim
           ? isPremiumTrack
             ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110 active:scale-95 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
@@ -142,7 +142,7 @@ function RewardCard({
       </div>
     </button>
   );
-}
+});
 
 function TierMedallion({
   tier,
@@ -260,7 +260,7 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
 
   return (
     <div
-      className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <GamePanel
@@ -310,7 +310,7 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
                 <div className="flex items-center gap-2 mt-1.5">
                   <div className="relative w-[220px] h-3 rounded-full bg-black/85 border border-amber-400/45 overflow-hidden shadow-inner">
                     <div
-                      className="h-full bg-gradient-to-l from-amber-200 via-amber-400 to-orange-500 transition-all duration-300 shadow-[0_0_10px_rgba(251,191,36,0.7)]"
+                      className="h-full bg-gradient-to-l from-amber-200 via-amber-400 to-orange-500 transition-transform duration-300 shadow-[0_0_10px_rgba(251,191,36,0.7)]"
                       style={{ width: `${tierPercent}%` }}
                     />
                   </div>
@@ -464,7 +464,7 @@ export function BattlePassModal({ onClose }: BattlePassModalProps) {
                     className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-[52px] left-[52px] h-[6px] rounded-full bg-black/85 border border-amber-500/25 overflow-hidden z-0 shadow-inner"
                   >
                     <div
-                      className="h-full bg-gradient-to-l from-amber-200 via-amber-400 to-orange-500 shadow-[0_0_12px_rgba(251,191,36,0.9)] transition-all duration-300"
+                      className="h-full bg-gradient-to-l from-amber-200 via-amber-400 to-orange-500 shadow-[0_0_12px_rgba(251,191,36,0.9)] transition-transform duration-300"
                       style={{ width: `${unlockedRatio}%` }}
                     />
                   </div>

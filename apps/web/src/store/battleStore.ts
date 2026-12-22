@@ -16,6 +16,7 @@ import {
 } from '@manhwa-arena/shared';
 import type { CombatVfxItem, StageUltImpact } from '../components/arena/CombatVfxLayer';
 import { STATUS_VISUALS } from '../components/arena/constants';
+import { useSettingsStore } from './settingsStore';
 import { soundManager } from '../utils/soundManager';
 
 export const ULT_PANEL_DURATION_MS = 3000;
@@ -40,7 +41,7 @@ export interface ShakingUnitState {
 
 export interface ScreenShakeState {
   key: number;
-  level: 'crit' | 'ult';
+  level: 'crit' | 'ult' | 'ko';
 }
 
 export interface SelectedSkillAction {
@@ -65,11 +66,27 @@ interface BattleStore {
   matchId: string | null;
   matchMode: MatchMode;
   pveStage: number | null;
+  arenaThemeId: string;
   yourSide: PlayerSide;
   playerName: string;
   playerTrophies: number;
+  playerAvatarHeroId: string | null;
+  playerFrameId: string;
+  playerCollectorAvatarId: string | null;
+  playerBannerId: string;
+  playerTitleId: string;
+  playerFinisherVfxId: string;
+  playerArenaThemeId: string;
   opponentName: string;
   opponentTrophies: number;
+  opponentAvatarHeroId: string | null;
+  opponentFrameId: string;
+  opponentCollectorAvatarId: string | null;
+  opponentBannerId: string;
+  opponentTitleId: string;
+  opponentFinisherVfxId: string;
+  opponentArenaThemeId: string;
+  activeFinisherVfx: { key: number; vfxId: string; intensity: 'ult' | 'ko'; label: string } | null;
   lastReward: MatchRewardDTO | null;
   state: BattleState | null;
   turnDeadline: number;
@@ -101,10 +118,25 @@ interface BattleStore {
     matchMode?: MatchMode;
     pveStage?: number;
     reconnected?: boolean;
+    arenaThemeId?: string;
     playerName?: string;
     playerTrophies?: number;
+    playerAvatarHeroId?: string | null;
+    playerFrameId?: string;
+    playerCollectorAvatarId?: string | null;
+    playerBannerId?: string;
+    playerTitleId?: string;
+    playerFinisherVfxId?: string;
+    playerArenaThemeId?: string;
     opponentName?: string;
     opponentTrophies?: number;
+    opponentAvatarHeroId?: string | null;
+    opponentFrameId?: string;
+    opponentCollectorAvatarId?: string | null;
+    opponentBannerId?: string;
+    opponentTitleId?: string;
+    opponentFinisherVfxId?: string;
+    opponentArenaThemeId?: string;
   }) => void;
   setMatchReward: (reward: MatchRewardDTO) => void;
   enqueueEventBatch: (batch: PendingBatch) => void;
@@ -216,14 +248,14 @@ export const useBattleStore = create<BattleStore>((set, get) => {
     }, isCrit ? 520 : 460);
   };
 
-  const triggerScreenShake = (level: 'crit' | 'ult', runId: number) => {
+  const triggerScreenShake = (level: 'crit' | 'ult' | 'ko', runId: number) => {
     if (runId !== queueRunId) return;
     const key = ++fxKeyCounter;
     set({ screenShake: { key, level } });
     scheduleTimer(() => {
       if (runId !== queueRunId) return;
       set((s) => (s.screenShake?.key === key ? { screenShake: null } : s));
-    }, level === 'ult' ? 580 : 400);
+    }, level === 'ko' || level === 'ult' ? 600 : 400);
   };
 
   const triggerCritFlash = (runId: number) => {
@@ -325,8 +357,27 @@ export const useBattleStore = create<BattleStore>((set, get) => {
             const ok = await sleepCancellable(ULT_PANEL_DURATION_MS, myRunId);
             if (!ok) break;
             set({ activeUltPanel: null });
-            // ضربه سینمایی و لرزش صحنه بلافاصله پس از اتمام بنر اولتیمیت
+            // ضربه سینمایی و لرزش صحنه بلافاصله پس از اتمام بنر اولتیمیت (شدت متوسط، ۰.۹ ثانیه)
             triggerUltImpact(ultFaction, myRunId);
+            const casterUnit =
+              findUnit(batch.nextState, ev.casterId) ?? findUnit(get().state, ev.casterId);
+            const casterIsMe = casterUnit ? casterUnit.side === get().yourSide : true;
+            const ultVfxId = casterIsMe
+              ? get().playerFinisherVfxId
+              : get().opponentFinisherVfxId;
+            const ultVfxKey = ++fxKeyCounter;
+            set({
+              activeFinisherVfx: {
+                key: ultVfxKey,
+                vfxId: ultVfxId,
+                intensity: 'ult',
+                label: 'ULT!',
+              },
+            });
+            scheduleTimer(() => {
+              if (myRunId !== queueRunId) return;
+              set((s) => (s.activeFinisherVfx?.key === ultVfxKey ? { activeFinisherVfx: null } : s));
+            }, 900);
             triggerScreenShake('ult', myRunId);
             applyStateNow();
             break;
@@ -473,11 +524,16 @@ export const useBattleStore = create<BattleStore>((set, get) => {
                   targetId: ev.targetId,
                   faction: ev.status === 'poison' ? 'cultivation' : 'murim',
                   kind: 'status',
-                  statusId: ev.status,
+                  statusId: ev.status === 'fatigue' ? undefined : ev.status,
                 },
                 myRunId,
               );
-              const icon = ev.status === 'bleed' ? 'خونریزی ' : 'سم ';
+              const icon =
+                ev.status === 'bleed'
+                  ? 'خونریزی '
+                  : ev.status === 'poison'
+                    ? 'سم '
+                    : 'خستگی ';
               pushFloating(ev.targetId, `-${ev.amount} ${icon}`, 'damage', myRunId);
             }
             await sleepCancellable(300, myRunId);
@@ -493,7 +549,34 @@ export const useBattleStore = create<BattleStore>((set, get) => {
           case 'UNIT_DIED': {
             soundManager.playSfx('unit_die');
             pushFloating(ev.targetId, 'حذف شد', 'dead', myRunId);
-            await sleepCancellable(320, myRunId);
+            const attackerUnit = lastCasterId
+              ? (findUnit(batch.nextState, lastCasterId) ?? findUnit(get().state, lastCasterId))
+              : undefined;
+            const victim =
+              findUnit(batch.nextState, ev.targetId) ?? findUnit(get().state, ev.targetId);
+            const attackerIsMe = attackerUnit
+              ? attackerUnit.side === get().yourSide
+              : victim
+                ? victim.side !== get().yourSide
+                : true;
+            const vfxId = attackerIsMe
+              ? get().playerFinisherVfxId
+              : get().opponentFinisherVfxId;
+            const vfxKey = ++fxKeyCounter;
+            set({
+              activeFinisherVfx: {
+                key: vfxKey,
+                vfxId,
+                intensity: 'ko',
+                label: 'K.O!',
+              },
+            });
+            triggerScreenShake('ko', myRunId);
+            scheduleTimer(() => {
+              if (myRunId !== queueRunId) return;
+              set((s) => (s.activeFinisherVfx?.key === vfxKey ? { activeFinisherVfx: null } : s));
+            }, 1300);
+            await sleepCancellable(360, myRunId);
             break;
           }
 
@@ -543,11 +626,27 @@ export const useBattleStore = create<BattleStore>((set, get) => {
     matchId: null,
     matchMode: 'practice',
     pveStage: null,
+    arenaThemeId: 'theme_default',
     yourSide: 'p1',
     playerName: 'شما',
     playerTrophies: 0,
+    playerAvatarHeroId: null,
+    playerFrameId: 'frame_default',
+    playerCollectorAvatarId: null,
+    playerBannerId: 'banner_default',
+    playerTitleId: 'title_rookie',
+    playerFinisherVfxId: 'vfx_default',
+    playerArenaThemeId: 'theme_default',
     opponentName: 'حریف',
     opponentTrophies: 0,
+    opponentAvatarHeroId: null,
+    opponentFrameId: 'frame_default',
+    opponentCollectorAvatarId: null,
+    opponentBannerId: 'banner_default',
+    opponentTitleId: 'title_rookie',
+    opponentFinisherVfxId: 'vfx_default',
+    opponentArenaThemeId: 'theme_default',
+    activeFinisherVfx: null,
     lastReward: null,
     state: null,
     turnDeadline: 0,
@@ -580,10 +679,25 @@ export const useBattleStore = create<BattleStore>((set, get) => {
       matchMode,
       pveStage,
       reconnected,
+      arenaThemeId,
       playerName,
       playerTrophies,
+      playerAvatarHeroId,
+      playerFrameId,
+      playerCollectorAvatarId,
+      playerBannerId,
+      playerTitleId,
+      playerFinisherVfxId,
+      playerArenaThemeId,
       opponentName,
       opponentTrophies,
+      opponentAvatarHeroId,
+      opponentFrameId,
+      opponentCollectorAvatarId,
+      opponentBannerId,
+      opponentTitleId,
+      opponentFinisherVfxId,
+      opponentArenaThemeId,
     }) => {
       const isNewMatch = get().matchId !== matchId;
       queueRunId += 1;
@@ -594,11 +708,27 @@ export const useBattleStore = create<BattleStore>((set, get) => {
         matchId,
         matchMode: matchMode ?? 'practice',
         pveStage: matchMode === 'pve' ? (pveStage ?? null) : null,
+        arenaThemeId: arenaThemeId ?? playerArenaThemeId ?? 'theme_default',
         yourSide,
         playerName: playerName ?? 'شما',
         playerTrophies: playerTrophies ?? 0,
+        playerAvatarHeroId: playerAvatarHeroId ?? null,
+        playerFrameId: playerFrameId ?? 'frame_default',
+        playerCollectorAvatarId: playerCollectorAvatarId ?? null,
+        playerBannerId: playerBannerId ?? 'banner_default',
+        playerTitleId: playerTitleId ?? 'title_rookie',
+        playerFinisherVfxId: playerFinisherVfxId ?? 'vfx_default',
+        playerArenaThemeId: playerArenaThemeId ?? 'theme_default',
         opponentName: opponentName ?? 'حریف',
         opponentTrophies: opponentTrophies ?? 0,
+        opponentAvatarHeroId: opponentAvatarHeroId ?? null,
+        opponentFrameId: opponentFrameId ?? 'frame_default',
+        opponentCollectorAvatarId: opponentCollectorAvatarId ?? null,
+        opponentBannerId: opponentBannerId ?? 'banner_default',
+        opponentTitleId: opponentTitleId ?? 'title_rookie',
+        opponentFinisherVfxId: opponentFinisherVfxId ?? 'vfx_default',
+        opponentArenaThemeId: opponentArenaThemeId ?? 'theme_default',
+        activeFinisherVfx: null,
         lastReward: null,
         state,
         turnDeadline,
@@ -638,6 +768,10 @@ export const useBattleStore = create<BattleStore>((set, get) => {
     setSelectedAction: (action) => set({ selectedAction: action }),
 
     pushEmote: (side, emoteId) => {
+      if (side !== get().yourSide && useSettingsStore.getState().muteOpponentStickers) {
+        return;
+      }
+      soundManager.playStickerPop();
       const id = ++emoteCounter;
       const myRunId = queueRunId;
       set((s) => ({
@@ -681,6 +815,7 @@ export const useBattleStore = create<BattleStore>((set, get) => {
       set({
         matchId: null,
         pveStage: null,
+        arenaThemeId: 'theme_default',
         state: null,
         turnDeadline: 0,
         lastReward: null,

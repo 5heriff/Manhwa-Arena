@@ -1,12 +1,94 @@
-import { useState } from 'react';
-import { CHEST_LABELS_FA } from '@manhwa-arena/shared';
+import { memo, useState } from 'react';
+import { CHEST_LABELS_FA, type LeaderboardEntryDTO } from '@manhwa-arena/shared';
 import { useRetentionStore } from '../../store/retentionStore';
+import { openClanProfile } from '../../store/clanInspectStore';
+import { openPlayerProfile } from '../../store/profileInspectStore';
 import { soundManager } from '../../utils/soundManager';
-import { AvatarFrame, GameButton, GameIcon, GamePanel, LeagueBadge } from '../game-ui';
+import { AvatarFrame, ClanBadge, GameButton, GameIcon, GamePanel, LeagueBadge } from '../game-ui';
 
 interface LeagueLeaderboardModalProps {
   onClose: () => void;
 }
+
+const LeaderboardRow = memo(function LeaderboardRow({ entry }: { entry: LeaderboardEntryDTO }) {
+  return (
+    <div
+      className={[
+        'px-3 py-1.5 rounded border flex items-center justify-between text-[11px] font-bold',
+        entry.isCurrentUser
+          ? 'bg-emerald-900/30 border-emerald-400/55 text-amber-50'
+          : entry.rank <= 3
+            ? 'bg-amber-900/20 border-amber-400/40 text-amber-50'
+            : 'bg-[#151424]/85 border-white/10 text-neutral-200',
+      ].join(' ')}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          soundManager.playSfx('ui_click');
+          openPlayerProfile(entry.userId);
+        }}
+        className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-right focus:outline-none"
+        title="مشاهده پروفایل"
+      >
+        <span
+          className={[
+            'w-7 text-center font-black game-num shrink-0',
+            entry.rank === 1
+              ? 'text-amber-300 text-sm'
+              : entry.rank === 2
+                ? 'text-slate-200'
+                : entry.rank === 3
+                  ? 'text-orange-300'
+                  : 'text-neutral-400',
+          ].join(' ')}
+        >
+          {entry.rank <= 3 ? (
+            <GameIcon
+              name={entry.rank === 1 ? 'medal_gold' : entry.rank === 2 ? 'medal_silver' : 'medal_bronze'}
+              className="h-5 w-5"
+            />
+          ) : `#${entry.rank}`}
+        </span>
+        <AvatarFrame
+          frameId={entry.equippedFrameId}
+          collectorAvatarId={entry.collectorAvatarId}
+          sizeClass="h-7 w-7"
+        >
+          <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
+            <GameIcon name="crown" className="h-3.5 w-3.5" />
+          </div>
+        </AvatarFrame>
+        <span className="truncate font-black group-hover:text-amber-300 transition-colors">
+          {entry.username}
+        </span>
+        <LeagueBadge trophies={entry.trophies} compact />
+      </button>
+      <div className="flex items-center gap-2 shrink-0">
+        {entry.clanId && entry.clanTag && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundManager.playSfx('ui_click');
+              openClanProfile(entry.clanId!);
+            }}
+            className="inline-flex items-center gap-1 rounded bg-violet-950/75 hover:bg-violet-900/85 border border-violet-400/35 px-1.5 py-0.5 text-[9.5px] font-bold text-violet-100 cursor-pointer transition-colors"
+            title={`مشاهده کلن ${entry.clanName ?? entry.clanTag}`}
+          >
+            <ClanBadge badgeId={entry.clanBadgeId ?? 'badge_shadow'} sizeClass="h-4 w-4" />
+            <span dir="ltr" className="font-mono text-amber-200">
+              #{entry.clanTag}
+            </span>
+          </button>
+        )}
+        <span className="game-num text-amber-300 shrink-0 inline-flex items-center gap-1">
+          <GameIcon name="trophy" className="h-3.5 w-3.5" /> {entry.trophies.toLocaleString('fa-IR')}
+        </span>
+      </div>
+    </div>
+  );
+});
 
 export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps) {
   const [subTab, setSubTab] = useState<'leagues' | 'leaderboard'>('leagues');
@@ -17,7 +99,7 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
 
   return (
     <div
-      className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <GamePanel
@@ -103,7 +185,7 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
                   </div>
                   <div className="h-2.5 rounded-full bg-black/80 border border-amber-400/35 overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-l from-amber-300 via-violet-400 to-fuchsia-500 transition-all duration-300"
+                      className="h-full bg-gradient-to-l from-amber-300 via-violet-400 to-fuchsia-500 transition-transform duration-300"
                       style={{ width: `${leagueStatus.progressPercent}%` }}
                     />
                   </div>
@@ -111,7 +193,7 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pr-1">
               {leagueStatus?.leagues.map(({ league, unlocked, claimed, canClaim }) => (
                 <div
                   key={league.id}
@@ -214,56 +296,14 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pr-1">
               {!leaderboard ? (
                 <div className="py-12 text-center text-xs text-neutral-300">
                   در حال بارگذاری جدول برترین‌ها...
                 </div>
               ) : (
                 leaderboard.entries.map((entry) => (
-                  <div
-                    key={entry.userId}
-                    className={[
-                      'px-3 py-1.5 rounded border flex items-center justify-between text-[11px] font-bold',
-                      entry.isCurrentUser
-                        ? 'bg-emerald-900/30 border-emerald-400/55 text-amber-50'
-                        : entry.rank <= 3
-                          ? 'bg-amber-900/20 border-amber-400/40 text-amber-50'
-                          : 'bg-[#151424]/85 border-white/10 text-neutral-200',
-                    ].join(' ')}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={[
-                          'w-7 text-center font-black game-num shrink-0',
-                          entry.rank === 1
-                            ? 'text-amber-300 text-sm'
-                            : entry.rank === 2
-                              ? 'text-slate-200'
-                              : entry.rank === 3
-                                ? 'text-orange-300'
-                                : 'text-neutral-400',
-                        ].join(' ')}
-                      >
-                        {entry.rank <= 3 ? (
-                          <GameIcon
-                            name={entry.rank === 1 ? 'medal_gold' : entry.rank === 2 ? 'medal_silver' : 'medal_bronze'}
-                            className="h-5 w-5"
-                          />
-                        ) : `#${entry.rank}`}
-                      </span>
-                      <AvatarFrame frameId={entry.equippedFrameId} sizeClass="h-7 w-7">
-                        <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
-                          <GameIcon name="crown" className="h-3.5 w-3.5" />
-                        </div>
-                      </AvatarFrame>
-                      <span className="truncate font-black">{entry.username}</span>
-                      <LeagueBadge trophies={entry.trophies} compact />
-                    </div>
-                    <span className="game-num text-amber-300 shrink-0 inline-flex items-center gap-1">
-                      <GameIcon name="trophy" className="h-3.5 w-3.5" /> {entry.trophies.toLocaleString('fa-IR')}
-                    </span>
-                  </div>
+                  <LeaderboardRow key={entry.userId} entry={entry} />
                 ))
               )}
             </div>

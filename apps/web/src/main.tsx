@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import 'vazirmatn/misc/Farsi-Digits/Vazirmatn-FD-font-face.css';
 import { App } from './App';
 import './index.css';
 

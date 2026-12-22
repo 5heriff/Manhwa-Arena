@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.1",
   "factions": [
     {
       "id": "hunters",
@@ -79,15 +79,15 @@
         "ultimate": {
           "id": "jinwoo_ult",
           "nameFa": "برخیز! (ارتش سایه‌ها)",
-          "descriptionFa": "ارتش سایه‌ها به تمام دشمنان یورش می‌برد. اگر دشمنی با این ضربه حذف شود، ۴۰٪ نوار بیداری جین-وو پر می‌شود.",
+          "descriptionFa": "ارتش سایه‌ها به تمام دشمنان یورش می‌برد. اگر دشمنی با این ضربه حذف شود، ۳۵٪ نوار بیداری جین-وو پر می‌شود.",
           "ultPanelQuote": "برخیز!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "all_enemies",
           "effects": [
-            { "type": "damage", "multiplier": 1.85, "onKillAuraRefund": 40 },
-            { "type": "apply_status", "status": "mark", "value": 0.2, "duration": 2, "chance": 0.7 }
+            { "type": "damage", "multiplier": 1.85, "onKillAuraRefund": 35 },
+            { "type": "apply_status", "status": "mark", "value": 0.2, "duration": 2, "chance": 0.75 }
           ]
         }
       }
@@ -105,14 +105,14 @@
         "basic": {
           "id": "dokja_basic",
           "nameFa": "ایمان نشکستنی",
-          "descriptionFa": "ضربه با شمشیر ایمان نشکستنی به یک دشمن با احتمال حذف یک باف مثبت از او.",
+          "descriptionFa": "ضربه با شمشیر ایمان نشکستنی به یک دشمن با احتمال ۶۵٪ حذف یک باف مثبت از او.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
             { "type": "damage", "multiplier": 0.95 },
-            { "type": "dispel", "count": 1, "chance": 0.6 }
+            { "type": "dispel", "count": 1, "chance": 0.65 }
           ]
         },
         "tactical": {
@@ -120,27 +120,27 @@
           "nameFa": "دیوار چهارم",
           "descriptionFa": "به یک یار سپر محافظتی می‌دهد و حمله او را برای ۲ نوبت ۲۰٪ بالا می‌برد.",
           "energyCost": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "auraGain": 35,
           "target": "single_ally",
           "effects": [
-            { "type": "shield", "scaleStat": "atk", "multiplier": 1.8, "duration": 2 },
+            { "type": "shield", "scaleStat": "atk", "multiplier": 1.35, "duration": 2 },
             { "type": "apply_status", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         },
         "ultimate": {
           "id": "dokja_ult",
           "nameFa": "سناریوی رستگاری",
-          "descriptionFa": "با فداکاری خود افکت «بقا از مرگ» را به کل تیم می‌دهد، همه را درمان کرده و ۱ انرژی به تیم اضافه می‌کند.",
+          "descriptionFa": "با فداکاری خود افکت «بقا از مرگ» (۱ نوبت) را به کل تیم می‌دهد، همه را درمان کرده و ۱ انرژی به تیم اضافه می‌کند.",
           "ultPanelQuote": "من تنها خواننده این داستانم؛ پایانش رو خودم می‌نویسم!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "all_allies",
           "effects": [
-            { "type": "apply_status", "status": "cheat_death", "value": 1, "duration": 2, "chance": 1.0 },
+            { "type": "apply_status", "status": "cheat_death", "value": 1, "duration": 1, "chance": 1.0 },
             { "type": "modify_energy", "amount": 1 },
-            { "type": "heal", "scaleStat": "atk", "multiplier": 1.1 }
+            { "type": "heal", "scaleStat": "atk", "multiplier": 0.85 }
           ]
         }
       }
@@ -214,8 +214,8 @@
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
-            { "type": "damage", "multiplier": 0.8 },
-            { "type": "heal", "targetOverride": "lowest_hp_ally", "scaleStat": "atk", "multiplier": 0.6 }
+            { "type": "damage", "multiplier": 0.85 },
+            { "type": "heal", "targetOverride": "lowest_hp_ally", "scaleStat": "atk", "multiplier": 0.4 }
           ]
         },
         "tactical": {
@@ -223,26 +223,26 @@
           "nameFa": "کلمات دلگرم‌کننده مربی",
           "descriptionFa": "با مهارت مربیگری یک یار را درمان کرده و با انتقال مقاومت، ۱ افکت منفی را از او پاک می‌کند.",
           "energyCost": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "auraGain": 35,
           "target": "single_ally",
           "effects": [
-            { "type": "heal", "scaleStat": "atk", "multiplier": 2.3 },
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.55 },
             { "type": "cleanse", "count": 1 }
           ]
         },
         "ultimate": {
           "id": "yoojin_ult",
           "nameFa": "پیمان مربی کلاس S",
-          "descriptionFa": "کل تیم را درمان می‌کند و برای ۲ نوبت افکت بازسازی جان (Regen) روی همه می‌گذارد.",
+          "descriptionFa": "کل تیم را درمان می‌کند و برای ۲ نوبت افکت بازسازی جان (Regen ۵٪) روی همه می‌گذارد.",
           "ultPanelQuote": "تا وقتی زیر بال و پر منید، هیچ‌کدومتون آسیب نمی‌بینه!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "all_allies",
           "effects": [
-            { "type": "heal", "scaleStat": "atk", "multiplier": 2.0 },
-            { "type": "apply_status", "status": "regen", "value": 0.08, "duration": 2, "chance": 1.0 }
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.25 },
+            { "type": "apply_status", "status": "regen", "value": 0.05, "duration": 2, "chance": 1.0 }
           ]
         }
       }
@@ -260,27 +260,27 @@
         "basic": {
           "id": "chungmyung_basic",
           "nameFa": "شمشیر شش تعادل",
-          "descriptionFa": "تکنیک پایه و بی‌نقص کوه هوا با احتمال ۵۰٪ ایجاد خونریزی روی هدف.",
+          "descriptionFa": "تکنیک پایه و بی‌نقص کوه هوا با احتمال ۵۵٪ ایجاد خونریزی روی هدف.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
             { "type": "damage", "multiplier": 1.0 },
-            { "type": "apply_status", "status": "bleed", "value": 0.25, "duration": 2, "chance": 0.5 }
+            { "type": "apply_status", "status": "bleed", "value": 0.25, "duration": 2, "chance": 0.55 }
           ]
         },
         "tactical": {
           "id": "chungmyung_tactical",
           "nameFa": "هفت شمشیر شکوفه آلو",
           "descriptionFa": "۳ ضربه برق‌آسا به دشمنان تصادفی می‌زند و روی آن‌ها خونریزی ایجاد می‌کند.",
-          "energyCost": 3,
+          "energyCost": 2,
           "cooldown": 2,
-          "auraGain": 40,
+          "auraGain": 35,
           "target": "random_enemies",
           "effects": [
-            { "type": "damage", "multiplier": 0.72, "hits": 3 },
-            { "type": "apply_status", "status": "bleed", "value": 0.3, "duration": 2, "chance": 0.75 }
+            { "type": "damage", "multiplier": 0.65, "hits": 3 },
+            { "type": "apply_status", "status": "bleed", "value": 0.28, "duration": 2, "chance": 0.7 }
           ]
         },
         "ultimate": {
@@ -312,13 +312,13 @@
         "basic": {
           "id": "yeowoon_basic",
           "nameFa": "نیروی شمشیر شیطانی",
-          "descriptionFa": "برش با انرژی شمشیر که ۲۵٪ آسیب واردشده را به جان خودش برمی‌گرداند.",
+          "descriptionFa": "برش با انرژی شمشیر که ۲۰٪ آسیب واردشده را به جان خودش برمی‌گرداند.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
-            { "type": "lifesteal_damage", "multiplier": 1.0, "lifestealPercent": 0.25 }
+            { "type": "lifesteal_damage", "multiplier": 1.0, "lifestealPercent": 0.2 }
           ]
         },
         "tactical": {
@@ -331,14 +331,14 @@
           "target": "self",
           "effects": [
             { "type": "cleanse", "count": 2 },
-            { "type": "heal", "scaleStat": "maxHp", "multiplier": 0.2 },
-            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+            { "type": "heal", "scaleStat": "maxHp", "multiplier": 0.14 },
+            { "type": "apply_status", "status": "def_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         },
         "ultimate": {
           "id": "yeowoon_ult",
           "nameFa": "شمشیر شیطان آسمانی",
-          "descriptionFa": "حمله ویرانگر با ۲۴ فرم شیطان آسمانی؛ باف‌های دشمن را می‌شکند و درمان او را مختل می‌کند.",
+          "descriptionFa": "حمله ویرانگر با ۲۴ فرم شیطان آسمانی؛ باف‌های دشمن را می‌شکند و درمان او را ۶۰٪ مختل می‌کند.",
           "ultPanelQuote": "نانو، حداکثر خروجی! دستت رو جدا می‌کنم.",
           "energyCost": 0,
           "auraCost": 100,
@@ -347,7 +347,7 @@
           "effects": [
             { "type": "dispel", "count": 2, "chance": 1.0 },
             { "type": "damage", "multiplier": 2.4 },
-            { "type": "apply_status", "status": "heal_block", "value": 0.5, "duration": 2, "chance": 1.0 }
+            { "type": "apply_status", "status": "heal_block", "value": 0.6, "duration": 2, "chance": 1.0 }
           ]
         }
       }
@@ -365,7 +365,7 @@
         "basic": {
           "id": "muwon_basic",
           "nameFa": "تیغه گل برفی",
-          "descriptionFa": "برش عمیق با شمشیر گل برفی (Snow Flower) که روی دشمن خونریزی ایجاد می‌کند.",
+          "descriptionFa": "برش عمیق با شمشیر گل برفی (Snow Flower) با احتمال ۶۵٪ ایجاد خونریزی روی دشمن.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
@@ -437,7 +437,7 @@
           "target": "self",
           "effects": [
             { "type": "apply_status", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 },
-            { "type": "shield", "scaleStat": "maxHp", "multiplier": 0.18, "duration": 2 }
+            { "type": "shield", "scaleStat": "maxHp", "multiplier": 0.14, "duration": 2 }
           ]
         },
         "ultimate": {
@@ -521,14 +521,14 @@
         "basic": {
           "id": "khun_basic",
           "nameFa": "نیزه یخی خون",
-          "descriptionFa": "پرتاب نیزه شینسوی یخی به یک دشمن با احتمال ۳۰٪ منجمد کردن او.",
+          "descriptionFa": "پرتاب نیزه شینسوی یخی به یک دشمن با احتمال ۱۸٪ منجمد کردن او.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
             { "type": "damage", "multiplier": 0.9 },
-            { "type": "apply_status", "status": "freeze", "value": 1, "duration": 1, "chance": 0.3 }
+            { "type": "apply_status", "status": "freeze", "value": 1, "duration": 1, "chance": 0.18 }
           ]
         },
         "tactical": {
@@ -536,11 +536,11 @@
           "nameFa": "شعله ماهی آتشین",
           "descriptionFa": "با قدرت ماهی آتشین خاندان یئون یک یار را درمان کرده و +۲۰ نوار بیداری به او می‌دهد.",
           "energyCost": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "auraGain": 35,
           "target": "single_ally",
           "effects": [
-            { "type": "heal", "scaleStat": "atk", "multiplier": 1.75 },
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.3 },
             { "type": "modify_aura", "amount": 20 }
           ]
         },
@@ -554,7 +554,7 @@
           "cooldown": 0,
           "target": "all_allies",
           "effects": [
-            { "type": "shield", "scaleStat": "atk", "multiplier": 1.7, "duration": 2 },
+            { "type": "shield", "scaleStat": "atk", "multiplier": 1.25, "duration": 2 },
             { "type": "apply_status", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         }
@@ -592,7 +592,7 @@
           "auraGain": 35,
           "target": "all_enemies",
           "effects": [
-            { "type": "apply_status", "status": "atk_down", "value": 0.2, "duration": 2, "chance": 0.85 },
+            { "type": "apply_status", "status": "atk_down", "value": 0.2, "duration": 2, "chance": 0.8 },
             { "type": "apply_status", "targetOverride": "self", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 }
           ]
         },
@@ -608,7 +608,7 @@
           "effects": [
             { "type": "damage", "multiplier": 1.75 },
             { "type": "apply_status", "status": "stun", "value": 1, "duration": 1, "chance": 1.0 },
-            { "type": "shield", "targetOverride": "all_allies", "scaleStat": "maxHp", "multiplier": 0.14, "duration": 2 }
+            { "type": "shield", "targetOverride": "all_allies", "scaleStat": "maxHp", "multiplier": 0.11, "duration": 2 }
           ]
         }
       }
@@ -633,7 +633,7 @@
           "target": "single_enemy",
           "effects": [
             { "type": "damage", "multiplier": 1.0 },
-            { "type": "apply_status", "targetOverride": "self", "status": "def_up", "value": 0.25, "duration": 1, "chance": 0.5 }
+            { "type": "apply_status", "targetOverride": "self", "status": "def_up", "value": 0.2, "duration": 1, "chance": 0.5 }
           ]
         },
         "tactical": {
@@ -646,7 +646,7 @@
           "target": "self",
           "effects": [
             { "type": "apply_status", "status": "taunt", "value": 1, "duration": 2, "chance": 1.0 },
-            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+            { "type": "apply_status", "status": "def_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         },
         "ultimate": {
@@ -679,40 +679,40 @@
         "basic": {
           "id": "zhuofan_basic",
           "nameFa": "تکنیک دگرگونی شیطانی",
-          "descriptionFa": "انرژی دشمن را می‌مکد و ۳۰٪ از آسیب واردشده را به جان خودش برمی‌گرداند.",
+          "descriptionFa": "انرژی دشمن را می‌مکد و ۲۲٪ از آسیب واردشده را به جان خودش برمی‌گرداند.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
           "target": "single_enemy",
           "effects": [
-            { "type": "lifesteal_damage", "multiplier": 0.95, "lifestealPercent": 0.3 }
+            { "type": "lifesteal_damage", "multiplier": 0.95, "lifestealPercent": 0.22 }
           ]
         },
         "tactical": {
           "id": "zhuofan_tactical",
           "nameFa": "شعله لاجوردی روح‌سوز",
-          "descriptionFa": "روح دشمن را می‌سوزاند، درمان او را مختل کرده (Heal Block) و ۱۵٪ نوار بیداری او را کم می‌کند.",
+          "descriptionFa": "روح دشمن را می‌سوزاند، درمان او را ۶۰٪ مختل کرده (Heal Block) و ۱۵٪ نوار بیداری او را کم می‌کند.",
           "energyCost": 2,
           "cooldown": 2,
           "auraGain": 35,
           "target": "single_enemy",
           "effects": [
             { "type": "damage", "multiplier": 1.45 },
-            { "type": "apply_status", "status": "heal_block", "value": 0.5, "duration": 2, "chance": 1.0 },
+            { "type": "apply_status", "status": "heal_block", "value": 0.6, "duration": 2, "chance": 1.0 },
             { "type": "modify_aura", "amount": -15 }
           ]
         },
         "ultimate": {
           "id": "zhuofan_ult",
           "nameFa": "روح اژدهای آسمانی",
-          "descriptionFa": "آزادسازی روح اژدهای آسمانی روی همه دشمنان با دزدی ۴۰٪ جان و کاهش دفاع آن‌ها.",
+          "descriptionFa": "آزادسازی روح اژدهای آسمانی روی همه دشمنان با دزدی ۲۵٪ جان و کاهش دفاع آن‌ها.",
           "ultPanelQuote": "در برابر امپراتور شیطانی، رحم معنایی نداره!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "all_enemies",
           "effects": [
-            { "type": "lifesteal_damage", "multiplier": 1.75, "lifestealPercent": 0.4 },
+            { "type": "lifesteal_damage", "multiplier": 1.75, "lifestealPercent": 0.25 },
             { "type": "apply_status", "status": "def_down", "value": 0.25, "duration": 2, "chance": 0.85 }
           ]
         }
@@ -746,27 +746,27 @@
           "nameFa": "اکسیر طول عمر",
           "descriptionFa": "به یک یار هم‌زمان درمان و سپر دفاعی می‌دهد.",
           "energyCost": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "auraGain": 35,
           "target": "single_ally",
           "effects": [
-            { "type": "heal", "scaleStat": "atk", "multiplier": 1.65 },
-            { "type": "shield", "scaleStat": "atk", "multiplier": 1.2, "duration": 2 }
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.15 },
+            { "type": "shield", "scaleStat": "atk", "multiplier": 0.85, "duration": 2 }
           ]
         },
         "ultimate": {
           "id": "xiaochun_ult",
           "nameFa": "کدکس زندگی جاودان",
-          "descriptionFa": "افکت‌های منفی کل تیم را پاک می‌کند، همه را درمان کرده و دفاع تیم را ۲ نوبت بالا می‌برد.",
+          "descriptionFa": "۱ افکت منفی کل تیم را پاک می‌کند، همه را درمان کرده و دفاع تیم را ۲ نوبت بالا می‌برد.",
           "ultPanelQuote": "من نمی‌خوام بمیرم! پس شما هم حق ندارید بمیرید!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "all_allies",
           "effects": [
-            { "type": "cleanse", "count": 2 },
-            { "type": "heal", "scaleStat": "atk", "multiplier": 1.85 },
-            { "type": "apply_status", "status": "def_up", "value": 0.25, "duration": 2, "chance": 1.0 }
+            { "type": "cleanse", "count": 1 },
+            { "type": "heal", "scaleStat": "atk", "multiplier": 1.2 },
+            { "type": "apply_status", "status": "def_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         }
       }
@@ -779,7 +779,7 @@
       "faction": "cultivation",
       "rarity": "common",
       "role": "bruiser",
-      "baseStats": { "hp": 1100, "atk": 124, "def": 44, "speed": 104, "critRate": 0.12 },
+      "baseStats": { "hp": 1100, "atk": 120, "def": 44, "speed": 104, "critRate": 0.12 },
       "skills": {
         "basic": {
           "id": "yangkai_basic",
@@ -802,22 +802,22 @@
           "auraGain": 35,
           "target": "single_enemy",
           "effects": [
-            { "type": "damage", "multiplier": 1.45 },
+            { "type": "damage", "multiplier": 1.4 },
             { "type": "apply_status", "targetOverride": "self", "status": "atk_up", "value": 0.2, "duration": 2, "chance": 1.0 }
           ]
         },
         "ultimate": {
           "id": "yangkai_ult",
           "nameFa": "تبدیل اژدهای باستانی",
-          "descriptionFa": "ضربه کوبنده با قدرت اژدهای باستانی به یک دشمن + بازیابی ۱۵٪ از کل جان خودش.",
+          "descriptionFa": "ضربه کوبنده با قدرت اژدهای باستانی به یک دشمن + بازیابی ۱۲٪ از کل جان خودش.",
           "ultPanelQuote": "در مسیر قله هنرهای رزمی، هیچ مانعی باقی نمی‌مونه!",
           "energyCost": 0,
           "auraCost": 100,
           "cooldown": 0,
           "target": "single_enemy",
           "effects": [
-            { "type": "damage", "multiplier": 2.35 },
-            { "type": "heal", "targetOverride": "self", "scaleStat": "maxHp", "multiplier": 0.15 }
+            { "type": "damage", "multiplier": 2.3 },
+            { "type": "heal", "targetOverride": "self", "scaleStat": "maxHp", "multiplier": 0.12 }
           ]
         }
       }
@@ -830,12 +830,12 @@
       "faction": "cultivation",
       "rarity": "common",
       "role": "control",
-      "baseStats": { "hp": 980, "atk": 112, "def": 36, "speed": 105, "critRate": 0.10 },
+      "baseStats": { "hp": 980, "atk": 116, "def": 36, "speed": 105, "critRate": 0.10 },
       "skills": {
         "basic": {
           "id": "tangsan_basic",
           "nameFa": "سلاح پنهان فرقه تانگ",
-          "descriptionFa": "پرتاب سوزن‌های سمی فرقه تانگ که روی دشمن افکت سم (Poison) می‌گذارد.",
+          "descriptionFa": "پرتاب سوزن‌های سمی فرقه تانگ با احتمال ۷۰٪ مسموم کردن دشمن.",
           "energyCost": 1,
           "cooldown": 0,
           "auraGain": 25,
@@ -849,12 +849,12 @@
           "id": "tangsan_tactical",
           "nameFa": "قفس علف نقره‌ای آبی",
           "descriptionFa": "دشمن را در علف‌های نقره‌ای به دام می‌اندازد و با احتمال ۶۵٪ او را ۱ نوبت استان (Stun) می‌کند.",
-          "energyCost": 3,
+          "energyCost": 2,
           "cooldown": 3,
           "auraGain": 35,
           "target": "single_enemy",
           "effects": [
-            { "type": "damage", "multiplier": 1.35 },
+            { "type": "damage", "multiplier": 1.2 },
             { "type": "apply_status", "status": "stun", "value": 1, "duration": 1, "chance": 0.65 }
           ]
         },

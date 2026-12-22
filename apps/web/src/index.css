@@ -1,14 +1,63 @@
 @import "tailwindcss";
 
+@property --frame-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@theme inline {
+  --font-sans: 'Vazirmatn FD', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-display: 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif;
+}
+
+:root {
+  --font-sans: 'Vazirmatn FD', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-display: 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif;
+  --color-text-primary: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+}
+
 @layer base {
   html,
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: 'Vazirmatn FD', 'Vazirmatn', sans-serif;
+  }
+
+  html,
   body {
-    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
     direction: rtl;
     background-color: #05050a;
-    color: #f4f4f8;
+    color: #F1F5F9;
+    line-height: 1.6;
+    font-weight: 400;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  .latin-code {
+    font-family: ui-monospace, 'Vazirmatn', monospace;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  .text-muted-ui {
+    color: #94A3B8;
+  }
+
+  .num-live {
+    font-variant-numeric: tabular-nums;
   }
 
   img,
@@ -16,42 +65,59 @@
     -webkit-user-drag: none;
     user-select: none;
   }
+
+  /* اسکرول‌بار سفارشی باریک و تیره-طلایی برای حذف کامل اسکرول سفید پیش‌فرض ویندوز */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(196, 152, 74, 0.48) rgba(8, 9, 18, 0.55);
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgba(8, 9, 18, 0.6);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(217, 175, 92, 0.72), rgba(140, 100, 42, 0.72));
+    border-radius: 999px;
+    border: 1px solid rgba(8, 9, 18, 0.65);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(245, 208, 120, 0.9), rgba(176, 128, 52, 0.9));
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: rgba(8, 9, 18, 0.6);
+  }
 }
 
-/* ===== حس بازی موبایل: اعداد و تیترهای کادردار با خط جوهر مشکی ===== */
+/* ===== اعداد و تیترهای شفاف و خوانا با فونت Vazirmatn FD ===== */
 .game-num {
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  -webkit-text-stroke: 0.9px #07070d;
-  paint-order: stroke fill;
-  text-shadow:
-    0 1.5px 0 #05050a,
-    0 -0.8px 0 #05050a,
-    1px 0 0 #05050a,
-    -1px 0 0 #05050a,
-    0 2.5px 5px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .game-num-lg {
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  -webkit-text-stroke: 1.4px #06060b;
-  paint-order: stroke fill;
-  text-shadow:
-    0 2px 0 #05050a,
-    0 -1px 0 #05050a,
-    1.2px 0 0 #05050a,
-    -1.2px 0 0 #05050a,
-    0 4px 10px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .game-title-stroke {
-  font-weight: 900;
-  -webkit-text-stroke: 0.75px #07070d;
-  paint-order: stroke fill;
-  text-shadow:
-    0 1.5px 0 #05050a,
-    0 3px 6px rgba(0, 0, 0, 0.9);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* کنتراست بالای آیکون‌های داخل دکمه‌های رنگی */
+.game-btn-colored-content .game-icon {
+  color: #FFFFFF;
 }
 
 /* ===== حذف اسکرول‌بار زشت مرورگر و جایگزینی با اسکرول‌بار ظریف بازی ===== */
@@ -850,4 +916,1190 @@
 
 .comic-bubble-shadow {
   box-shadow: 4px 4px 0px #0a0a12;
+}
+
+/* ===== انیمیشن‌های باکیفیت قاب‌های آواتار بدون Canvas (GPU-composited) ===== */
+@keyframes frame-angle-spin {
+  0% {
+    --frame-angle: 0deg;
+  }
+  100% {
+    --frame-angle: 360deg;
+  }
+}
+
+@keyframes frame-specular-sheen {
+  0% {
+    transform: translate3d(-135%, -135%, 0) rotate(28deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  28% {
+    transform: translate3d(135%, 135%, 0) rotate(28deg);
+    opacity: 0.7;
+  }
+  30%, 100% {
+    transform: translate3d(135%, 135%, 0) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes frame-svg-energy {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -120;
+  }
+}
+
+.avatar-frame-tier-metallic {
+  position: relative;
+}
+
+.avatar-frame-tier-legendary {
+  position: relative;
+  animation: frame-angle-spin 5.5s linear infinite;
+}
+
+.avatar-frame-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 38%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0.12) 62%,
+    transparent 100%
+  );
+  transform: translate3d(-135%, -135%, 0) rotate(28deg);
+  animation: frame-specular-sheen 3.5s ease-in-out infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.avatar-frame-svg-energy {
+  animation: frame-svg-energy 6.5s linear infinite;
+}
+
+/* ===== اسکلِتون شیمر تیره و ظریف برای لود نرم تصاویر ===== */
+@keyframes img-shimmer-slide {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.img-shimmer {
+  background: linear-gradient(
+    110deg,
+    rgba(22, 20, 38, 0.92) 8%,
+    rgba(58, 48, 92, 0.65) 22%,
+    rgba(217, 175, 92, 0.14) 30%,
+    rgba(22, 20, 38, 0.92) 44%
+  );
+  background-size: 200% 100%;
+  animation: img-shimmer-slide 1.5s linear infinite;
+}
+
+/* ===== پوسته‌های لوکس چندلایه کارت پروفایل (بدون Canvas، با بافت SVG Data-URI) ===== */
+.profile-skin-default {
+  --skin-accent: #e3be76;
+  --skin-card-bg: rgba(17, 15, 31, 0.9);
+  --skin-card-border: rgba(217, 175, 92, 0.28);
+  --skin-glow: rgba(217, 175, 92, 0.18);
+  --skin-divider: rgba(217, 175, 92, 0.25);
+  --skin-tab-bg: rgba(18, 16, 32, 0.92);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(217, 175, 92, 0.08) 0%, transparent 55%),
+    linear-gradient(180deg, #17182a 0%, #0d0e19 60%, #090a12 100%);
+  border: 2px solid rgba(217, 175, 92, 0.42);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(255, 240, 200, 0.1),
+    inset 0 1px 0 rgba(254, 240, 138, 0.22),
+    inset 0 -18px 36px rgba(0, 0, 0, 0.7);
+}
+
+.profile-skin-royal_violet {
+  --skin-accent: #d8b4fe;
+  --skin-card-bg: rgba(28, 13, 56, 0.82);
+  --skin-card-border: rgba(192, 132, 252, 0.48);
+  --skin-glow: rgba(168, 85, 247, 0.45);
+  --skin-divider: rgba(192, 132, 252, 0.38);
+  --skin-tab-bg: rgba(24, 11, 48, 0.9);
+  background:
+    radial-gradient(ellipse at 88% 4%, rgba(192, 132, 252, 0.34) 0%, transparent 48%),
+    radial-gradient(ellipse at 8% 96%, rgba(99, 102, 241, 0.28) 0%, transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(126, 34, 206, 0.16) 0%, transparent 65%),
+    url("data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 2 L46 24 L24 46 L2 24 Z' fill='none' stroke='%23d8b4fe' stroke-opacity='0.12' stroke-width='0.9'/%3E%3Cpath d='M24 10 L38 24 L24 38 L10 24 Z' fill='none' stroke='%23facc15' stroke-opacity='0.08' stroke-width='0.6'/%3E%3Ccircle cx='24' cy='24' r='2' fill='%23e9d5ff' fill-opacity='0.12'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, #2b1256 0%, #140b2e 52%, #0e0820 100%);
+  border: 2px solid #c084fc;
+  outline: 1px solid rgba(250, 204, 21, 0.28);
+  outline-offset: -5px;
+  box-shadow:
+    0 26px 68px rgba(0, 0, 0, 0.94),
+    0 0 44px rgba(168, 85, 247, 0.38),
+    inset 0 0 0 1px rgba(233, 213, 255, 0.22),
+    inset 0 0 38px rgba(168, 85, 247, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.profile-skin-glacial_crystal {
+  --skin-accent: #bae6fd;
+  --skin-card-bg: rgba(9, 32, 54, 0.8);
+  --skin-card-border: rgba(125, 211, 252, 0.52);
+  --skin-glow: rgba(56, 189, 248, 0.48);
+  --skin-divider: rgba(125, 211, 252, 0.38);
+  --skin-tab-bg: rgba(7, 26, 44, 0.9);
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(186, 230, 253, 0.34) 0%, transparent 45%),
+    radial-gradient(ellipse at 10% 100%, rgba(14, 165, 233, 0.3) 0%, transparent 50%),
+    radial-gradient(circle at 48% 35%, rgba(34, 211, 238, 0.16) 0%, transparent 60%),
+    url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 28 L28 0 L56 28 L28 56 Z M14 0 L42 56 M42 0 L14 56' fill='none' stroke='%23bae6fd' stroke-opacity='0.11' stroke-width='0.8'/%3E%3Cpath d='M28 0 L28 56 M0 28 L56 28' fill='none' stroke='%2338bdf8' stroke-opacity='0.06' stroke-width='0.6'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, #0d3b5c 0%, #071d32 52%, #051322 100%);
+  border: 2px solid #7dd3fc;
+  outline: 1px solid rgba(224, 242, 254, 0.35);
+  outline-offset: -5px;
+  box-shadow:
+    0 26px 68px rgba(0, 0, 0, 0.94),
+    0 0 46px rgba(56, 189, 248, 0.38),
+    inset 0 0 0 1px rgba(224, 242, 254, 0.26),
+    inset 0 0 40px rgba(56, 189, 248, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.profile-skin-crimson_velvet {
+  --skin-accent: #fda4af;
+  --skin-card-bg: rgba(46, 11, 24, 0.84);
+  --skin-card-border: rgba(251, 113, 133, 0.48);
+  --skin-glow: rgba(244, 63, 94, 0.46);
+  --skin-divider: rgba(251, 113, 133, 0.36);
+  --skin-tab-bg: rgba(38, 8, 20, 0.92);
+  background:
+    radial-gradient(ellipse at 86% 2%, rgba(251, 113, 133, 0.3) 0%, transparent 48%),
+    radial-gradient(ellipse at 12% 98%, rgba(190, 18, 60, 0.36) 0%, transparent 52%),
+    radial-gradient(circle at 50% 45%, rgba(136, 19, 55, 0.22) 0%, transparent 65%),
+    url("data:image/svg+xml,%3Csvg width='36' height='36' viewBox='0 0 36 36' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 18 L18 0 L36 18 L18 36 Z' fill='none' stroke='%23fda4af' stroke-opacity='0.09' stroke-width='0.8'/%3E%3Ccircle cx='18' cy='0' r='1.2' fill='%23fecdd3' fill-opacity='0.14'/%3E%3Ccircle cx='18' cy='36' r='1.2' fill='%23fecdd3' fill-opacity='0.14'/%3E%3Ccircle cx='0' cy='18' r='1.2' fill='%23fecdd3' fill-opacity='0.14'/%3E%3Ccircle cx='36' cy='18' r='1.2' fill='%23fecdd3' fill-opacity='0.14'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, #4a0e22 0%, #1d0710 55%, #12040a 100%);
+  border: 2px solid #fb7185;
+  outline: 1px solid rgba(254, 205, 211, 0.28);
+  outline-offset: -5px;
+  box-shadow:
+    0 26px 68px rgba(0, 0, 0, 0.95),
+    0 0 46px rgba(244, 63, 94, 0.36),
+    inset 0 0 0 1px rgba(254, 205, 211, 0.2),
+    inset 0 0 44px rgba(190, 18, 60, 0.26),
+    inset 0 1px 0 rgba(255, 228, 230, 0.35);
+}
+
+.profile-skin-obsidian_gold {
+  --skin-accent: #fde047;
+  --skin-card-bg: rgba(20, 16, 12, 0.88);
+  --skin-card-border: rgba(250, 204, 21, 0.54);
+  --skin-glow: rgba(250, 204, 21, 0.45);
+  --skin-divider: rgba(250, 204, 21, 0.38);
+  --skin-tab-bg: rgba(16, 13, 10, 0.92);
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(253, 224, 71, 0.28) 0%, transparent 46%),
+    radial-gradient(ellipse at 12% 100%, rgba(180, 83, 9, 0.34) 0%, transparent 50%),
+    radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.1) 0%, transparent 62%),
+    url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 24 L26 36 L44 18 L72 28 L96 8 M12 96 L38 68 L62 76 L96 52 M0 62 L24 58 L48 86' fill='none' stroke='%23facc15' stroke-opacity='0.14' stroke-width='0.95' stroke-linejoin='round'/%3E%3Cpath d='M0 26 L26 38 L44 20 L72 30 L96 10' fill='none' stroke='%23fef08a' stroke-opacity='0.09' stroke-width='0.5'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, #241b10 0%, #0b0a0e 56%, #1f1508 100%);
+  border: 2px solid #facc15;
+  outline: 1px solid rgba(254, 240, 138, 0.42);
+  outline-offset: -5px;
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.96),
+    0 0 50px rgba(250, 204, 21, 0.32),
+    inset 0 0 0 1px rgba(254, 240, 138, 0.24),
+    inset 0 0 42px rgba(217, 119, 6, 0.2),
+    inset 0 1px 0 rgba(254, 249, 195, 0.48);
+}
+
+.profile-skin-metallic-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.profile-skin-metallic-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.1) 0%, transparent 24%, transparent 74%, rgba(255, 255, 255, 0.06) 100%),
+    radial-gradient(circle at 0% 0%, var(--skin-glow, rgba(217, 175, 92, 0.18)) 0%, transparent 32%),
+    radial-gradient(circle at 100% 0%, var(--skin-glow, rgba(217, 175, 92, 0.18)) 0%, transparent 32%),
+    radial-gradient(circle at 0% 100%, var(--skin-glow, rgba(217, 175, 92, 0.14)) 0%, transparent 28%),
+    radial-gradient(circle at 100% 100%, var(--skin-glow, rgba(217, 175, 92, 0.14)) 0%, transparent 28%);
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.profile-skin-metallic-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border-radius: 13px;
+  border: 1px solid var(--skin-divider, rgba(217, 175, 92, 0.25));
+  z-index: 2;
+}
+
+/* =====================================================================
+   استیکرهای برش‌آزاد انیمیشنی مانهوایی (۱۰۰٪ CSS GPU + SVG تزئینی، بدون Canvas و بدون ایموجی)
+   ===================================================================== */
+@keyframes sticker-spring-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.32, 0.24) rotate(-5deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.16, 0.86) rotate(2deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(0.92, 1.09) rotate(-1deg);
+  }
+  84% {
+    transform: translate3d(0, -1px, 0) scale(1.03, 0.98) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+}
+
+/* حباب کری‌خوانی کمیک — ورود فنری با تاخیر ۱۲۰ms */
+@keyframes sticker-bubble-in {
+  0% {
+    opacity: 0;
+    transform: skewX(-6deg) scale(0.45) translate3d(0, 8px, 0);
+  }
+  58% {
+    opacity: 1;
+    transform: skewX(-6deg) scale(1.09) translate3d(0, -2px, 0);
+  }
+  82% {
+    transform: skewX(-6deg) scale(0.97) translate3d(0, 1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: skewX(-6deg) scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sticker-bubble-compact-in {
+  0% {
+    opacity: 0;
+    transform: skewX(-4deg) scale(0.75) translate3d(0, 4px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: skewX(-4deg) scale(1.05) translate3d(0, -1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: skewX(-4deg) scale(1) translate3d(0, 0, 0);
+  }
+}
+
+/* 1. smirk: کج شدن سر با غرور + جرقه براق کنار چشم */
+@keyframes sticker-smirk-tilt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-2deg) scale(1);
+  }
+  45% {
+    transform: translate3d(0, -4px, 0) rotate(5.5deg) scale(1.03);
+  }
+  70% {
+    transform: translate3d(0, -2px, 0) rotate(3.5deg) scale(1.015);
+  }
+}
+
+@keyframes sticker-sparkle-pop {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.4) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.22) rotate(18deg);
+  }
+  60% {
+    opacity: 0.7;
+    transform: scale(0.82) rotate(36deg);
+  }
+}
+
+/* 2. shock: لرزش تیز افقی + خطوط شوک کمیک اطراف سر */
+@keyframes sticker-shock-jolt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  6% {
+    transform: translate3d(-5px, -2px, 0) scale(1.08, 0.94);
+  }
+  12% {
+    transform: translate3d(5px, 1px, 0) scale(0.95, 1.07);
+  }
+  18% {
+    transform: translate3d(-4px, 0, 0) scale(1.04, 0.97);
+  }
+  24% {
+    transform: translate3d(4px, -1px, 0) scale(0.98, 1.03);
+  }
+  30% {
+    transform: translate3d(-2px, 0, 0) scale(1.02);
+  }
+  36% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sticker-shock-lines {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  16%, 32% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  52% {
+    opacity: 0.18;
+    transform: scale(0.95);
+  }
+}
+
+/* 3. gg: پرش شاد نرم + ستاره‌های طلایی چشمک‌زن */
+@keyframes sticker-gg-bounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  22% {
+    transform: translate3d(0, 2px, 0) scale(1.07, 0.93);
+  }
+  44% {
+    transform: translate3d(0, -6px, 0) scale(0.95, 1.07);
+  }
+  66% {
+    transform: translate3d(0, 1px, 0) scale(1.03, 0.97);
+  }
+  82% {
+    transform: translate3d(0, -2px, 0) scale(0.99, 1.02);
+  }
+}
+
+@keyframes sticker-star-twinkle {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.55) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(24deg);
+  }
+}
+
+/* 4. sweat: لرزش عصبی ملایم + قطره عرق آبی لغزنده کنار شقیقه */
+@keyframes sticker-sweat-twitch {
+  0%, 56%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  62% {
+    transform: translate3d(-2px, 0, 0) rotate(-2deg);
+  }
+  68% {
+    transform: translate3d(2px, 0.5px, 0) rotate(2deg);
+  }
+  74% {
+    transform: translate3d(-1.5px, 0, 0) rotate(-1.4deg);
+  }
+  80% {
+    transform: translate3d(1px, 0, 0) rotate(0.9deg);
+  }
+}
+
+@keyframes sticker-sweat-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  78% {
+    opacity: 0.95;
+    transform: translate3d(0, 12px, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 19px, 0) scale(0.75);
+  }
+}
+
+/* 5. rage: تکان شدید + رگ عصبانیت کمیک سرخ تپنده و هاله سرخ */
+@keyframes sticker-rage-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  10% {
+    transform: translate3d(-3.5px, -2px, 0) scale(1.05) rotate(-3deg);
+  }
+  20% {
+    transform: translate3d(3.5px, 2px, 0) scale(1.06) rotate(3deg);
+  }
+  30% {
+    transform: translate3d(-3px, 1.5px, 0) scale(1.04) rotate(-2deg);
+  }
+  40% {
+    transform: translate3d(3px, -1.5px, 0) scale(1.06) rotate(2deg);
+  }
+  50% {
+    transform: translate3d(-2px, -1px, 0) scale(1.03) rotate(-1.5deg);
+  }
+  60% {
+    transform: translate3d(2px, 1px, 0) scale(1.03) rotate(1.5deg);
+  }
+  75% {
+    transform: translate3d(-1px, 0, 0) scale(1.01) rotate(-0.8deg);
+  }
+}
+
+@keyframes sticker-rage-vein {
+  0%, 100% {
+    transform: scale(0.88);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.24);
+    opacity: 1;
+  }
+}
+
+@keyframes sticker-rage-aura {
+  0%, 100% {
+    opacity: 0.48;
+    filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.72));
+  }
+  50% {
+    opacity: 0.96;
+    filter: drop-shadow(0 0 18px rgba(244, 63, 94, 1));
+  }
+}
+
+@keyframes sticker-rage-spark {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 6px), var(--sy, -10px), 0) scale(1.2);
+  }
+}
+
+/* 6. respect: زوم خونسرد ملایم + هاله بنفش/یخی دور کله */
+@keyframes sticker-respect-zoom {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.06);
+  }
+}
+
+@keyframes sticker-respect-aura {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+/* 7. yawn: تاب خوردن خواب‌آلود + حروف Zzz شناور به سمت بالا */
+@keyframes sticker-yawn-sway {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg) scale(1, 0.98);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0) rotate(3deg) scale(0.97, 1.03);
+  }
+}
+
+@keyframes sticker-zzz-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.65) rotate(-8deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--zx, 10px), -20px, 0) scale(1.15) rotate(8deg);
+  }
+}
+
+/* 8. laugh: پرش‌های سریع پی‌درپی خنده + خطوط انفجار خنده کمیک */
+@keyframes sticker-laugh-bounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+  12% {
+    transform: translate3d(-1px, -5px, 0) scale(1.04, 0.95) rotate(-3deg);
+  }
+  24% {
+    transform: translate3d(1px, 1px, 0) scale(0.96, 1.05) rotate(2deg);
+  }
+  36% {
+    transform: translate3d(-1px, -6px, 0) scale(1.05, 0.94) rotate(-2deg);
+  }
+  48% {
+    transform: translate3d(1px, 1px, 0) scale(0.97, 1.04) rotate(3deg);
+  }
+  62% {
+    transform: translate3d(0, -4px, 0) scale(1.03, 0.97) rotate(-1.5deg);
+  }
+  78% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes sticker-laugh-burst {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.88);
+  }
+  30%, 60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+/* 9. cry: لرزش بغض + قطرات اشک آبشاری آبی در دو طرف صورت */
+@keyframes sticker-cry-sob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  15% {
+    transform: translate3d(-1.5px, 2px, 0) scale(1.03, 0.96);
+  }
+  30% {
+    transform: translate3d(1.5px, 0, 0) scale(0.98, 1.03);
+  }
+  45% {
+    transform: translate3d(-1px, 2.5px, 0) scale(1.04, 0.95);
+  }
+  60% {
+    transform: translate3d(1px, 0.5px, 0) scale(0.98, 1.02);
+  }
+  80% {
+    transform: translate3d(0, 1.5px, 0) scale(1.01, 0.99);
+  }
+}
+
+@keyframes sticker-tear-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -3px, 0) scale(0.7, 0.5);
+  }
+  20% {
+    opacity: 0.95;
+    transform: translate3d(0, 4px, 0) scale(1, 1.25);
+  }
+  80% {
+    opacity: 0.9;
+    transform: translate3d(var(--tx, 2px), 16px, 0) scale(0.95, 1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 4px), 24px, 0) scale(0.65, 0.8);
+  }
+}
+
+/* 10. hype: جهش روبه‌جلو با انرژی + شعله‌ها و جرقه‌های طلایی-نارنجی صعودی */
+@keyframes sticker-hype-surge {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  28% {
+    transform: translate3d(0, 2px, 0) scale(1.08, 0.92);
+  }
+  52% {
+    transform: translate3d(0, -6px, 0) scale(1.12, 1.12) rotate(-2deg);
+  }
+  72% {
+    transform: translate3d(0, -3px, 0) scale(1.06, 1.06) rotate(2deg);
+  }
+}
+
+@keyframes sticker-flame-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.55);
+  }
+  30% {
+    opacity: 0.95;
+    transform: translate3d(var(--fx, 0px), -4px, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--fx, 0px) * 1.4), -22px, 0) scale(0.45);
+  }
+}
+
+.sticker-spring-in {
+  animation: sticker-spring-in 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-origin: bottom center;
+  will-change: transform, opacity;
+}
+
+.sticker-bubble-pop {
+  animation: sticker-bubble-in 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+  will-change: transform, opacity;
+}
+
+.sticker-bubble-compact-pop {
+  animation: sticker-bubble-compact-in 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-smirk {
+  animation: sticker-smirk-tilt 2.4s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-sparkle-svg {
+  animation: sticker-sparkle-pop 1.6s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-shock {
+  animation: sticker-shock-jolt 1.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-shock-svg {
+  animation: sticker-shock-lines 1.3s ease-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-gg {
+  animation: sticker-gg-bounce 1.6s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-star-svg {
+  animation: sticker-star-twinkle 1.35s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-sweat {
+  animation: sticker-sweat-twitch 2.1s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-sweat-drop {
+  animation: sticker-sweat-drop 1.55s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-rage {
+  animation: sticker-rage-shake 0.68s linear infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-rage-vein {
+  animation: sticker-rage-vein 0.72s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-rage-aura {
+  animation: sticker-rage-aura 0.85s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+.sticker-rage-spark {
+  animation: sticker-rage-spark 0.9s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-respect {
+  animation: sticker-respect-zoom 2.6s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-respect-aura {
+  animation: sticker-respect-aura 2.2s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-yawn {
+  animation: sticker-yawn-sway 2.8s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-zzz-item {
+  animation: sticker-zzz-rise 2.2s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-laugh {
+  animation: sticker-laugh-bounce 0.95s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-laugh-burst {
+  animation: sticker-laugh-burst 0.95s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-cry {
+  animation: sticker-cry-sob 1.15s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-tear-drop {
+  animation: sticker-tear-fall 1.25s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.sticker-motion-hype {
+  animation: sticker-hype-surge 1.35s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.sticker-flame-item {
+  animation: sticker-flame-rise 1.05s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+/* =====================================================================
+   افکت‌های آلتیمیت و فینیشر KO (۱۰۰٪ CSS + SVG برداری، بدون Canvas)
+   ===================================================================== */
+@keyframes arena-hit-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  10% {
+    transform: translate3d(-12px, 6px, 0) scale(1.018);
+  }
+  22% {
+    transform: translate3d(11px, -7px, 0) scale(1.012);
+  }
+  34% {
+    transform: translate3d(-9px, -4px, 0) scale(1.014);
+  }
+  48% {
+    transform: translate3d(8px, 5px, 0) scale(1.006);
+  }
+  62% {
+    transform: translate3d(-6px, 3px, 0);
+  }
+  76% {
+    transform: translate3d(3px, -2px, 0);
+  }
+  90% {
+    transform: translate3d(-1px, 1px, 0);
+  }
+}
+
+.arena-hit-shake {
+  animation: arena-hit-shake 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+@keyframes fvfx-flash-fade {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.92;
+  }
+  34% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fvfx-edge-flash {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.95;
+  }
+  32% {
+    opacity: 0.25;
+  }
+  44% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* فریم ضربه تاریک مانهوایی ۸۰ms */
+@keyframes fvfx-impact-frame {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 0.96;
+  }
+  8% {
+    opacity: 0.96;
+  }
+  14% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fvfx-ring-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.18);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
+  }
+}
+
+@keyframes fvfx-speedlines-spin {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) rotate(0deg);
+  }
+  16% {
+    opacity: 0.65;
+  }
+  70% {
+    opacity: 0.38;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22) rotate(22deg);
+  }
+}
+
+@keyframes fvfx-svg-draw {
+  0% {
+    stroke-dashoffset: 1000;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  32% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  74% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -400;
+    opacity: 0;
+  }
+}
+
+@keyframes fvfx-bolt-draw {
+  0% {
+    stroke-dashoffset: 900;
+    opacity: 0;
+  }
+  9% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+  44% {
+    opacity: 0.35;
+  }
+  58% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes fvfx-slash-clip {
+  0% {
+    opacity: 0;
+    clip-path: polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%);
+    transform: scale(0.96);
+  }
+  14% {
+    opacity: 1;
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    transform: scale(1.02);
+  }
+  65% {
+    opacity: 0.9;
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    clip-path: polygon(100% 0%, 100% 0%, 100% 100%, 100% 100%);
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fvfx-seal-expand {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.28) rotate(-75deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08) rotate(8deg);
+  }
+  65% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1.02) rotate(42deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.38) rotate(95deg);
+  }
+}
+
+@keyframes fvfx-rift-open {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.12) rotate(-8deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08) rotate(0deg);
+  }
+  62% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1.12) rotate(3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.35) rotate(6deg);
+  }
+}
+
+@keyframes fvfx-spark-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.3);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--fx, 60px)), calc(-50% + var(--fy, -40px)), 0) rotate(var(--frot, 90deg)) scale(0.15);
+  }
+}
+
+@keyframes fvfx-ko-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-9deg);
+    filter: blur(4px);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(0.92) rotate(2deg);
+    filter: blur(0px);
+  }
+  26% {
+    transform: scale(1.08) rotate(-1deg);
+  }
+  36%, 76% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22) rotate(2deg);
+  }
+}
+
+.fvfx-speedlines-conic {
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    transparent 5deg,
+    var(--fvfx-line, rgba(255, 255, 255, 0.4)) 5.5deg,
+    var(--fvfx-line, rgba(255, 255, 255, 0.4)) 7deg,
+    transparent 7.5deg,
+    transparent 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 18%, black 52%, black 100%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 18%, black 52%, black 100%);
+}
+
+/* =====================================================================
+   بهینه‌سازی رندر و GPU لابی (توقف انیمیشن پس‌زمینه + ایزوله‌سازی اسکرول)
+   ===================================================================== */
+.lobby-bg-paused,
+.lobby-bg-paused * {
+  animation-play-state: paused !important;
+}
+
+.scroll-contain {
+  contain: layout paint;
+  will-change: scroll-position;
+}
+
+.card-cv {
+  contain: layout style paint;
+}
+
+/* ایستا نگه داشتن انیمیشن فریم‌ها و آیکون‌های کازمتیک در ویترین فروشگاه تا زمان هاور */
+.cosmetics-static-grid .avatar-frame-tier-legendary,
+.cosmetics-static-grid .avatar-frame-sheen,
+.cosmetics-static-grid .avatar-frame-svg-energy,
+.cosmetics-static-grid .img-shimmer {
+  animation-play-state: paused !important;
+  will-change: auto;
+}
+
+.cosmetics-static-grid .cosmetic-card:hover .avatar-frame-tier-legendary,
+.cosmetics-static-grid .cosmetic-card:hover .avatar-frame-sheen,
+.cosmetics-static-grid .cosmetic-card:hover .avatar-frame-svg-energy {
+  animation-play-state: running !important;
+}
+
+.sticker-hover-only .sticker-hover-img {
+  filter: none;
+}
+
+.group:hover .sticker-hover-only .sticker-hover-img,
+.sticker-hover-only.sticker-active .sticker-hover-img {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
+/* توقف انیمیشن استیکرها در فروشگاه تا زمان هاور یا کلیک */
+.sticker-hover-only .sticker-motion-smirk,
+.sticker-hover-only .sticker-motion-shock,
+.sticker-hover-only .sticker-motion-gg,
+.sticker-hover-only .sticker-motion-sweat,
+.sticker-hover-only .sticker-motion-rage,
+.sticker-hover-only .sticker-motion-respect,
+.sticker-hover-only .sticker-motion-yawn,
+.sticker-hover-only .sticker-motion-laugh,
+.sticker-hover-only .sticker-motion-cry,
+.sticker-hover-only .sticker-motion-hype,
+.sticker-hover-only .sticker-sparkle-svg,
+.sticker-hover-only .sticker-shock-svg,
+.sticker-hover-only .sticker-star-svg,
+.sticker-hover-only .sticker-sweat-drop,
+.sticker-hover-only .sticker-rage-vein,
+.sticker-hover-only .sticker-rage-aura,
+.sticker-hover-only .sticker-rage-spark,
+.sticker-hover-only .sticker-respect-aura,
+.sticker-hover-only .sticker-zzz-item,
+.sticker-hover-only .sticker-laugh-burst,
+.sticker-hover-only .sticker-tear-drop,
+.sticker-hover-only .sticker-flame-item {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+.group:hover .sticker-hover-only .sticker-motion-smirk,
+.group:hover .sticker-hover-only .sticker-motion-shock,
+.group:hover .sticker-hover-only .sticker-motion-gg,
+.group:hover .sticker-hover-only .sticker-motion-sweat,
+.group:hover .sticker-hover-only .sticker-motion-rage,
+.group:hover .sticker-hover-only .sticker-motion-respect,
+.group:hover .sticker-hover-only .sticker-motion-yawn,
+.group:hover .sticker-hover-only .sticker-motion-laugh,
+.group:hover .sticker-hover-only .sticker-motion-cry,
+.group:hover .sticker-hover-only .sticker-motion-hype,
+.group:hover .sticker-hover-only .sticker-sparkle-svg,
+.group:hover .sticker-hover-only .sticker-shock-svg,
+.group:hover .sticker-hover-only .sticker-star-svg,
+.group:hover .sticker-hover-only .sticker-sweat-drop,
+.group:hover .sticker-hover-only .sticker-rage-vein,
+.group:hover .sticker-hover-only .sticker-rage-aura,
+.group:hover .sticker-hover-only .sticker-rage-spark,
+.group:hover .sticker-hover-only .sticker-respect-aura,
+.group:hover .sticker-hover-only .sticker-zzz-item,
+.group:hover .sticker-hover-only .sticker-laugh-burst,
+.group:hover .sticker-hover-only .sticker-tear-drop,
+.group:hover .sticker-hover-only .sticker-flame-item,
+.sticker-hover-only.sticker-active .sticker-motion-smirk,
+.sticker-hover-only.sticker-active .sticker-motion-shock,
+.sticker-hover-only.sticker-active .sticker-motion-gg,
+.sticker-hover-only.sticker-active .sticker-motion-sweat,
+.sticker-hover-only.sticker-active .sticker-motion-rage,
+.sticker-hover-only.sticker-active .sticker-motion-respect,
+.sticker-hover-only.sticker-active .sticker-motion-yawn,
+.sticker-hover-only.sticker-active .sticker-motion-laugh,
+.sticker-hover-only.sticker-active .sticker-motion-cry,
+.sticker-hover-only.sticker-active .sticker-motion-hype,
+.sticker-hover-only.sticker-active .sticker-sparkle-svg,
+.sticker-hover-only.sticker-active .sticker-shock-svg,
+.sticker-hover-only.sticker-active .sticker-star-svg,
+.sticker-hover-only.sticker-active .sticker-sweat-drop,
+.sticker-hover-only.sticker-active .sticker-rage-vein,
+.sticker-hover-only.sticker-active .sticker-rage-aura,
+.sticker-hover-only.sticker-active .sticker-rage-spark,
+.sticker-hover-only.sticker-active .sticker-respect-aura,
+.sticker-hover-only.sticker-active .sticker-zzz-item,
+.sticker-hover-only.sticker-active .sticker-laugh-burst,
+.sticker-hover-only.sticker-active .sticker-tear-drop,
+.sticker-hover-only.sticker-active .sticker-flame-item {
+  animation-play-state: running;
 }

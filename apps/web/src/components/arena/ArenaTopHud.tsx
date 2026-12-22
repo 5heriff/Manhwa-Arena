@@ -1,25 +1,36 @@
 import {
+  DEFAULT_EQUIPPED_STICKER_IDS,
   FACTION_BY_ID,
+  STICKER_BY_ID,
   SUDDEN_DEATH_TURN,
   TURN_DURATION_SECONDS,
   type EmoteId,
   type FactionId,
   type MatchMode,
 } from '@manhwa-arena/shared';
-import type { ActiveEmoteBubble } from '../../store/battleStore';
 import { soundManager } from '../../utils/soundManager';
+import { getCharacterPortraitUrl } from '../../utils/assets';
+import { SmartImage } from '../common/SmartImage';
 import { SoundToggleButton } from '../common/SoundToggleButton';
-import { AvatarFrame, EmoteSticker, GameButton, GameIcon, LeagueBadge, ResourceIcon } from '../game-ui';
+import { AnimatedSticker, AvatarFrame, GameButton, GameIcon, LeagueBadge, ResourceIcon } from '../game-ui';
 import { useGameStore } from '../../store/gameStore';
-import { EMOTE_ITEMS, FACTION_VISUALS } from './constants';
+import { FACTION_VISUALS } from './constants';
 
 interface ArenaTopHudProps {
   playerName: string;
   playerTrophies: number;
+  playerFrameId?: string;
+  playerCollectorAvatarId?: string | null;
+  playerAvatarHeroId?: string | null;
+  playerFallbackHeroId?: string | null;
   mySynergyFaction: FactionId | null;
   mySynergyCount: number;
   opponentName: string;
   opponentTrophies: number;
+  opponentFrameId?: string;
+  opponentCollectorAvatarId?: string | null;
+  opponentAvatarHeroId?: string | null;
+  opponentFallbackHeroId?: string | null;
   enemySynergyFaction: FactionId | null;
   enemySynergyCount: number;
   matchMode: MatchMode;
@@ -28,8 +39,6 @@ interface ArenaTopHudProps {
   isAnimating: boolean;
   secondsLeft: number;
   connected: boolean;
-  myEmote: ActiveEmoteBubble | null;
-  enemyEmote: ActiveEmoteBubble | null;
   emoteMenuOpen: boolean;
   emoteCooldownLeft: number;
   onToggleEmoteMenu: () => void;
@@ -41,10 +50,18 @@ interface ArenaTopHudProps {
 export function ArenaTopHud({
   playerName,
   playerTrophies,
+  playerFrameId,
+  playerCollectorAvatarId,
+  playerAvatarHeroId,
+  playerFallbackHeroId,
   mySynergyFaction,
   mySynergyCount,
   opponentName,
   opponentTrophies,
+  opponentFrameId,
+  opponentCollectorAvatarId,
+  opponentAvatarHeroId,
+  opponentFallbackHeroId,
   enemySynergyFaction,
   enemySynergyCount,
   matchMode,
@@ -53,8 +70,6 @@ export function ArenaTopHud({
   isAnimating,
   secondsLeft,
   connected,
-  myEmote,
-  enemyEmote,
   emoteMenuOpen,
   emoteCooldownLeft,
   onToggleEmoteMenu,
@@ -65,10 +80,24 @@ export function ArenaTopHud({
   const timerPercent = Math.max(0, Math.min(100, (secondsLeft / TURN_DURATION_SECONDS) * 100));
   const mySynergyDef = mySynergyFaction ? FACTION_BY_ID.get(mySynergyFaction) : undefined;
   const enemySynergyDef = enemySynergyFaction ? FACTION_BY_ID.get(enemySynergyFaction) : undefined;
-  const myEmoteItem = myEmote ? EMOTE_ITEMS.find((e) => e.id === myEmote.emoteId) : undefined;
-  const enemyEmoteItem = enemyEmote ? EMOTE_ITEMS.find((e) => e.id === enemyEmote.emoteId) : undefined;
-  const isEmoteOnCooldown = emoteCooldownLeft > 0;
   const equippedFrameId = useGameStore((s) => s.profile?.equippedFrameId);
+  const profileCollectorAvatarId = useGameStore((s) => s.profile?.collectorAvatarId);
+  const profileAvatarHeroId = useGameStore((s) => s.profile?.avatarHeroId);
+  const equippedStickerIds = useGameStore((s) => s.profile?.equippedStickerIds);
+  const resolvedPlayerFrameId = playerFrameId ?? equippedFrameId;
+  const resolvedPlayerCollectorAvatarId =
+    playerCollectorAvatarId ?? profileCollectorAvatarId ?? null;
+  const resolvedPlayerHeroId =
+    playerAvatarHeroId ?? profileAvatarHeroId ?? playerFallbackHeroId ?? null;
+  const resolvedOpponentHeroId = opponentAvatarHeroId ?? opponentFallbackHeroId ?? null;
+  const myStickerList = (
+    equippedStickerIds && equippedStickerIds.length > 0
+      ? equippedStickerIds
+      : DEFAULT_EQUIPPED_STICKER_IDS
+  )
+    .map((id) => STICKER_BY_ID.get(id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const isEmoteOnCooldown = emoteCooldownLeft > 0;
 
   return (
     <header
@@ -78,11 +107,30 @@ export function ArenaTopHud({
       {/* بال چپ بالا: پلاک نامتقارن بازیکن خودی + مدالیون سینرژی */}
       <div dir="rtl" className="relative flex items-center mt-1.5 pointer-events-auto">
         {/* مدالیون بیرونی آواتار خودی */}
-        <AvatarFrame frameId={equippedFrameId} sizeClass="h-11 w-11" className="z-20 -ml-3">
-          <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#065f46,_#031a15)] flex items-center justify-center">
-            <GameIcon name="swords" className="h-5 w-5" />
-          </div>
-        </AvatarFrame>
+        <div className="relative z-20 -ml-3 shrink-0 rounded-full ring-2 ring-emerald-400/55 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
+          <AvatarFrame
+            frameId={resolvedPlayerFrameId}
+            collectorAvatarId={resolvedPlayerCollectorAvatarId}
+            sizeClass="h-11 w-11"
+          >
+            {resolvedPlayerHeroId ? (
+              <SmartImage
+                src={getCharacterPortraitUrl(resolvedPlayerHeroId)}
+                alt={playerName}
+                className="h-full w-full object-cover object-top"
+                fallback={
+                  <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#065f46,_#031a15)] flex items-center justify-center">
+                    <GameIcon name="swords" className="h-5 w-5" />
+                  </div>
+                }
+              />
+            ) : (
+              <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#065f46,_#031a15)] flex items-center justify-center">
+                <GameIcon name="swords" className="h-5 w-5" />
+              </div>
+            )}
+          </AvatarFrame>
+        </div>
 
         {/* بدنه پلاک اریب نام بازیکن خودی */}
         <div
@@ -126,20 +174,6 @@ export function ArenaTopHud({
             </div>
           </div>
         </div>
-
-        {/* حباب کمیک ایموت خودی */}
-        {myEmote && myEmoteItem && (
-          <div
-            key={myEmote.id}
-            className="absolute top-14 left-0 z-40 animate-comic-bubble pointer-events-none"
-          >
-            <div className="relative rounded-2xl bg-amber-50 text-neutral-950 px-3 py-1.5 text-xs font-black border-[2.5px] border-neutral-950 comic-bubble-shadow whitespace-nowrap flex items-center gap-1.5">
-              <EmoteSticker emoteId={myEmoteItem.id} className="h-6 w-6" />
-              <span>{myEmoteItem.labelFa}</span>
-              <span className="absolute -top-2 right-4 h-3 w-3 rotate-45 bg-amber-50 border-t-[2.5px] border-r-[2.5px] border-neutral-950" />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* پنل آویزان بالای وسط (Top Center Hanging Crest) چسبیده به لبه بالای صفحه */}
@@ -175,7 +209,7 @@ export function ArenaTopHud({
               اتمام نوبت
             </GameButton>
 
-            {/* شمارنده درشت نوبت + نوار تایمر ۱۸ ثانیه‌ای براق فرورفته در قاب */}
+            {/* شمارنده درشت نوبت + نوار تایمر ۳۰ ثانیه‌ای براق فرورفته در قاب */}
             <div className="flex flex-col items-center min-w-[106px]">
               <div className="flex items-center gap-1.5 leading-none">
                 <span className="text-base game-num-lg text-amber-200 leading-none">
@@ -289,14 +323,14 @@ export function ArenaTopHud({
                     <span className="text-emerald-300">آماده</span>
                   )}
                 </div>
-                {EMOTE_ITEMS.map((item) => (
+                {myStickerList.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     disabled={isEmoteOnCooldown || !connected}
-                    onClick={() => onPickEmote(item.id)}
+                    onClick={() => onPickEmote(item.id as EmoteId)}
                     className={[
-                      'flex items-center gap-1.5 px-2 py-1.5 text-right transition border',
+                      'flex items-center gap-2 px-2 py-1.5 text-right transition border',
                       isEmoteOnCooldown || !connected
                         ? 'bg-white/[0.03] border-white/5 text-neutral-500 cursor-not-allowed opacity-60'
                         : 'bg-[#232136] border-amber-500/30 hover:bg-amber-500/25 hover:border-amber-300/70 text-amber-50 cursor-pointer active:scale-95',
@@ -305,9 +339,14 @@ export function ArenaTopHud({
                       clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
                     }}
                   >
-                    <EmoteSticker emoteId={item.id} className="h-6 w-6" />
-                    <span className="text-[10px] font-black leading-tight truncate game-title-stroke">
-                      {item.labelFa}
+                    <AnimatedSticker stickerId={item.id} sizeClass="h-9 w-9" animateEnter={false} />
+                    <span className="flex flex-col items-start min-w-0">
+                      <span className="text-[10px] font-black leading-tight truncate game-title-stroke">
+                        {item.nameFa}
+                      </span>
+                      <span className="text-[8.5px] font-bold text-amber-200/80 leading-tight truncate">
+                        {item.calloutText}
+                      </span>
                     </span>
                   </button>
                 ))}
@@ -376,32 +415,31 @@ export function ArenaTopHud({
           </div>
 
           {/* مدالیون بیرونی آواتار حریف */}
-          <div
-            className="relative z-20 -mr-3 h-11 w-11 rounded-full p-[2.5px] shrink-0"
-            style={{
-              background: 'linear-gradient(155deg, #fecdd3 0%, #e11d48 45%, #4c0519 100%)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.9), 0 0 0 1.5px #07070d',
-            }}
-          >
-            <div className="h-full w-full rounded-full bg-[radial-gradient(circle_at_35%_30%,_#881337,_#1f0610)] flex items-center justify-center text-lg">
-              <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5" />
-            </div>
+          <div className="relative z-20 -mr-3 shrink-0 rounded-full ring-2 ring-rose-500/60 shadow-[0_0_14px_rgba(244,63,94,0.35)]">
+            <AvatarFrame
+              frameId={opponentFrameId}
+              collectorAvatarId={opponentCollectorAvatarId}
+              sizeClass="h-11 w-11"
+            >
+              {resolvedOpponentHeroId ? (
+                <SmartImage
+                  src={getCharacterPortraitUrl(resolvedOpponentHeroId)}
+                  alt={opponentName}
+                  className="h-full w-full object-cover object-top"
+                  fallback={
+                    <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#881337,_#1f0610)] flex items-center justify-center">
+                      <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5" />
+                    </div>
+                  }
+                />
+              ) : (
+                <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#881337,_#1f0610)] flex items-center justify-center">
+                  <GameIcon name={matchMode === 'pve' ? 'boss' : 'swords'} className="h-5 w-5" />
+                </div>
+              )}
+            </AvatarFrame>
           </div>
         </div>
-
-        {/* حباب کمیک ایموت حریف */}
-        {enemyEmote && enemyEmoteItem && (
-          <div
-            key={enemyEmote.id}
-            className="absolute top-14 right-0 z-40 animate-comic-bubble pointer-events-none"
-          >
-            <div className="relative rounded-2xl bg-rose-50 text-neutral-950 px-3 py-1.5 text-xs font-black border-[2.5px] border-neutral-950 comic-bubble-shadow whitespace-nowrap flex items-center gap-1.5">
-              <EmoteSticker emoteId={enemyEmoteItem.id} className="h-6 w-6" />
-              <span>{enemyEmoteItem.labelFa}</span>
-              <span className="absolute -top-2 left-4 h-3 w-3 rotate-45 bg-rose-50 border-t-[2.5px] border-l-[2.5px] border-neutral-950" />
-            </div>
-          </div>
-        )}
       </div>
     </header>
   );

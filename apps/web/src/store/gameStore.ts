@@ -7,7 +7,7 @@ import type {
 import { api } from '../lib/api';
 import { soundManager } from '../utils/soundManager';
 
-export type LobbyTab = 'battle' | 'heroes' | 'shop';
+export type LobbyTab = 'battle' | 'heroes' | 'shop' | 'clan';
 
 const TOKEN_STORAGE_KEY = 'manhwa_arena_token';
 const USERNAME_STORAGE_KEY = 'manhwa_arena_last_username';
@@ -27,6 +27,7 @@ interface GameStore {
   isBusy: boolean;
   queueSearching: boolean;
   queueMessageFa: string | null;
+  leaverLockoutUntil: number | null;
   chestRewardModal: ChestRewardDTO | null;
   toast: ToastMessage | null;
   lastUsername: string;
@@ -43,6 +44,7 @@ interface GameStore {
   loadShop: () => Promise<void>;
   purchaseShopItem: (itemId: string) => Promise<boolean>;
   setQueueState: (searching: boolean, messageFa?: string | null) => void;
+  setLeaverLockoutUntil: (until: number | null) => void;
   closeChestRewardModal: () => void;
   showToast: (text: string, kind?: ToastMessage['kind']) => void;
 }
@@ -59,6 +61,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   isBusy: false,
   queueSearching: false,
   queueMessageFa: null,
+  leaverLockoutUntil: null,
   chestRewardModal: null,
   toast: null,
   lastUsername: localStorage.getItem(USERNAME_STORAGE_KEY) ?? '',
@@ -118,6 +121,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       activeTab: 'battle',
       queueSearching: false,
       queueMessageFa: null,
+      leaverLockoutUntil: null,
       chestRewardModal: null,
     });
   },
@@ -240,6 +244,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setQueueState: (searching, messageFa = null) =>
     set({ queueSearching: searching, queueMessageFa: messageFa }),
+
+  setLeaverLockoutUntil: (until) => set({ leaverLockoutUntil: until }),
 
   closeChestRewardModal: () => set({ chestRewardModal: null }),
 

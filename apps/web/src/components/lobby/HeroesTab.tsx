@@ -12,8 +12,7 @@ import {
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
 import { FACTION_VISUALS, RARITY_VISUALS, ROLE_LABELS_FA } from '../arena/constants';
-import { SmartImage } from '../common/SmartImage';
-import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { GameButton, GameIcon, GamePanel, SmoothImage } from '../game-ui';
 import { useGameStore } from '../../store/gameStore';
 import { getCharacterPortraitUrl, getSkillIconUrl } from '../../utils/assets';
 import { soundManager } from '../../utils/soundManager';
@@ -146,7 +145,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
       </div>
 
       {/* لیست ۱۶ قهرمان با قاب‌های کلکسیونی کمیابی و نمایش کامل چهره (1:1 بدون برش) */}
-      <div className="flex-1 overflow-y-auto game-scroll pl-1">
+      <div className="flex-1 overflow-y-auto game-scroll scroll-contain pl-1">
         <div className="grid grid-cols-5 gap-2.5 pb-2 pt-1.5">
           {CHARACTERS.map((char) => {
             const owned = ownedMap.get(char.id);
@@ -170,7 +169,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                 key={char.id}
                 onClick={() => toggleSelect(char.id)}
                 className={[
-                  'relative p-[2.5px] transition-all duration-150',
+                  'relative p-[2.5px] transition-transform duration-150 card-cv',
                   owned ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110' : 'opacity-52 grayscale-[65%] cursor-default',
                   isPicked ? 'scale-[1.015]' : '',
                 ].join(' ')}
@@ -179,9 +178,6 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                   background: isPicked
                     ? 'linear-gradient(160deg, #fef08a 0%, #f59e0b 50%, #b45309 100%)'
                     : RARITY_FRAME_GRADIENT[char.rarity],
-                  filter: isPicked
-                    ? 'drop-shadow(0 0 12px rgba(251,191,36,0.65))'
-                    : 'drop-shadow(0 6px 12px rgba(0,0,0,0.85))',
                 }}
               >
                 <div
@@ -196,7 +192,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                       className="relative aspect-square w-full mb-1.5 bg-black/50 border border-white/15 overflow-hidden flex items-center justify-center"
                       style={{ clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%, 0 6px)' }}
                     >
-                      <SmartImage
+                      <SmoothImage
                         src={getCharacterPortraitUrl(char.id)}
                         alt={char.nameFa}
                         className="w-full h-full object-cover object-center pointer-events-none"
@@ -260,7 +256,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                       </div>
                       <div className="w-full h-2 rounded-full bg-black/70 border border-white/10 overflow-hidden p-[1px]">
                         <div
-                          className={`h-full rounded-full transition-all ${owned.canUpgrade ? 'bg-emerald-400' : rarityVis.bar}`}
+                          className={`h-full rounded-full transition-colors ${owned.canUpgrade ? 'bg-emerald-400' : rarityVis.bar}`}
                           style={{ width: `${cardProgress}%` }}
                         />
                       </div>
@@ -318,7 +314,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
 
         return createPortal(
           <div
-            className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[80] bg-[#06040d]/85 flex items-center justify-center p-4"
             onClick={() => setDetailCharId(null)}
           >
             <GamePanel
@@ -331,7 +327,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
               <div className="flex items-start justify-between gap-3 border-b border-amber-400/25 pb-3">
                 <div className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 rounded-lg overflow-hidden border-2 border-amber-400/60 bg-black/60">
-                    <SmartImage
+                    <SmoothImage
                       src={getCharacterPortraitUrl(detailChar.id)}
                       alt={detailChar.nameFa}
                       className="w-full h-full object-cover object-top"
@@ -390,7 +386,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                       }}
                     >
                       <div className="relative aspect-square w-full overflow-hidden rounded border border-white/15 bg-black/70">
-                        <SmartImage
+                        <SmoothImage
                           src={getSkillIconUrl(sk.id)}
                           alt={sk.nameFa}
                           className="w-full h-full object-cover object-center"

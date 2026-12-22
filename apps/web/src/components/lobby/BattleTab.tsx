@@ -8,7 +8,7 @@ import {
 import { FACTION_VISUALS } from '../arena/constants';
 import { useGameStore, type LobbyTab } from '../../store/gameStore';
 import { soundManager } from '../../utils/soundManager';
-import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { ClanBadge, GameButton, GameIcon, GamePanel } from '../game-ui';
 import { LobbyChestSlot } from './LobbyChestSlot';
 import { LobbyPedestalHero } from './LobbyPedestalHero';
 
@@ -21,6 +21,76 @@ interface BattleTabProps {
   onStartPractice: () => void;
   onOpenPveModal: () => void;
   onOpenTab: (tab: LobbyTab) => void;
+}
+
+function formatMmSsFa(totalSec: number): string {
+  const safe = Math.max(0, Math.ceil(totalSec));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins.toLocaleString('fa-IR', { minimumIntegerDigits: 2 })}:${secs.toLocaleString('fa-IR', { minimumIntegerDigits: 2 })}`;
+}
+
+function RankedBattleButton({
+  connected,
+  queueSearching,
+  onFindMatch,
+}: {
+  connected: boolean;
+  queueSearching: boolean;
+  onFindMatch: () => void;
+}) {
+  const leaverLockoutUntil = useGameStore((s) => s.leaverLockoutUntil);
+  const setLeaverLockoutUntil = useGameStore((s) => s.setLeaverLockoutUntil);
+  const [remainingSec, setRemainingSec] = useState(() =>
+    leaverLockoutUntil ? Math.max(0, Math.ceil((leaverLockoutUntil - Date.now()) / 1000)) : 0,
+  );
+
+  useEffect(() => {
+    if (!leaverLockoutUntil) {
+      setRemainingSec(0);
+      return;
+    }
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((leaverLockoutUntil - Date.now()) / 1000));
+      setRemainingSec(rem);
+      if (rem <= 0) {
+        setLeaverLockoutUntil(null);
+      }
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [leaverLockoutUntil, setLeaverLockoutUntil]);
+
+  const isLocked = remainingSec > 0;
+
+  return (
+    <GameButton
+      variant={isLocked ? 'stone' : 'gold'}
+      size="md"
+      fullWidth
+      disabled={!connected || queueSearching || isLocked}
+      onClick={() => {
+        soundManager.playSfx('ui_click');
+        onFindMatch();
+      }}
+      className="min-h-[54px]"
+    >
+      {isLocked ? (
+        <span className="flex flex-col items-center justify-center gap-0.5 leading-none text-rose-200">
+          <span className="text-[10px] font-black">قفل صف</span>
+          <span className="text-xs font-black tabular-nums game-num">
+            {formatMmSsFa(remainingSec)}
+          </span>
+        </span>
+      ) : (
+        <>
+          <GameIcon name="swords" className="h-4 w-4" />
+          <span className="text-sm">{queueSearching ? 'جستجو...' : 'نبرد!'}</span>
+        </>
+      )}
+    </GameButton>
+  );
 }
 
 export function BattleTab({
@@ -76,7 +146,7 @@ export function BattleTab({
           style={{
             clipPath: 'polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%)',
             background: 'linear-gradient(180deg, rgba(28,24,42,0.88), rgba(10,10,18,0.92))',
-            filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.88))',
+            filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.45))',
             borderBottom: '1.5px solid rgba(217,175,92,0.55)',
           }}
         >
@@ -125,7 +195,7 @@ export function BattleTab({
             clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
             background: 'linear-gradient(180deg, rgba(24,20,34,0.9), rgba(9,9,16,0.94))',
             borderBottom: '1.5px solid rgba(251,191,36,0.5)',
-            filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.88))',
+            filter: 'drop-shadow(0 3px 7px rgba(0,0,0,0.45))',
           }}
         >
           <GameIcon name="crown" className="h-5 w-5" />
@@ -193,6 +263,36 @@ export function BattleTab({
             <GameIcon name="cart" className="h-4 w-4" />
             <span>فروشگاه</span>
           </GameButton>
+
+          <GameButton
+            variant={profile.clanId ? 'emerald' : 'stone'}
+            size="sm"
+            fullWidth
+            onClick={() => {
+              soundManager.playSfx('ui_click');
+              onOpenTab('clan');
+            }}
+            className="relative"
+          >
+            {profile.clanId ? (
+              <ClanBadge
+                badgeId={profile.clanBadgeId}
+                sizeClass="h-5 w-5"
+                iconClass="h-3 w-3"
+              />
+            ) : (
+              <GameIcon name="users" className="h-4 w-4" />
+            )}
+            <span>کلن</span>
+            {profile.clanTag && (
+              <span
+                dir="ltr"
+                className="text-[8px] font-black px-1 py-[1px] rounded bg-black/55 border border-emerald-300/45 text-emerald-100 leading-none"
+              >
+                {profile.clanTag}
+              </span>
+            )}
+          </GameButton>
         </div>
 
         {/* وسط: ۴ جایگاه سکویی صندوقچه */}
@@ -214,20 +314,11 @@ export function BattleTab({
         {/* سمت چپ: دکمه‌های بزرگ و حجاری‌شده «نبرد!» و «برج چالش» + تمرین */}
         <div className="shrink-0 w-[238px] flex flex-col gap-1.5">
           <div className="grid grid-cols-2 gap-1.5">
-            <GameButton
-              variant="gold"
-              size="md"
-              fullWidth
-              disabled={!connected || queueSearching}
-              onClick={() => {
-                soundManager.playSfx('ui_click');
-                onFindMatch();
-              }}
-              className="min-h-[54px]"
-            >
-              <GameIcon name="swords" className="h-4 w-4" />
-              <span className="text-sm">{queueSearching ? 'جستجو...' : 'نبرد!'}</span>
-            </GameButton>
+            <RankedBattleButton
+              connected={connected}
+              queueSearching={queueSearching}
+              onFindMatch={onFindMatch}
+            />
 
             <GameButton
               variant="arcane"
@@ -272,7 +363,7 @@ export function BattleTab({
 
       {/* لایه جستجوی مچ‌میکینگ */}
       {queueSearching && (
-        <div className="absolute inset-0 z-50 bg-black/78 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4">
           <GamePanel variant="arcane" chamfer="lg" className="w-full max-w-sm" contentClassName="p-6 text-center space-y-4">
             <div className="mx-auto h-14 w-14 rounded-full border-4 border-violet-500/30 border-t-amber-400 animate-spin" />
             <div>

@@ -33,9 +33,9 @@ export function getBackgroundUrl(name: BackgroundName): string {
 }
 
 export function getBgmUrl(name: string): string {
-  return `${ASSETS_BASE}/audio/bgm/${name}.mp3`;
+  return `${ASSETS_BASE}/audio/bgm/${name}.aud`;
 }
 
 export function getSfxUrl(name: string): string {
-  return `${ASSETS_BASE}/audio/sfx/${name}.mp3`;
+  return `${ASSETS_BASE}/audio/sfx/${name}.aud`;
 }

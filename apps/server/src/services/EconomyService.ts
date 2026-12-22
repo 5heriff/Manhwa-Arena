@@ -4,9 +4,14 @@ import {
   CHARACTER_BY_ID,
   CHEST_CYCLE_LENGTH,
   CHEST_DURATIONS_SEC,
+  DEFAULT_ARENA_THEME_ID,
+  DEFAULT_BANNER_ID,
+  DEFAULT_CHAT_STYLE_ID,
   DEFAULT_EQUIPPED_FRAME_ID,
   DEFAULT_EQUIPPED_STICKER_IDS,
+  DEFAULT_FINISHER_VFX_ID,
   DEFAULT_PVE_MAX_STAGE_UNLOCKED,
+  DEFAULT_TITLE_ID,
   DEFAULT_USER_STARTING_CRYSTALS,
   DEFAULT_USER_STARTING_GOLD,
   FACTION_BY_ID,
@@ -20,8 +25,10 @@ import {
   type ChestRewardDTO,
   type ChestStatus,
   type ChestType,
+  type MatchEndReason,
   type MatchMode,
   type MatchRewardDTO,
+  type PlayerSide,
   type RarityId,
   type ShopItemDTO,
   type UserCharacterDTO,
@@ -31,6 +38,20 @@ import {
 import type { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { IWalletProvider } from '../adapters/wallet/IWalletProvider.js';
+import { generateUniquePlayerTag } from './ProfileService.js';
+import { getUtcDateKey } from './AdRewardService.js';
+import { isUserAdmin } from './AdminService.js';
+
+function parseClaimedPveStages(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<number>();
+  for (const item of raw) {
+    if (typeof item === 'number' && Number.isInteger(item) && item >= 1) {
+      unique.add(item);
+    }
+  }
+  return Array.from(unique).sort((a, b) => a - b);
+}
 
 /**
  * چرخه قطعی ۵۰ تایی صندوقچه:
@@ -71,10 +92,29 @@ export interface UpgradeRequirement {
   cards: number;
 }
 
+/**
+ * جدول پلکانی هزینه سکه ارتقای قهرمان بر اساس سطح مقصد (لول ۲ تا ۱۲).
+ * لول ۲: ۵۰، لول ۳: ۱۵۰، لول ۴: ۴۰۰، لول ۵: ۱۰۰۰، لول ۶: ۲۲۰۰ و ادامه متعادل تا لول ۱۲.
+ */
+export const UPGRADE_GOLD_COST_BY_TARGET_LEVEL: Readonly<Record<number, number>> = {
+  2: 50,
+  3: 150,
+  4: 400,
+  5: 1000,
+  6: 2200,
+  7: 4000,
+  8: 7000,
+  9: 11000,
+  10: 16000,
+  11: 24000,
+  12: 35000,
+};
+
 export function getUpgradeRequirement(rarity: RarityId, currentLevel: number): UpgradeRequirement | null {
   const rarityDef = CHARACTERS_CATALOG.rarities[rarity];
   if (currentLevel >= rarityDef.maxLevel) return null;
 
+  const targetLevel = currentLevel + 1;
   const stepsFromStart = Math.max(0, currentLevel - rarityDef.startLevel);
   const baseCards: Record<RarityId, number> = {
     common: 2,
@@ -82,16 +122,12 @@ export function getUpgradeRequirement(rarity: RarityId, currentLevel: number): U
     epic: 1,
     legendary: 1,
   };
-  const baseGold: Record<RarityId, number> = {
-    common: 100,
-    rare: 250,
-    epic: 450,
-    legendary: 800,
-  };
+  const goldCost = UPGRADE_GOLD_COST_BY_TARGET_LEVEL[targetLevel];
+  if (goldCost === undefined) return null;
 
   return {
     cards: baseCards[rarity] + stepsFromStart * 2,
-    gold: Math.round(baseGold[rarity] * Math.pow(1.45, stepsFromStart)),
+    gold: goldCost,
   };
 }
 
@@ -377,11 +413,14 @@ export class EconomyService {
     const starterLevel = CHARACTERS_CATALOG.rarities.common.startLevel;
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const playerTag = await generateUniquePlayerTag(tx);
       const user = await tx.user.create({
         data: {
           externalId,
+          playerTag,
           username,
           trophies: 0,
+          peakTrophies: 0,
           gold: DEFAULT_USER_STARTING_GOLD,
           crystals: DEFAULT_USER_STARTING_CRYSTALS,
           chestCycleIndex: 0,
@@ -421,6 +460,13 @@ export class EconomyService {
         characters: true,
         deck: { orderBy: { slotIndex: 'asc' } },
         chests: { orderBy: { slotIndex: 'asc' } },
+        clanMembership: {
+          include: {
+            clan: {
+              select: { id: true, name: true, tag: true, badgeId: true },
+            },
+          },
+        },
       },
     });
 
@@ -470,16 +516,36 @@ export class EconomyService {
       id: user.id,
       externalId: user.externalId,
       username: user.username,
+      playerTag: user.playerTag,
+      bio: user.bio ?? null,
+      avatarHeroId: user.avatarHeroId ?? null,
+      collectorAvatarId: user.collectorAvatarId ?? null,
+      showcaseHeroId: user.showcaseHeroId ?? null,
+      showcaseAuraId: user.showcaseAuraId ?? 'aura_default',
+      profileSkinId: user.profileSkinId ?? 'skin_default',
+      equippedBadges: Array.isArray(user.equippedBadges)
+        ? (user.equippedBadges as string[])
+        : [],
       trophies: user.trophies,
       gold: user.gold,
       crystals: user.crystals,
       chestCycleIndex: user.chestCycleIndex,
       totalMatchesPlayed: user.totalMatchesPlayed,
       pveMaxStageUnlocked: user.pveMaxStageUnlocked,
+      isAdmin: isUserAdmin(user),
       equippedFrameId: user.equippedFrameId ?? DEFAULT_EQUIPPED_FRAME_ID,
       equippedStickerIds: Array.isArray(user.equippedStickerIds)
         ? (user.equippedStickerIds as string[])
         : [...DEFAULT_EQUIPPED_STICKER_IDS],
+      bannerId: user.bannerId ?? DEFAULT_BANNER_ID,
+      titleId: user.titleId ?? DEFAULT_TITLE_ID,
+      chatStyleId: user.chatStyleId ?? DEFAULT_CHAT_STYLE_ID,
+      finisherVfxId: user.finisherVfxId ?? DEFAULT_FINISHER_VFX_ID,
+      arenaThemeId: user.arenaThemeId ?? DEFAULT_ARENA_THEME_ID,
+      clanId: user.clanMembership?.clan?.id ?? null,
+      clanName: user.clanMembership?.clan?.name ?? null,
+      clanTag: user.clanMembership?.clan?.tag ?? null,
+      clanBadgeId: user.clanMembership?.clan?.badgeId ?? null,
       characters: charDtos,
       deck,
       chests,
@@ -772,17 +838,23 @@ export class EconomyService {
     mode: MatchMode;
     winnerSide: 'p1' | 'p2';
     turns: number;
+    endedByForfeit?: boolean;
+    endReason?: MatchEndReason;
+    abandonedSide?: PlayerSide;
+    winnerDamageDealt?: number;
     pveStage?: number;
     p1UserId?: string;
     p2UserId?: string;
     p1Name: string;
     p2Name: string;
+    now?: Date;
   }): Promise<{ p1Reward?: MatchRewardDTO; p2Reward?: MatchRewardDTO }> {
     const existingLog = await this.prisma.matchLog.findUnique({
       where: { matchId: params.matchId },
     });
     if (existingLog) return {};
 
+    const now = params.now ?? new Date();
     const p1Won = params.winnerSide === 'p1';
     const p2Won = params.winnerSide === 'p2';
 
@@ -790,9 +862,16 @@ export class EconomyService {
       ? await this.applyPlayerMatchReward({
           matchId: params.matchId,
           userId: params.p1UserId,
+          side: 'p1',
           mode: params.mode,
           won: p1Won,
+          turns: params.turns,
+          endedByForfeit: params.endedByForfeit,
+          endReason: params.endReason,
+          abandonedSide: params.abandonedSide,
+          winnerDamageDealt: params.winnerDamageDealt,
           pveStage: params.pveStage,
+          now,
         })
       : undefined;
 
@@ -800,9 +879,16 @@ export class EconomyService {
       ? await this.applyPlayerMatchReward({
           matchId: params.matchId,
           userId: params.p2UserId,
+          side: 'p2',
           mode: params.mode,
           won: p2Won,
+          turns: params.turns,
+          endedByForfeit: params.endedByForfeit,
+          endReason: params.endReason,
+          abandonedSide: params.abandonedSide,
+          winnerDamageDealt: params.winnerDamageDealt,
           pveStage: params.pveStage,
+          now,
         })
       : undefined;
 
@@ -830,9 +916,16 @@ export class EconomyService {
   private async applyPlayerMatchReward(params: {
     matchId: string;
     userId: string;
+    side: PlayerSide;
     mode: MatchMode;
     won: boolean;
+    turns: number;
+    endedByForfeit?: boolean;
+    endReason?: MatchEndReason;
+    abandonedSide?: PlayerSide;
+    winnerDamageDealt?: number;
     pveStage?: number;
+    now: Date;
   }): Promise<MatchRewardDTO> {
     const user = await this.prisma.user.findUnique({
       where: { id: params.userId },
@@ -840,35 +933,111 @@ export class EconomyService {
     });
     if (!user) throw new Error('USER_NOT_FOUND');
 
+    const isFriendly = params.mode === 'friendly';
+    const isTournament = params.mode === 'tournament';
     const isPractice = params.mode === 'practice';
     const isPve = params.mode === 'pve';
+    const isRanked = !isPractice && !isPve && !isFriendly && !isTournament;
+    const isAbandoned =
+      params.abandonedSide !== undefined && params.side === params.abandonedSide;
+    // ضد Win-Trading: تسلیم آنی زیر راند ۳ با دمیج ناچیز (< 300) بدون صندوقچه، طلای برد روزانه و وین‌استریک
+    const isEarlyForfeitPenalty =
+      isRanked &&
+      params.won &&
+      params.endedByForfeit === true &&
+      params.turns < 3 &&
+      (params.winnerDamageDealt ?? 0) < 300;
     const pveStageDef =
       isPve && params.pveStage !== undefined
         ? PVE_STAGE_BY_NUMBER.get(params.pveStage)
         : undefined;
 
-    const trophyDelta = isPractice || isPve
-      ? 0
-      : params.won
-        ? MATCH_REWARDS.winTrophies
-        : MATCH_REWARDS.lossTrophies;
-
-    const goldEarned = isPve
-      ? params.won
-        ? (pveStageDef?.rewards.gold ?? 0)
-        : 0
-      : isPractice
-        ? params.won
-          ? MATCH_REWARDS.practiceWinGold
-          : 0
+    const trophyDelta =
+      isFriendly || isTournament || isPractice || isPve
+        ? 0
         : params.won
-          ? MATCH_REWARDS.winGold
-          : MATCH_REWARDS.lossGold;
+          ? MATCH_REWARDS.winTrophies
+          : MATCH_REWARDS.lossTrophies;
 
-    const crystalsEarned = isPve && params.won ? (pveStageDef?.rewards.crystals ?? 0) : 0;
+    const dateKey = getUtcDateKey(params.now);
+    const pvpGoldWinsToday = user.pvpGoldLastResetDate === dateKey ? user.pvpGoldWinsToday : 0;
+    let nextPvpGoldWinsToday = user.pvpGoldWinsToday;
+    let nextPvpGoldLastResetDate = user.pvpGoldLastResetDate;
+    let pvpGoldCapReached = false;
+
+    const claimedPveStages = parseClaimedPveStages((user as { claimedPveStages?: unknown }).claimedPveStages);
+    const isPveFirstClear =
+      isPve && params.won && pveStageDef ? !claimedPveStages.includes(pveStageDef.stage) : false;
+    const nextClaimedPveStages =
+      isPveFirstClear && pveStageDef
+        ? [...claimedPveStages, pveStageDef.stage].sort((a, b) => a - b)
+        : claimedPveStages;
+
+    let goldEarned = 0;
+    if (isAbandoned) {
+      goldEarned = 0;
+    } else if (isPve) {
+      goldEarned = params.won && isPveFirstClear ? (pveStageDef?.rewards.gold ?? 0) : 0;
+    } else if (isPractice) {
+      goldEarned = params.won ? MATCH_REWARDS.practiceWinGold : 0;
+    } else if (isRanked) {
+      if (params.won) {
+        if (isEarlyForfeitPenalty) {
+          goldEarned = 0;
+        } else if (pvpGoldWinsToday < MATCH_REWARDS.dailyPvpWinGoldCap) {
+          let pvpGoldMult = 1;
+          try {
+            const sysCfg = await this.prisma.systemConfig?.findUnique?.({
+              where: { id: 'default' },
+              select: { pvpWinGoldMultiplier: true },
+            });
+            if (sysCfg && typeof sysCfg.pvpWinGoldMultiplier === 'number' && Number.isFinite(sysCfg.pvpWinGoldMultiplier)) {
+              pvpGoldMult = Math.max(1, Math.min(5, sysCfg.pvpWinGoldMultiplier));
+            }
+          } catch {
+            pvpGoldMult = 1;
+          }
+          goldEarned = Math.round(MATCH_REWARDS.winGold * pvpGoldMult);
+          nextPvpGoldWinsToday = pvpGoldWinsToday + 1;
+          nextPvpGoldLastResetDate = dateKey;
+        } else {
+          goldEarned = 0;
+          nextPvpGoldWinsToday = pvpGoldWinsToday;
+          nextPvpGoldLastResetDate = dateKey;
+          pvpGoldCapReached = true;
+        }
+      } else {
+        goldEarned = MATCH_REWARDS.lossGold;
+      }
+    }
+
+    const crystalsEarned =
+      !isAbandoned && isPve && params.won && isPveFirstClear
+        ? (pveStageDef?.rewards.crystals ?? 0)
+        : 0;
 
     const newTrophies = Math.max(0, user.trophies + trophyDelta);
-    const totalMatchesPlayed = user.totalMatchesPlayed + 1;
+    const totalMatchesPlayed =
+      isFriendly || isTournament ? user.totalMatchesPlayed : user.totalMatchesPlayed + 1;
+
+    // به‌روزرسانی رکوردهای پروفایل (اوج کاپ، نوار برد PvP و بالاترین طبقه PvE)
+    const nextPeakTrophies = Math.max(user.peakTrophies ?? 0, user.trophies, newTrophies);
+    let nextCurrentWinStreak = user.currentWinStreak ?? 0;
+    let nextBestWinStreak = user.bestWinStreak ?? 0;
+    if (isRanked) {
+      if (params.won) {
+        if (!isEarlyForfeitPenalty) {
+          nextCurrentWinStreak = nextCurrentWinStreak + 1;
+          nextBestWinStreak = Math.max(nextBestWinStreak, nextCurrentWinStreak);
+        }
+      } else {
+        nextCurrentWinStreak = 0;
+      }
+    }
+    const nextHighestPveStage =
+      isPve && params.won && pveStageDef
+        ? Math.max(user.highestPveStage ?? 0, pveStageDef.stage)
+        : (user.highestPveStage ?? 0);
 
     let chestAwarded: MatchRewardDTO['chestAwarded'] = null;
     let chestSlotsFull = false;
@@ -885,7 +1054,7 @@ export class EconomyService {
         pveStageUnlockedNext = true;
       }
 
-      if (pveStageDef.rewards.chestType) {
+      if (isPveFirstClear && pveStageDef.rewards.chestType) {
         const usedSlots = new Set(user.chests.map((c) => c.slotIndex));
         let freeSlot: number | null = null;
         for (let i = 0; i < MAX_CHEST_SLOTS; i++) {
@@ -914,7 +1083,7 @@ export class EconomyService {
           chestSlotsFull = true;
         }
       }
-    } else if (!isPractice && !isPve && params.won) {
+    } else if (isRanked && params.won && !isEarlyForfeitPenalty) {
       const usedSlots = new Set(user.chests.map((c) => c.slotIndex));
       let freeSlot: number | null = null;
       for (let i = 0; i < MAX_CHEST_SLOTS; i++) {
@@ -949,11 +1118,45 @@ export class EconomyService {
       where: { id: user.id },
       data: {
         trophies: newTrophies,
+        peakTrophies: nextPeakTrophies,
+        currentWinStreak: nextCurrentWinStreak,
+        bestWinStreak: nextBestWinStreak,
+        highestPveStage: nextHighestPveStage,
         totalMatchesPlayed,
         chestCycleIndex: newChestCycleIndex,
         pveMaxStageUnlocked: newPveMaxStageUnlocked,
+        claimedPveStages: nextClaimedPveStages,
+        pvpGoldWinsToday: nextPvpGoldWinsToday,
+        pvpGoldLastResetDate: nextPvpGoldLastResetDate,
       },
     });
+
+    if (
+      newTrophies !== user.trophies &&
+      typeof this.prisma.clanMember?.findUnique === 'function' &&
+      typeof this.prisma.clanMember?.findMany === 'function' &&
+      typeof this.prisma.clan?.update === 'function'
+    ) {
+      try {
+        const membership = await this.prisma.clanMember.findUnique({
+          where: { userId: user.id },
+          select: { clanId: true },
+        });
+        if (membership?.clanId) {
+          const members = await this.prisma.clanMember.findMany({
+            where: { clanId: membership.clanId },
+            select: { user: { select: { trophies: true } } },
+          });
+          const totalTrophies = members.reduce((sum, m) => sum + (m.user?.trophies ?? 0), 0);
+          await this.prisma.clan.update({
+            where: { id: membership.clanId },
+            data: { totalTrophies },
+          });
+        }
+      } catch (err) {
+        console.error('[EconomyService] Failed to sync clan totalTrophies:', err);
+      }
+    }
 
     let newGold = user.gold;
     if (goldEarned > 0) {
@@ -989,6 +1192,7 @@ export class EconomyService {
       newTrophies,
       goldEarned,
       newGold,
+      pvpGoldCapReached: isRanked && params.won ? pvpGoldCapReached : undefined,
       crystalsEarned,
       newCrystals,
       chestAwarded,
@@ -998,6 +1202,9 @@ export class EconomyService {
       pveStage: isPve ? params.pveStage : undefined,
       pveMaxStageUnlocked: isPve ? newPveMaxStageUnlocked : undefined,
       pveStageUnlockedNext: isPve ? pveStageUnlockedNext : undefined,
+      pveFirstClear: isPve && params.won ? isPveFirstClear : undefined,
+      ...(isEarlyForfeitPenalty ? { earlyForfeitPenalty: true } : {}),
+      ...(isAbandoned ? { abandonedPenalty: true } : {}),
     };
   }
 

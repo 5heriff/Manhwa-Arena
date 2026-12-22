@@ -29,7 +29,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
     descriptionFa: 'در مبارزات پیروز شوید.',
     icon: 'swords',
     targetValue: 2,
-    rewardGold: 150,
+    rewardGold: 100,
     rewardPassXp: 60,
   },
   {
@@ -38,7 +38,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
     descriptionFa: 'مهارت نهایی (Ultimate) اجرا کنید.',
     icon: 'lightning',
     targetValue: 3,
-    rewardGold: 120,
+    rewardGold: 90,
     rewardPassXp: 50,
   },
   {
@@ -47,7 +47,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
     descriptionFa: 'مجموع دمیج وارد شده به دشمنان.',
     icon: 'flame',
     targetValue: 2500,
-    rewardGold: 140,
+    rewardGold: 95,
     rewardPassXp: 55,
   },
   {
@@ -56,7 +56,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
     descriptionFa: 'یک قهرمان را ارتقا دهید.',
     icon: 'upgrade',
     targetValue: 1,
-    rewardGold: 100,
+    rewardGold: 80,
     rewardPassXp: 45,
   },
   {
@@ -65,7 +65,7 @@ export const DAILY_QUEST_POOL: readonly QuestTemplateDef[] = [
     descriptionFa: 'یک مرحله از برج چالش را بازی کنید.',
     icon: 'tower',
     targetValue: 1,
-    rewardGold: 110,
+    rewardGold: 85,
     rewardPassXp: 50,
   },
 ] as const;
@@ -243,6 +243,7 @@ export class QuestService {
     },
     now = new Date(),
   ): Promise<void> {
+    if (stats.mode === 'friendly' || stats.mode === 'tournament') return;
     const deltas: Partial<Record<QuestType, number>> = {};
     if (stats.won) {
       deltas.WIN_MATCHES = 1;

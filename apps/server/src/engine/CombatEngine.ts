@@ -5,18 +5,21 @@ import {
   CombatActionInput,
   CombatEvent,
   FactionId,
+  MAX_AURA,
+  MAX_ENERGY,
+  MAX_SHIELD_RATIO,
   PlayerBattleState,
   PlayerSide,
+  SUDDEN_DEATH_TURN,
   SkillEffectDef,
   SkillSlot,
   StatusId,
+  getEscalationModifiers,
 } from '@manhwa-arena/shared';
 
-const MAX_ENERGY = 6;
-const MAX_AURA = 100;
-const SUDDEN_DEATH_TURN = 20;
 const CRIT_MULTIPLIER = 1.4;
 const LEVEL_GROWTH_PER_LEVEL = 0.07;
+const DEF_GROWTH_PER_LEVEL = 0.045;
 
 const DEBUFF_SET = new Set<StatusId>([
   'bleed', 'poison', 'stun', 'freeze', 'def_down', 'atk_down', 'heal_block', 'mark',
@@ -113,10 +116,11 @@ export class CombatEngine {
     const units: BattleUnit[] = team.map((member, index) => {
       const def = this.getCharDef(member.characterId);
       const scale = 1 + LEVEL_GROWTH_PER_LEVEL * (member.level - 1);
+      const defScale = 1 + DEF_GROWTH_PER_LEVEL * (member.level - 1);
 
       let maxHp = Math.round(def.baseStats.hp * scale);
       let atk = Math.round(def.baseStats.atk * scale);
-      let defStat = Math.round(def.baseStats.def * scale);
+      let defStat = Math.round(def.baseStats.def * defScale);
       let critRate = def.baseStats.critRate;
 
       // اعمال باف سینرژی روی کل تیم
@@ -230,10 +234,11 @@ export class CombatEngine {
 
     // اجرای تمام افکت‌های مهارت
     const hitTargetsForCounter = new Set<BattleUnit>();
+    const isAoeHit = skill.target === 'all_enemies';
     for (const effect of skill.effects) {
       const targetType = effect.targetOverride ?? skill.target;
       const targets = this.resolveTargets(state, caster, targetType, action.targetId);
-      this.applyEffect(state, caster, targets, effect, events, hitTargetsForCounter);
+      this.applyEffect(state, caster, targets, effect, events, hitTargetsForCounter, isAoeHit);
     }
 
     // شارژ Aura برای زننده مهارت
@@ -259,6 +264,40 @@ export class CombatEngine {
     return { ok: true, events };
   }
 
+  /**
+   * بررسی دقیق اینکه آیا بازیکن مشخص‌شده هنوز حداقل یک اکشن قانونی برای اجرا دارد یا خیر:
+   * - حداقل یک قهرمان زنده و غیرمتوقف (stun/freeze) که با انرژی فعلی بتواند مهارت/حمله اجرا کند
+   * - یا حداقل یک قهرمان زنده که نوار آلتیمیتش پر و قابل اجرا باشد
+   */
+  public hasAnyExecutableAction(state: BattleState, playerSide: PlayerSide): boolean {
+    if (state.winner) return false;
+
+    const player = state.players[playerSide];
+    const enemySide: PlayerSide = playerSide === 'p1' ? 'p2' : 'p1';
+    const enemy = state.players[enemySide];
+    const hasAliveEnemy = enemy.units.some((u) => u.alive);
+    if (!hasAliveEnemy) return false;
+
+    const slots: SkillSlot[] = ['basic', 'tactical', 'ultimate'];
+
+    for (const unit of player.units) {
+      if (!unit.alive) continue;
+      if (this.hasStatus(unit, 'stun') || this.hasStatus(unit, 'freeze')) continue;
+
+      const charDef = this.getCharDef(unit.characterId);
+      for (const slot of slots) {
+        const skill = charDef.skills[slot];
+        if (unit.cooldowns[slot] > 0) continue;
+        if (player.energy < skill.energyCost) continue;
+        const auraCost = skill.auraCost ?? 0;
+        if (unit.aura < auraCost) continue;
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   /** پایان نوبت بازیکن فعلی و انتقال به بازیکن بعدی */
   public endTurn(state: BattleState): CombatEvent[] {
     if (state.winner) return [];
@@ -266,7 +305,8 @@ export class CombatEngine {
     const events: CombatEvent[] = [];
     const endingPlayer = state.players[state.activeSide];
 
-    // کاهش مدت افکت‌ها و سپرهای بازیکن فعلی در پایان نوبتش
+    // کاهش مدت افکت‌ها و سپرهای بازیکن فعلی در پایان نوبتش و اعمال آسیب خستگی از راند ۱۴ به بعد
+    const endingEscalation = getEscalationModifiers(state.turn);
     for (const unit of endingPlayer.units) {
       if (!unit.alive) continue;
       unit.statuses = unit.statuses.filter((s) => {
@@ -290,7 +330,15 @@ export class CombatEngine {
         sh.duration -= 1;
         return sh.duration > 0 && sh.amount > 0;
       });
+
+      if (endingEscalation.fatiguePercent > 0 && unit.alive) {
+        const fatigueDmg = Math.max(1, Math.round(unit.maxHp * endingEscalation.fatiguePercent));
+        this.applyRawDamage(unit, fatigueDmg, events, 'fatigue');
+      }
     }
+
+    this.checkWinner(state, events);
+    if (state.winner) return events;
 
     // تغییر نوبت
     state.activeSide = state.activeSide === 'p1' ? 'p2' : 'p1';
@@ -300,6 +348,7 @@ export class CombatEngine {
     }
 
     const nextPlayer = state.players[state.activeSide];
+    const nextEscalation = getEscalationModifiers(state.turn);
 
     // شارژ انرژی (نوبت ۲ برای نفر دوم ۴ انرژی، و از آن به بعد +۴ تا سقف ۶)
     const energyGain = 4;
@@ -322,14 +371,14 @@ export class CombatEngine {
       for (const status of unit.statuses) {
         if (!unit.alive) break;
         if (status.id === 'bleed') {
-          const dmg = Math.round((status.sourceAtk ?? 100) * status.value);
+          const dmg = Math.round((status.sourceAtk ?? 100) * status.value * nextEscalation.damageMult);
           this.applyRawDamage(unit, dmg, events, 'bleed');
         } else if (status.id === 'poison') {
-          const dmg = Math.round(unit.maxHp * status.value);
+          const dmg = Math.round(unit.maxHp * status.value * nextEscalation.damageMult);
           this.applyRawDamage(unit, dmg, events, 'poison');
         } else if (status.id === 'regen') {
           const healAmt = Math.round(unit.maxHp * status.value);
-          this.applyHeal(unit, unit, healAmt, events, true);
+          this.applyHeal(state, unit, unit, healAmt, events, true);
         }
       }
     }
@@ -344,7 +393,8 @@ export class CombatEngine {
     targets: BattleUnit[],
     effect: SkillEffectDef,
     events: CombatEvent[],
-    hitTargetsForCounter: Set<BattleUnit>
+    hitTargetsForCounter: Set<BattleUnit>,
+    isAoeHit = false
   ): void {
     const hits = effect.hits ?? 1;
 
@@ -373,11 +423,11 @@ export class CombatEngine {
         switch (effect.type) {
           case 'damage':
           case 'lifesteal_damage': {
-            const dealt = this.dealDamage(state, caster, target, effect, events, false);
+            const dealt = this.dealDamage(state, caster, target, effect, events, false, isAoeHit);
             if (target.side !== caster.side) hitTargetsForCounter.add(target);
             if (effect.type === 'lifesteal_damage' && dealt > 0 && caster.alive) {
               const healAmt = Math.round(dealt * (effect.lifestealPercent ?? 0.25));
-              this.applyHeal(caster, caster, healAmt, events);
+              this.applyHeal(state, caster, caster, healAmt, events);
             }
             if (!target.alive && effect.onKillAuraRefund && caster.alive) {
               this.modifyAura(caster, effect.onKillAuraRefund, events);
@@ -387,15 +437,21 @@ export class CombatEngine {
           case 'heal': {
             const base = effect.scaleStat === 'maxHp' ? target.maxHp : this.getEffectiveAtk(caster);
             const healAmt = Math.round(base * (effect.multiplier ?? 1));
-            this.applyHeal(caster, target, healAmt, events);
+            this.applyHeal(state, caster, target, healAmt, events);
             break;
           }
           case 'shield': {
+            const { sustainMult } = getEscalationModifiers(state.turn);
             const base = effect.scaleStat === 'maxHp' ? target.maxHp : this.getEffectiveAtk(caster);
-            const shieldAmt = Math.round(base * (effect.multiplier ?? 1));
+            const rawShieldAmt = Math.round(base * (effect.multiplier ?? 1) * sustainMult);
+            const maxShieldTotal = Math.round(target.maxHp * MAX_SHIELD_RATIO);
+            const currentShieldTotal = target.shields.reduce((sum, sh) => sum + sh.amount, 0);
+            const allowedShield = Math.max(0, Math.min(rawShieldAmt, maxShieldTotal - currentShieldTotal));
             const duration = effect.duration ?? 2;
-            target.shields.push({ amount: shieldAmt, duration, justApplied: target.side === caster.side });
-            events.push({ type: 'SHIELD', targetId: target.instanceId, amount: shieldAmt, duration });
+            if (allowedShield > 0) {
+              target.shields.push({ amount: allowedShield, duration, justApplied: target.side === caster.side });
+              events.push({ type: 'SHIELD', targetId: target.instanceId, amount: allowedShield, duration });
+            }
             break;
           }
           case 'apply_status': {
@@ -438,7 +494,8 @@ export class CombatEngine {
     defender: BattleUnit,
     effect: SkillEffectDef,
     events: CombatEvent[],
-    isCounter: boolean
+    isCounter: boolean,
+    isAoeHit = false
   ): number {
     let mult = effect.multiplier ?? 1.0;
 
@@ -462,11 +519,11 @@ export class CombatEngine {
     const critMult = isCrit ? CRIT_MULTIPLIER : 1.0;
     const markMult = this.hasStatus(defender, 'mark') ? 1 + this.getStatusValue(defender, 'mark', 0.2) : 1.0;
     const freezeMult = this.hasStatus(defender, 'freeze') ? 1.15 : 1.0;
-    const suddenDeathMult = state.suddenDeath ? 2.0 : 1.0;
+    const escalationMult = getEscalationModifiers(state.turn).damageMult;
 
     const rawDamage = Math.max(
       1,
-      Math.round(effectiveAtk * mult * (100 / (100 + effectiveDef)) * critMult * markMult * freezeMult * suddenDeathMult)
+      Math.round(effectiveAtk * mult * (100 / (100 + effectiveDef)) * critMult * markMult * freezeMult * escalationMult)
     );
 
     // کسر ابتدا از سپرها (Shields)
@@ -494,9 +551,9 @@ export class CombatEngine {
 
     this.handleLethalCheck(defender, events);
 
-    // شارژ جزئی Aura هنگام ضربه خوردن
+    // شارژ جزئی Aura هنگام ضربه خوردن (۶ تک‌هدف، ۴ گروهی)
     if (defender.alive && remaining > 0) {
-      this.modifyAura(defender, 10, events);
+      this.modifyAura(defender, isAoeHit ? 4 : 6, events);
     }
 
     return remaining;
@@ -506,7 +563,7 @@ export class CombatEngine {
     unit: BattleUnit,
     amount: number,
     events: CombatEvent[],
-    status: 'bleed' | 'poison'
+    status: 'bleed' | 'poison' | 'fatigue'
   ): void {
     unit.hp -= amount;
     events.push({ type: 'STATUS_TICK', targetId: unit.instanceId, status, amount });
@@ -532,6 +589,7 @@ export class CombatEngine {
   }
 
   private applyHeal(
+    state: BattleState,
     source: BattleUnit,
     target: BattleUnit,
     rawAmount: number,
@@ -542,7 +600,8 @@ export class CombatEngine {
     const healReduction = this.hasStatus(target, 'heal_block')
       ? this.getStatusValue(target, 'heal_block', 0.5)
       : 0;
-    const finalHeal = Math.max(0, Math.round(rawAmount * (1 - healReduction)));
+    const { sustainMult } = getEscalationModifiers(state.turn);
+    const finalHeal = Math.max(0, Math.round(rawAmount * (1 - healReduction) * sustainMult));
     const actualHealed = Math.min(target.maxHp - target.hp, finalHeal);
     target.hp += actualHealed;
 

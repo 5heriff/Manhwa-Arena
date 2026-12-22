@@ -1,18 +1,9 @@
-import { useEffect, useState } from 'react';
 import { useRetentionStore } from '../../store/retentionStore';
 import { soundManager } from '../../utils/soundManager';
-import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { CountdownText, GameButton, GameIcon, GamePanel } from '../game-ui';
 
 interface QuestsModalProps {
   onClose: () => void;
-}
-
-function formatCountdown(targetIso: string, nowMs: number): string {
-  const diffSec = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
-  const h = Math.floor(diffSec / 3600);
-  const m = Math.floor((diffSec % 3600) / 60);
-  const s = diffSec % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export function QuestsModal({ onClose }: QuestsModalProps) {
@@ -21,15 +12,9 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
   const isBusy = useRetentionStore((s) => s.isBusy);
   const claimQuest = useRetentionStore((s) => s.claimQuest);
 
-  const [nowMs, setNowMs] = useState(Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
   return (
     <div
-      className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <GamePanel
@@ -49,9 +34,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
               {questsData?.expiresAt && (
                 <div className="text-[10px] text-amber-100/70 font-bold mt-0.5 flex items-center gap-1.5">
                   <span>زمان باقی‌مانده تا ریست:</span>
-                  <span dir="ltr" className="game-num text-amber-300">
-                    {formatCountdown(questsData.expiresAt, nowMs)}
-                  </span>
+                  <CountdownText targetIso={questsData.expiresAt} className="game-num text-amber-300" />
                 </div>
               )}
             </div>
@@ -68,7 +51,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
           </GameButton>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+        <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2.5 pr-1">
           {isLoading && !questsData && (
             <div className="py-12 text-center text-xs text-neutral-300">
               در حال بارگذاری مأموریت‌ها...
@@ -116,7 +99,7 @@ export function QuestsModal({ onClose }: QuestsModalProps) {
                     <div className="flex-1 h-2.5 rounded-full bg-black/75 border border-amber-500/30 overflow-hidden">
                       <div
                         className={[
-                          'h-full transition-all duration-300',
+                          'h-full transition-transform duration-300',
                           q.completed
                             ? 'bg-gradient-to-l from-emerald-300 via-emerald-500 to-teal-600'
                             : 'bg-gradient-to-l from-amber-300 via-amber-500 to-orange-600',

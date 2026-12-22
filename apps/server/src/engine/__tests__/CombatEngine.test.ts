@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHARACTER_BY_ID,
   CHARACTERS,
   CHARACTERS_CATALOG,
   FACTIONS,
+  MAX_SHIELD_RATIO,
   type BattleState,
   type CombatEvent,
   type FactionId,
   type SkillSlot,
 } from '@manhwa-arena/shared';
+import { BotAI } from '../BotAI.js';
 import { CombatEngine, type TeamMemberInput } from '../CombatEngine.js';
 
 const engine = new CombatEngine([...CHARACTERS]);
@@ -304,7 +307,7 @@ describe('CombatEngine — Real characters.json suite', () => {
     expect(dokja.statuses.some((s) => s.id === 'cheat_death')).toBe(false);
   });
 
-  it('6. refunds 40 Aura on Sung Jin-woo ultimate when killing an enemy', () => {
+  it('6. refunds 35 Aura on Sung Jin-woo ultimate when killing an enemy', () => {
     const { state } = engine.createMatch(
       'jinwoo_refund_test',
       {
@@ -345,16 +348,16 @@ describe('CombatEngine — Real characters.json suite', () => {
     expect(state.players.p2.units[1]!.alive).toBe(true);
     expect(state.players.p2.units[2]!.alive).toBe(true);
 
-    // Aura went 100 -> 0 -> +40 refund
-    expect(jinwoo.aura).toBe(40);
+    // Aura went 100 -> 0 -> +35 refund
+    expect(jinwoo.aura).toBe(35);
     expect(
       res.events.some(
-        (e) => e.type === 'AURA_CHANGE' && e.targetId === 'p1_0' && e.delta === 40 && e.current === 40,
+        (e) => e.type === 'AURA_CHANGE' && e.targetId === 'p1_0' && e.delta === 35 && e.current === 35,
       ),
     ).toBe(true);
   });
 
-  it('7. activates Sudden Death at turn 20 and doubles damage', () => {
+  it('7. activates Battle Escalation at turn 8, Sudden Death at turn 12, and fatigue at turn 14+', () => {
     const createPair = (seed: number) =>
       engine.createMatch(
         'sudden_death_test',
@@ -381,7 +384,6 @@ describe('CombatEngine — Real characters.json suite', () => {
     const { state: normalState } = createPair(777);
     expect(normalState.turn).toBe(1);
     expect(normalState.suddenDeath).toBe(false);
-    // Force 0 critRate on caster so crit RNG never causes mismatch
     normalState.players.p1.units[0]!.critRate = 0;
 
     const normalRes = engine.executeAction(normalState, {
@@ -395,43 +397,71 @@ describe('CombatEngine — Real characters.json suite', () => {
       (e): e is Extract<CombatEvent, { type: 'DAMAGE' }> => e.type === 'DAMAGE',
     )!.amount;
 
-    // Advance second match to turn 20
-    const { state: sdState } = createPair(777);
-    sdState.players.p1.units[0]!.critRate = 0;
-
-    // Turn 1 -> 19: suddenDeath must remain false
-    for (let i = 0; i < 18; i++) {
-      engine.endTurn(sdState);
+    // Advance to turn 9 (p1 active, turn 8-9 escalation: +15% dmg, -20% sustain)
+    const { state: escState } = createPair(777);
+    escState.players.p1.units[0]!.critRate = 0;
+    for (let i = 0; i < 8; i++) {
+      engine.endTurn(escState);
     }
-    expect(sdState.turn).toBe(19);
-    expect(sdState.suddenDeath).toBe(false);
+    expect(escState.turn).toBe(9);
+    expect(escState.suddenDeath).toBe(false);
+    expect(escState.activeSide).toBe('p1');
 
-    // Turn 19 -> 20: suddenDeath becomes true (activeSide = p2)
-    const turn20Events = engine.endTurn(sdState);
-    expect(sdState.turn).toBe(20);
-    expect(sdState.suddenDeath).toBe(true);
-    expect(
-      turn20Events.some((e) => e.type === 'TURN_START' && e.turn === 20 && e.suddenDeath === true),
-    ).toBe(true);
-
-    // Advance 1 more turn (turn 21) so p1 is active under Sudden Death
-    engine.endTurn(sdState);
-    expect(sdState.activeSide).toBe('p1');
-    expect(sdState.suddenDeath).toBe(true);
-
-    const sdRes = engine.executeAction(sdState, {
+    const escRes = engine.executeAction(escState, {
       side: 'p1',
       casterId: 'p1_0',
       skillSlot: 'basic',
       targetId: 'p2_0',
     });
-    expect(sdRes.ok).toBe(true);
-    const sdDmg = sdRes.events.find(
+    expect(escRes.ok).toBe(true);
+    const escDmg = escRes.events.find(
       (e): e is Extract<CombatEvent, { type: 'DAMAGE' }> => e.type === 'DAMAGE',
     )!.amount;
+    expect(Math.abs(escDmg - Math.round(normalDmg * 1.15))).toBeLessThanOrEqual(2);
 
-    // Sudden Death doubles raw damage (allow ±1 for Math.round)
-    expect(Math.abs(sdDmg - normalDmg * 2)).toBeLessThanOrEqual(1);
+    // Advance to turn 9 -> verify sustainMult 0.80 reduces heal
+    const yoojin = escState.players.p1.units[2]!;
+    const injuredAlly = escState.players.p1.units[0]!;
+    injuredAlly.hp = 100;
+    const expectedHeal = Math.round(Math.round(yoojin.atk * 1.55) * 0.8);
+    const healRes = engine.executeAction(escState, {
+      side: 'p1',
+      casterId: yoojin.instanceId,
+      skillSlot: 'tactical',
+      targetId: injuredAlly.instanceId,
+    });
+    expect(healRes.ok).toBe(true);
+    const healEv = healRes.events.find(
+      (e): e is Extract<CombatEvent, { type: 'HEAL' }> => e.type === 'HEAL',
+    );
+    expect(healEv?.amount).toBe(expectedHeal);
+
+    // Advance to turn 11 -> suddenDeath still false
+    for (let i = 0; i < 2; i++) {
+      engine.endTurn(escState);
+    }
+    expect(escState.turn).toBe(11);
+    expect(escState.suddenDeath).toBe(false);
+
+    // Turn 11 -> 12: suddenDeath becomes true
+    const turn12Events = engine.endTurn(escState);
+    expect(escState.turn).toBe(12);
+    expect(escState.suddenDeath).toBe(true);
+    expect(
+      turn12Events.some((e) => e.type === 'TURN_START' && e.turn === 12 && e.suddenDeath === true),
+    ).toBe(true);
+
+    // Advance to turn 14 and end turn 14 -> fatigue damage (6%) applied to ending player's alive units
+    engine.endTurn(escState); // turn 13
+    engine.endTurn(escState); // turn 14
+    expect(escState.turn).toBe(14);
+    const turn14EndEvents = engine.endTurn(escState); // ends turn 14 -> applies fatigue
+    const fatigueTicks = turn14EndEvents.filter(
+      (e): e is Extract<CombatEvent, { type: 'STATUS_TICK' }> =>
+        e.type === 'STATUS_TICK' && e.status === 'fatigue',
+    );
+    expect(fatigueTicks.length).toBeGreaterThan(0);
+    expect(fatigueTicks[0]!.amount).toBeGreaterThan(0);
   });
 
   it('8. simulates a full 3v3 battle until a winner is declared', () => {
@@ -516,5 +546,86 @@ describe('CombatEngine — Real characters.json suite', () => {
     const losingSide = state.winner === 'p1' ? 'p2' : 'p1';
     expect(state.players[losingSide].units.every((u) => !u.alive)).toBe(true);
     expect(allEvents.some((e) => e.type === 'MATCH_END' && e.winner === state.winner)).toBe(true);
+  });
+
+  it('9. caps cumulative shields at MAX_SHIELD_RATIO (40% of maxHp)', () => {
+    const { state } = engine.createMatch(
+      'shield_cap_test',
+      {
+        userId: 'u1',
+        team: [
+          { characterId: 'kim_dokja', level: 5 },
+          { characterId: 'khun_aguero', level: 5 },
+          { characterId: 'lloyd_frontera', level: 5 },
+        ],
+      },
+      {
+        userId: 'u2',
+        team: [
+          { characterId: 'yang_kai', level: 5 },
+          { characterId: 'tang_san', level: 5 },
+          { characterId: 'bai_xiaochun', level: 5 },
+        ],
+      },
+      99,
+    );
+
+    const target = state.players.p1.units[2]!;
+    const maxCap = Math.round(target.maxHp * MAX_SHIELD_RATIO);
+    target.shields.push({ amount: maxCap - 50, duration: 2 });
+
+    const dokja = state.players.p1.units[0]!;
+    const res = engine.executeAction(state, {
+      side: 'p1',
+      casterId: dokja.instanceId,
+      skillSlot: 'tactical',
+      targetId: target.instanceId,
+    });
+    expect(res.ok).toBe(true);
+
+    const totalShield = target.shields.reduce((sum, s) => sum + s.amount, 0);
+    expect(totalShield).toBe(maxCap);
+  });
+
+  it('10. finishes a Bot vs Bot match with healers and tanks in under 18 turns', () => {
+    const botAI = new BotAI(CHARACTER_BY_ID);
+    const { state } = engine.createMatch(
+      'bot_vs_bot_sustain',
+      {
+        userId: 'bot_1',
+        team: [
+          { characterId: 'han_yoojin', level: 5 },
+          { characterId: 'ryu_hanbin', level: 5 },
+          { characterId: 'sung_jinwoo', level: 5 },
+        ],
+      },
+      {
+        userId: 'bot_2',
+        team: [
+          { characterId: 'bai_xiaochun', level: 5 },
+          { characterId: 'jin_taekyung', level: 5 },
+          { characterId: 'chung_myung', level: 5 },
+        ],
+      },
+      2026,
+    );
+
+    let safety = 0;
+    while (!state.winner && state.turn < 30 && safety < 200) {
+      safety += 1;
+      const side = state.activeSide;
+      const action = botAI.decideNextAction(state, side);
+      if (action) {
+        const res = engine.executeAction(state, action);
+        if (!res.ok) {
+          engine.endTurn(state);
+        }
+      } else {
+        engine.endTurn(state);
+      }
+    }
+
+    expect(state.winner).not.toBeNull();
+    expect(state.turn).toBeLessThan(18);
   });
 });
