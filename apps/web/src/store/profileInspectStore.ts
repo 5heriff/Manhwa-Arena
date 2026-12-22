@@ -22,6 +22,8 @@ interface ProfileInspectState {
   acceptFriendRequestFromCurrent: () => Promise<boolean>;
 }
 
+let activeRequestId = 0;
+
 export const useProfileInspectStore = create<ProfileInspectState>((set, get) => ({
   isOpen: false,
   targetIdentifier: null,
@@ -33,8 +35,17 @@ export const useProfileInspectStore = create<ProfileInspectState>((set, get) => 
   error: null,
 
   openPlayerProfile: (userIdOrTag) => {
-    const clean = userIdOrTag.trim();
-    if (!clean) return;
+    const clean = typeof userIdOrTag === 'string' ? userIdOrTag.trim() : '';
+    if (!clean) {
+      set({
+        isOpen: true,
+        targetIdentifier: null,
+        profile: null,
+        isLoading: false,
+        error: 'شناسه بازیکن نامعتبر است.',
+      });
+      return;
+    }
     set({
       isOpen: true,
       targetIdentifier: clean,
@@ -46,6 +57,7 @@ export const useProfileInspectStore = create<ProfileInspectState>((set, get) => 
   },
 
   closePlayerProfile: () => {
+    activeRequestId += 1;
     set({
       isOpen: false,
       targetIdentifier: null,
@@ -58,18 +70,49 @@ export const useProfileInspectStore = create<ProfileInspectState>((set, get) => 
   refreshCurrentProfile: async () => {
     const token = useGameStore.getState().token;
     const identifier = get().targetIdentifier;
-    if (!token || !identifier) {
-      set({ isLoading: false });
+    if (!token) {
+      set({
+        isLoading: false,
+        error: 'نشست کاربری معتبر نیست. لطفاً دوباره وارد شوید.',
+      });
       return;
     }
+    if (!identifier) {
+      set({
+        isLoading: false,
+        error: 'شناسه بازیکن نامعتبر است.',
+      });
+      return;
+    }
+    const requestId = ++activeRequestId;
     set({ isLoading: true, error: null });
     try {
       const res = await api.getPublicProfile(token, identifier);
       // اگر در این فاصله کاربر مودال را بسته یا پروفایل دیگری باز کرده است، نادیده بگیر
-      if (get().targetIdentifier !== identifier) return;
+      if (
+        requestId !== activeRequestId ||
+        !get().isOpen ||
+        get().targetIdentifier !== identifier
+      ) {
+        return;
+      }
+      if (!res?.profile || typeof res.profile !== 'object') {
+        set({
+          profile: null,
+          isLoading: false,
+          error: 'اطلاعات پروفایل از سرور ناقص دریافت شد.',
+        });
+        return;
+      }
       set({ profile: res.profile, isLoading: false, error: null });
     } catch (err) {
-      if (get().targetIdentifier !== identifier) return;
+      if (
+        requestId !== activeRequestId ||
+        !get().isOpen ||
+        get().targetIdentifier !== identifier
+      ) {
+        return;
+      }
       set({
         isLoading: false,
         error: err instanceof Error ? err.message : 'دریافت پروفایل ناموفق بود.',

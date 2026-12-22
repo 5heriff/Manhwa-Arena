@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
 import {
   CHARACTERS_CATALOG,
   CHARACTER_BY_ID,
   CLAN_ROLE_LABELS_FA,
   PROFILE_BIO_MAX_LEN,
+  getLeagueForTrophies,
   type CosmeticsStateDTO,
   type RarityId,
 } from '@manhwa-arena/shared';
@@ -75,15 +76,89 @@ function getPresenceMeta(status: 'online' | 'in_match' | 'offline') {
   return { dot: 'bg-slate-500', text: 'آفلاین', textClass: 'text-slate-400' };
 }
 
-function formatJoinDate(iso: string): string {
+function formatJoinDate(iso?: string | null): string {
+  if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleDateString('fa-IR', {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('fa-IR', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
     });
   } catch {
     return '—';
+  }
+}
+
+function safeFaNum(value: unknown, fallback = 0): string {
+  const num = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return num.toLocaleString('fa-IR');
+}
+
+interface ProfileModalErrorBoundaryProps {
+  children: ReactNode;
+  resetKey: string;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+interface ProfileModalErrorBoundaryState {
+  hasError: boolean;
+}
+
+class ProfileModalErrorBoundary extends Component<
+  ProfileModalErrorBoundaryProps,
+  ProfileModalErrorBoundaryState
+> {
+  override state: ProfileModalErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ProfileModalErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('[PlayerProfileModal render error]', error, info);
+  }
+
+  override componentDidUpdate(prevProps: ProfileModalErrorBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  override render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-4">
+          <GameIcon name="ban" className="h-8 w-8 text-rose-400" />
+          <div className="space-y-1">
+            <div className="text-sm font-black text-rose-200">
+              خطا در نمایش اطلاعات پروفایل
+            </div>
+            <div className="text-xs text-slate-300">
+              بخشی از اطلاعات دریافت‌شده ناقص است یا هنگام رندر خطایی رخ داد.
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <GameButton
+              variant="gold"
+              size="sm"
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onRetry();
+              }}
+            >
+              تلاش مجدد
+            </GameButton>
+            <GameButton variant="stone" size="sm" onClick={this.props.onClose}>
+              بستن
+            </GameButton>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
   }
 }
 
@@ -96,6 +171,7 @@ export function PlayerProfileModal() {
   const isFriendBusy = useProfileInspectStore((s) => s.isFriendBusy);
   const error = useProfileInspectStore((s) => s.error);
   const closePlayerProfile = useProfileInspectStore((s) => s.closePlayerProfile);
+  const refreshCurrentProfile = useProfileInspectStore((s) => s.refreshCurrentProfile);
   const saveOwnProfile = useProfileInspectStore((s) => s.saveOwnProfile);
   const sendClanInviteToCurrent = useProfileInspectStore((s) => s.sendClanInviteToCurrent);
   const sendFriendRequestToCurrent = useProfileInspectStore((s) => s.sendFriendRequestToCurrent);
@@ -133,6 +209,19 @@ export function PlayerProfileModal() {
   }, [profile?.userId, isOpen]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundManager.playSfx('ui_click');
+        closePlayerProfile();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, closePlayerProfile]);
+
+  useEffect(() => {
     if (!editMode || !token || !profile?.isSelf) return;
     let active = true;
     void api
@@ -149,7 +238,7 @@ export function PlayerProfileModal() {
   }, [editMode, token, profile?.isSelf]);
 
   const unlockedFrames = useMemo(() => {
-    if (!cosmetics) return [];
+    if (!cosmetics || !Array.isArray(cosmetics.frames)) return [];
     return cosmetics.frames.filter((f) => f.owned || f.unlockedByDefault);
   }, [cosmetics]);
 
@@ -172,7 +261,7 @@ export function PlayerProfileModal() {
     setDraftBio(profile.bio ?? '');
     setDraftAvatarHeroId(profile.avatarHeroId ?? '');
     setDraftShowcaseHeroId(profile.showcaseHeroId ?? '');
-    setDraftFrameId(profile.avatarFrameId);
+    setDraftFrameId(profile.avatarFrameId || 'frame_default');
     setDraftBannerId(profile.bannerId || 'banner_default');
     setDraftTitleId(profile.titleId || 'title_rookie');
     setDraftChatStyleId(profile.chatStyleId || 'chat_default');
@@ -181,7 +270,7 @@ export function PlayerProfileModal() {
     setDraftCollectorAvatarId(profile.collectorAvatarId ?? null);
     setDraftShowcaseAuraId(profile.showcaseAuraId || 'aura_default');
     setDraftProfileSkinId(profile.profileSkinId || 'skin_default');
-    setDraftEquippedBadges(profile.equippedBadges ?? []);
+    setDraftEquippedBadges(Array.isArray(profile.equippedBadges) ? profile.equippedBadges : []);
     setEditTab('avatar');
     setEditMode(true);
   };
@@ -233,19 +322,39 @@ export function PlayerProfileModal() {
     }
   };
 
+  const safeDeckHeroes = Array.isArray(profile?.deckHeroes) ? profile.deckHeroes : [];
+  const safeEquippedBadges = Array.isArray(profile?.equippedBadges)
+    ? profile.equippedBadges.filter((badgeId): badgeId is string => typeof badgeId === 'string' && badgeId.length > 0)
+    : [];
+  const safeTrophies =
+    typeof profile?.trophies === 'number' && Number.isFinite(profile.trophies) ? profile.trophies : 0;
+  const safePeakTrophies =
+    typeof profile?.peakTrophies === 'number' && Number.isFinite(profile.peakTrophies)
+      ? profile.peakTrophies
+      : safeTrophies;
+  const safeLeague = profile?.league ?? getLeagueForTrophies(safeTrophies);
+  const safeLeagueName = safeLeague?.nameFa ?? 'رنک نامشخص';
+  const safeClanRoleLabel = profile?.clanRole ? (CLAN_ROLE_LABELS_FA[profile.clanRole] ?? '') : '';
+
   const showcaseHeroDef = profile?.showcaseHeroId
     ? CHARACTER_BY_ID.get(profile.showcaseHeroId)
     : undefined;
-  const showcaseRarity: RarityId = showcaseHeroDef?.rarity ?? 'common';
-  const showcaseStyle = RARITY_STYLES[showcaseRarity];
-  const showcaseDeckInfo = profile?.deckHeroes.find((h) => h.heroId === profile.showcaseHeroId);
-  const presence = profile ? getPresenceMeta(profile.presenceStatus) : null;
+  const showcaseRarity: RarityId =
+    showcaseHeroDef?.rarity && RARITY_STYLES[showcaseHeroDef.rarity]
+      ? showcaseHeroDef.rarity
+      : 'common';
+  const showcaseStyle = RARITY_STYLES[showcaseRarity] ?? RARITY_STYLES.common;
+  const showcaseDeckInfo = safeDeckHeroes.find((h) => h?.heroId === profile?.showcaseHeroId);
+  const presence = profile ? getPresenceMeta(profile.presenceStatus ?? 'offline') : null;
   const activeSkinId = editMode ? draftProfileSkinId : profile?.profileSkinId;
   const showcaseAtmosphere = getShowcaseAuraAtmosphere(profile?.showcaseAuraId);
 
   return (
     <div
-      className="absolute inset-0 z-[60] bg-[#06040d]/85 flex items-center justify-center p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-label="پرونده بازیکن"
+      className="absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-3"
       onClick={closePlayerProfile}
     >
       <div
@@ -295,18 +404,56 @@ export function PlayerProfileModal() {
           </div>
         </div>
 
+        <ProfileModalErrorBoundary
+          resetKey={`${profile?.userId ?? 'none'}-${editMode ? 'edit' : 'view'}-${error ?? ''}`}
+          onRetry={() => void refreshCurrentProfile()}
+          onClose={() => {
+            soundManager.playSfx('ui_click');
+            closePlayerProfile();
+          }}
+        >
         {/* وضعیت بارگذاری یا خطا */}
         {isLoading && !profile && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-amber-200/80 text-xs font-bold">
-            <GameIcon name="hourglass" className="h-7 w-7 animate-pulse" />
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-amber-200/90 text-xs font-bold">
+            <div className="h-9 w-9 rounded-full border-[3px] border-amber-400/25 border-t-amber-300 animate-spin" />
             <span>در حال دریافت اطلاعات بازیکن...</span>
+            <span className="text-[11px] font-medium text-slate-400">لطفاً چند لحظه صبر کنید.</span>
           </div>
         )}
 
-        {!isLoading && error && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-rose-300 text-xs font-bold">
-            <GameIcon name="ban" className="h-7 w-7" />
-            <span>{error}</span>
+        {!isLoading && (error || !profile) && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-4">
+            <GameIcon name="ban" className="h-8 w-8 text-rose-400" />
+            <div className="space-y-1">
+              <div className="text-sm font-black text-rose-200">
+                بارگذاری پروفایل ناموفق بود
+              </div>
+              <div className="text-xs font-bold text-rose-300/90">
+                {error ?? 'اطلاعات پروفایل از سرور در دسترس نیست.'}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <GameButton
+                variant="gold"
+                size="sm"
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  void refreshCurrentProfile();
+                }}
+              >
+                تلاش مجدد
+              </GameButton>
+              <GameButton
+                variant="stone"
+                size="sm"
+                onClick={() => {
+                  soundManager.playSfx('ui_click');
+                  closePlayerProfile();
+                }}
+              >
+                بستن
+              </GameButton>
+            </div>
           </div>
         )}
 
@@ -378,7 +525,7 @@ export function PlayerProfileModal() {
 
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <PlayerTitleBadge titleId={profile.titleId} compact />
-                    {(profile.equippedBadges ?? []).slice(0, 3).map((badgeId) => (
+                    {safeEquippedBadges.slice(0, 3).map((badgeId) => (
                       <ProfileBadgeChip key={badgeId} badgeId={badgeId} compact />
                     ))}
                   </div>
@@ -389,7 +536,9 @@ export function PlayerProfileModal() {
                         type="button"
                         onClick={() => {
                           soundManager.playSfx('ui_click');
-                          openClanProfile(profile.clanId!);
+                          const clanId = profile.clanId!;
+                          closePlayerProfile();
+                          openClanProfile(clanId);
                         }}
                         className="inline-flex items-center gap-1 rounded bg-violet-950/70 hover:bg-violet-900/80 border border-violet-400/30 hover:border-violet-300/60 px-1.5 py-0.5 text-violet-100 cursor-pointer transition-colors"
                         title="مشاهده پروفایل کلن"
@@ -399,9 +548,9 @@ export function PlayerProfileModal() {
                         <span className="text-[9px] text-amber-300 latin-code">
                           [{profile.clanTag}]
                         </span>
-                        {profile.clanRole && (
+                        {safeClanRoleLabel && (
                           <span className="text-[9px] text-violet-300/90">
-                            • {CLAN_ROLE_LABELS_FA[profile.clanRole]}
+                            • {safeClanRoleLabel}
                           </span>
                         )}
                       </button>
@@ -574,12 +723,12 @@ export function PlayerProfileModal() {
                           <span
                             className={`inline-block mt-0.5 rounded px-1.5 py-[1px] text-[9px] font-black ${showcaseStyle.badgeBg}`}
                           >
-                            {CHARACTERS_CATALOG.rarities[showcaseHeroDef.rarity].nameFa}
+                            {CHARACTERS_CATALOG.rarities[showcaseHeroDef.rarity]?.nameFa ?? showcaseStyle.labelFa}
                           </span>
                         </div>
                         {showcaseDeckInfo && (
                           <span className="text-[11px] game-num text-amber-300 bg-black/65 border border-amber-400/45 rounded px-1.5 py-0.5 shrink-0">
-                            Lv.{showcaseDeckInfo.level.toLocaleString('fa-IR')}
+                            Lv.{safeFaNum(showcaseDeckInfo.level, 1)}
                           </span>
                         )}
                       </div>
@@ -604,7 +753,7 @@ export function PlayerProfileModal() {
                   }}
                 >
                   <div className="flex items-center gap-2.5">
-                    <LeagueBadge trophies={profile.trophies} />
+                    <LeagueBadge trophies={safeTrophies} />
                     <div>
                       <div
                         className="text-[10px] font-bold opacity-85"
@@ -615,10 +764,10 @@ export function PlayerProfileModal() {
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <GameIcon name="trophy" className="h-5 w-5" />
                         <span className="text-lg game-num text-amber-300 leading-none">
-                          {profile.trophies.toLocaleString('fa-IR')}
+                          {safeFaNum(safeTrophies)}
                         </span>
                         <span className="text-[11px] font-bold text-amber-100/80">
-                          {profile.league.nameFa}
+                          {safeLeagueName}
                         </span>
                       </div>
                     </div>
@@ -631,7 +780,7 @@ export function PlayerProfileModal() {
                     <div className="flex items-center justify-end gap-1 mt-0.5">
                       <GameIcon name="crown" className="h-4 w-4" />
                       <span className="text-base game-num text-amber-200">
-                        {profile.peakTrophies.toLocaleString('fa-IR')}
+                        {safeFaNum(safePeakTrophies)}
                       </span>
                     </div>
                   </div>
@@ -642,37 +791,37 @@ export function PlayerProfileModal() {
                   <StatCard
                     icon="swords"
                     label="برد / باخت و نرخ برد"
-                    value={`${profile.wins.toLocaleString('fa-IR')} / ${profile.losses.toLocaleString('fa-IR')}`}
-                    sub={`نرخ برد: ${profile.winRate.toLocaleString('fa-IR')}٪`}
+                    value={`${safeFaNum(profile.wins)} / ${safeFaNum(profile.losses)}`}
+                    sub={`نرخ برد: ${safeFaNum(profile.winRate)}٪`}
                   />
                   <StatCard
                     icon="flame"
                     label="بهترین نوار برد PvP"
-                    value={profile.bestWinStreak.toLocaleString('fa-IR')}
+                    value={safeFaNum(profile.bestWinStreak)}
                     sub="برد متوالی"
                   />
                   <StatCard
                     icon="tower"
                     label="بالاترین طبقه برج PvE"
-                    value={`طبقه ${profile.highestPveStage.toLocaleString('fa-IR')}`}
+                    value={`طبقه ${safeFaNum(profile.highestPveStage)}`}
                     sub="بیشترین پیشروی"
                   />
                   <StatCard
                     icon="trophy"
                     label="رکورد تورنمنت هفتگی"
-                    value={`${profile.tournamentBestWins.toLocaleString('fa-IR')} برد`}
-                    sub={`قهرمانی ۶-برده: ${profile.tournamentChampionships.toLocaleString('fa-IR')}`}
+                    value={`${safeFaNum(profile.tournamentBestWins)} برد`}
+                    sub={`قهرمانی ۶-برده: ${safeFaNum(profile.tournamentChampionships)}`}
                   />
                   <StatCard
                     icon="gift"
                     label="اهدای کلنی این هفته"
-                    value={profile.totalClanDonations.toLocaleString('fa-IR')}
+                    value={safeFaNum(profile.totalClanDonations)}
                     sub="کارت اهدایی"
                   />
                   <StatCard
                     icon="medal_gold"
                     label="تعداد قهرمانی تورنمنت"
-                    value={profile.tournamentChampionships.toLocaleString('fa-IR')}
+                    value={safeFaNum(profile.tournamentChampionships)}
                     sub="دور کامل ۶ برد"
                   />
                 </div>
@@ -694,56 +843,63 @@ export function PlayerProfileModal() {
                       <span>تیم فعال نبرد</span>
                     </span>
                     <span className="text-[9px] text-slate-400 font-bold">
-                      {profile.deckHeroes.length.toLocaleString('fa-IR')} قهرمان
+                      {safeFaNum(safeDeckHeroes.length)} قهرمان
                     </span>
                   </div>
                   <div
                     className={`grid gap-2 ${
-                      profile.deckHeroes.length > 3 ? 'grid-cols-5' : 'grid-cols-3'
+                      safeDeckHeroes.length > 3 ? 'grid-cols-5' : 'grid-cols-3'
                     }`}
                   >
-                    {profile.deckHeroes.map((hero) => {
-                      const def = CHARACTER_BY_ID.get(hero.heroId);
-                      const st = RARITY_STYLES[hero.rarity];
-                      const isCompact = profile.deckHeroes.length > 3;
-                      return (
-                        <div
-                          key={hero.heroId}
-                          className={`relative rounded-lg border ${st.border} bg-[#090910]/90 overflow-hidden flex items-center ${
-                            isCompact ? 'h-[48px] gap-1.5 pl-1.5' : 'h-[54px] gap-2 pl-2'
-                          }`}
-                          title={def?.nameFa ?? hero.heroId}
-                        >
-                          <div className="relative h-full aspect-square shrink-0 overflow-hidden bg-black/50">
-                            <SmoothImage
-                              src={getCharacterPortraitUrl(hero.heroId)}
-                              alt={def?.nameFa ?? hero.heroId}
-                              className="h-full w-full object-cover object-center"
-                              fallback={
-                                <div className="h-full w-full flex items-center justify-center bg-slate-900">
-                                  <GameIcon name="shield" className="h-4 w-4" />
-                                </div>
-                              }
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5 py-1">
-                            <span className={`text-amber-50 font-black truncate leading-tight ${isCompact ? 'text-[9.5px]' : 'text-[11px]'}`}>
-                              {def?.nameFa ?? hero.heroId}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {!isCompact && (
-                                <span className={`rounded px-1.5 py-[1px] text-[8px] font-black leading-none ${st.badgeBg}`}>
-                                  {st.labelFa}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-amber-300 game-num leading-none shrink-0">
-                                سطح {toFaDigits(hero.level)}
+                    {safeDeckHeroes.length === 0 ? (
+                      <div className="col-span-3 py-2 text-center text-[10px] font-bold text-slate-400">
+                        تیم فعالی ثبت نشده است.
+                      </div>
+                    ) : (
+                      safeDeckHeroes.map((hero, idx) => {
+                        if (!hero?.heroId) return null;
+                        const def = CHARACTER_BY_ID.get(hero.heroId);
+                        const st = RARITY_STYLES[hero.rarity] ?? RARITY_STYLES.common;
+                        const isCompact = safeDeckHeroes.length > 3;
+                        return (
+                          <div
+                            key={`${hero.heroId}-${idx}`}
+                            className={`relative rounded-lg border ${st.border} bg-[#090910]/90 overflow-hidden flex items-center ${
+                              isCompact ? 'h-[48px] gap-1.5 pl-1.5' : 'h-[54px] gap-2 pl-2'
+                            }`}
+                            title={def?.nameFa ?? hero.heroId}
+                          >
+                            <div className="relative h-full aspect-square shrink-0 overflow-hidden bg-black/50">
+                              <SmoothImage
+                                src={getCharacterPortraitUrl(hero.heroId)}
+                                alt={def?.nameFa ?? hero.heroId}
+                                className="h-full w-full object-cover object-center"
+                                fallback={
+                                  <div className="h-full w-full flex items-center justify-center bg-slate-900">
+                                    <GameIcon name="shield" className="h-4 w-4" />
+                                  </div>
+                                }
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5 py-1">
+                              <span className={`text-amber-50 font-black truncate leading-tight ${isCompact ? 'text-[9.5px]' : 'text-[11px]'}`}>
+                                {def?.nameFa ?? hero.heroId}
                               </span>
+                              <div className="flex items-center gap-1.5">
+                                {!isCompact && (
+                                  <span className={`rounded px-1.5 py-[1px] text-[8px] font-black leading-none ${st.badgeBg}`}>
+                                    {st.labelFa}
+                                  </span>
+                                )}
+                                <span className="text-[10px] text-amber-300 game-num leading-none shrink-0">
+                                  سطح {toFaDigits(hero.level ?? 1)}
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               </div>
@@ -1050,7 +1206,7 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-black text-rose-300">بنر پروفایل و VS</div>
                       <div className="grid grid-cols-5 gap-1.5">
-                        {cosmetics.banners.filter((b) => b.owned || b.unlockedByDefault).map((b) => (
+                        {(cosmetics.banners ?? []).filter((b) => b.owned || b.unlockedByDefault).map((b) => (
                           <button
                             key={b.id}
                             type="button"
@@ -1075,7 +1231,7 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-black text-sky-300">لقب زیر نام</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {cosmetics.titles.filter((t) => t.owned || t.unlockedByDefault).map((t) => (
+                        {(cosmetics.titles ?? []).filter((t) => t.owned || t.unlockedByDefault).map((t) => (
                           <button
                             key={t.id}
                             type="button"
@@ -1097,7 +1253,7 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-black text-amber-200">هاله نام و استایل چت</div>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {cosmetics.chatStyles.filter((c) => c.owned || c.unlockedByDefault).map((c) => (
+                        {(cosmetics.chatStyles ?? []).filter((c) => c.owned || c.unlockedByDefault).map((c) => (
                           <button
                             key={c.id}
                             type="button"
@@ -1133,7 +1289,7 @@ export function PlayerProfileModal() {
                           </button>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
-                          {cosmetics.finisherVfxs.filter((v) => v.owned || v.unlockedByDefault).map((v) => (
+                          {(cosmetics.finisherVfxs ?? []).filter((v) => v.owned || v.unlockedByDefault).map((v) => (
                             <button
                               key={v.id}
                               type="button"
@@ -1174,7 +1330,7 @@ export function PlayerProfileModal() {
                       <div className="space-y-1">
                         <div className="text-[10px] font-black text-emerald-300">تم لابی و آرنا</div>
                         <div className="grid grid-cols-2 gap-1.5">
-                          {cosmetics.arenaThemes.filter((a) => a.owned || a.unlockedByDefault).map((a) => (
+                          {(cosmetics.arenaThemes ?? []).filter((a) => a.owned || a.unlockedByDefault).map((a) => (
                             <button
                               key={a.id}
                               type="button"
@@ -1346,6 +1502,7 @@ export function PlayerProfileModal() {
             </div>
           </div>
         )}
+        </ProfileModalErrorBoundary>
         </div>
       </div>
     </div>

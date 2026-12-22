@@ -5,10 +5,9 @@ import { useClanInspectStore } from '../../store/clanInspectStore';
 import { useDmStore } from '../../store/dmStore';
 import { useGameStore } from '../../store/gameStore';
 import { useFriendStore } from '../../store/friendStore';
-import { useProfileInspectStore } from '../../store/profileInspectStore';
+import { openPlayerProfile, useProfileInspectStore } from '../../store/profileInspectStore';
 import { useRetentionStore } from '../../store/retentionStore';
 import { useShopStore } from '../../store/shopStore';
-import { openPlayerProfile } from '../../store/profileInspectStore';
 import { getBackgroundUrl, getCharacterPortraitUrl } from '../../utils/assets';
 import { soundManager } from '../../utils/soundManager';
 import { SmartImage } from '../common/SmartImage';
@@ -91,8 +90,14 @@ export function LobbyShell({
   const refreshAdStatus = useShopStore((s) => s.refreshAdStatus);
   const completeActiveAd = useShopStore((s) => s.completeActiveAd);
   const cancelActiveAd = useShopStore((s) => s.cancelActiveAd);
-  const profileInspectOpen = useProfileInspectStore((s) => s.isOpen);
-  const clanInspectOpen = useClanInspectStore((s) => s.isOpen);
+  const profileInspectVisible = useProfileInspectStore(
+    (s) => s.isOpen && Boolean(s.targetIdentifier || s.profile || s.isLoading || s.error),
+  );
+  const closePlayerProfile = useProfileInspectStore((s) => s.closePlayerProfile);
+  const clanInspectVisible = useClanInspectStore(
+    (s) => s.isOpen && Boolean(s.clanId || s.profile || s.isLoading || s.error),
+  );
+  const closeClanProfile = useClanInspectStore((s) => s.closeClanProfile);
 
   const isLobbyBackgroundObscured =
     activeTab !== 'battle' ||
@@ -106,8 +111,15 @@ export function LobbyShell({
     retentionModal !== null ||
     Boolean(activeAdWatch) ||
     Boolean(chestRewardModal) ||
-    profileInspectOpen ||
-    clanInspectOpen;
+    profileInspectVisible ||
+    clanInspectVisible;
+
+  useEffect(() => {
+    return () => {
+      closePlayerProfile();
+      closeClanProfile();
+    };
+  }, [profile.id, activeTab, closePlayerProfile, closeClanProfile]);
 
   useEffect(() => {
     void refreshBadges();
@@ -220,7 +232,7 @@ export function LobbyShell({
           type="button"
           onClick={() => {
             soundManager.playSfx('ui_click');
-            openPlayerProfile(profile.id);
+            if (profile?.id) openPlayerProfile(profile.id);
           }}
           className="flex items-center pointer-events-auto cursor-pointer group text-right focus:outline-none"
           title="مشاهده و ویرایش پروفایل"
@@ -599,7 +611,7 @@ export function LobbyShell({
       {/* اعلان Toast */}
       {toast && (
         <div
-          className="absolute top-[64px] left-1/2 -translate-x-1/2 z-[70] px-4 py-1.5 text-xs font-black pointer-events-none game-title-stroke"
+          className="absolute top-[64px] left-1/2 -translate-x-1/2 z-[90] px-4 py-1.5 text-xs font-black pointer-events-none game-title-stroke"
           style={{
             clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%)',
             background:

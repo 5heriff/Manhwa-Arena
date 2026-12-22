@@ -9,11 +9,9 @@ import { soundManager } from '../utils/soundManager';
 import { useAdminStore } from './adminStore';
 import { useBattleStore } from './battleStore';
 import { useChatDrawerStore } from './chatDrawerStore';
-import { useClanInspectStore } from './clanInspectStore';
 import { useClanStore } from './clanStore';
 import { useDmStore } from './dmStore';
 import { useFriendStore } from './friendStore';
-import { useProfileInspectStore } from './profileInspectStore';
 import { useRetentionStore } from './retentionStore';
 import { useShopStore } from './shopStore';
 import { useTournamentStore } from './tournamentStore';
@@ -135,8 +133,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     useTournamentStore.getState().reset();
     useRetentionStore.getState().reset();
     useShopStore.getState().reset();
-    useProfileInspectStore.getState().closePlayerProfile();
-    useClanInspectStore.getState().closeClanProfile();
+    // Dynamic import to avoid circular dependency with gameStore (prevents split store instances under Vite HMR)
+    void import('./profileInspectStore').then((m) =>
+      m.useProfileInspectStore.getState().closePlayerProfile(),
+    );
+    void import('./clanInspectStore').then((m) =>
+      m.useClanInspectStore.getState().closeClanProfile(),
+    );
     set({
       token: null,
       profile: null,
