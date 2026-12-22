@@ -15,6 +15,7 @@ import {
   ArenaThemeOverlay,
   AvatarFrame,
   ClanBadge,
+  ConsolePageShell,
   CountdownText,
   GameButton,
   GameIcon,
@@ -91,6 +92,18 @@ export function LobbyShell({
   const chestRewardModal = useGameStore((s) => s.chestRewardModal);
   const closeChestRewardModal = useGameStore((s) => s.closeChestRewardModal);
   const toast = useGameStore((s) => s.toast);
+  const queueSearching = useGameStore((s) => s.queueSearching);
+  const queueMessageFa = useGameStore((s) => s.queueMessageFa);
+  const [searchSeconds, setSearchSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!queueSearching) {
+      setSearchSeconds(0);
+      return;
+    }
+    const id = setInterval(() => setSearchSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [queueSearching]);
   const retentionModal = useRetentionStore((s) => s.activeModal);
   const setRetentionModal = useRetentionStore((s) => s.setActiveModal);
   const badges = useRetentionStore((s) => s.badges);
@@ -112,6 +125,7 @@ export function LobbyShell({
 
   const isLobbyBackgroundObscured =
     activeTab !== 'battle' ||
+    queueSearching ||
     pveModalOpen ||
     friendsModalOpen ||
     tournamentModalOpen ||
@@ -549,62 +563,54 @@ export function LobbyShell({
 
       {/* صفحات تمام‌کادر کنسولی برای heroes / shop / clan */}
       {activeTab !== 'battle' && (
-        <div className="absolute inset-0 z-50 bg-[#090B10] flex flex-col overflow-hidden">
-          {/* هدر یکپارچه کنسولی با تایپوگرافی محو پس‌زمینه و موجودی زنده */}
-          <header className="shrink-0 relative h-[56px] px-4 flex items-center justify-between gap-4 border-b border-[#262F42] bg-[#0D111A] surface-hatch overflow-hidden">
-            {/* خط زیرین برنجی ظریف */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute right-0 bottom-0 h-[2px] w-[220px] bg-[#E6A83A]"
-            />
+        <ConsolePageShell
+          title={consoleHeaderMeta.title}
+          ghostTitle={consoleHeaderMeta.ghost}
+          icon={consoleHeaderMeta.icon}
+          showResources
+          zIndexClass="z-50"
+          contentClassName="p-3"
+          onClose={() => setActiveTab('battle')}
+        >
+          {activeTab === 'heroes' && <HeroesTab profile={profile} />}
+          {activeTab === 'shop' && <ShopTab profile={profile} />}
+          {activeTab === 'clan' && <ClanTab profile={profile} />}
+        </ConsolePageShell>
+      )}
 
-            {/* واترمارک محو پس‌زمینه (Ghost Text) */}
-            <span
-              aria-hidden="true"
-              dir="ltr"
-              className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[68px] leading-none tracking-[0.14em] text-[#F1EFEA] opacity-[0.04]"
-            >
-              {consoleHeaderMeta.ghost}
-            </span>
-
-            {/* سمت راست: دکمه بازگشت تمیز + عنوان بزرگ Lalezar */}
-            <div className="relative z-10 flex items-center gap-3 min-w-0">
-              <GameButton
-                variant="stone"
-                size="xs"
-                onClick={() => {
-                  soundManager.playSfx('ui_click');
-                  setActiveTab('battle');
-                }}
-                className="h-[32px] shrink-0"
-              >
-                <GameIcon name="caret_right" className="h-3.5 w-3.5 text-[#F1EFEA]" />
-                <span>بازگشت</span>
-              </GameButton>
-
-              <span aria-hidden="true" className="h-5 w-[1px] bg-[#262F42] shrink-0" />
-
-              <div className="flex items-center gap-2 min-w-0">
-                {consoleHeaderMeta.icon}
-                <h2 className="font-display text-[22px] text-[#F1EFEA] truncate pt-0.5">
-                  {consoleHeaderMeta.title}
-                </h2>
+      {/* لایه سراسری جستجوی حریف (بالاتر از هدر، ریل چپ و چت) */}
+      {queueSearching && (
+        <div className="absolute inset-0 z-[65] bg-[#090B10]/90 flex items-center justify-center p-4">
+          <GamePanel
+            variant="arcane"
+            chamfer="lg"
+            className="w-full max-w-sm"
+            contentClassName="p-6 text-center space-y-4"
+          >
+            <div className="mx-auto h-12 w-12 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+            <div>
+              <h3 className="font-display text-2xl text-[#F1EFEA]">
+                در حال جستجوی حریف
+              </h3>
+              <p className="text-xs text-[#96A0B5] mt-1">
+                {queueMessageFa ?? 'در حال جستجوی حریف هم‌سطح...'}
+              </p>
+              <div className="mt-2 text-2xl game-num-lg text-[#38BDF8]" dir="ltr">
+                {searchSeconds}s
               </div>
             </div>
-
-            {/* سمت چپ: کپسول‌های زنده سکه و کریستال */}
-            <div className="relative z-10 flex items-center gap-2 shrink-0">
-              <ResourcePill kind="gold" value={profile.gold} size="md" />
-              <ResourcePill kind="crystals" value={profile.crystals} size="md" />
-            </div>
-          </header>
-
-          {/* بدنه تمام‌کادر صفحه */}
-          <div className="flex-1 min-h-0 p-3 overflow-hidden">
-            {activeTab === 'heroes' && <HeroesTab profile={profile} />}
-            {activeTab === 'shop' && <ShopTab profile={profile} />}
-            {activeTab === 'clan' && <ClanTab profile={profile} />}
-          </div>
+            <GameButton
+              variant="crimson"
+              size="sm"
+              fullWidth
+              onClick={() => {
+                soundManager.playSfx('ui_click');
+                onCancelFind();
+              }}
+            >
+              لغو جستجو
+            </GameButton>
+          </GamePanel>
         </div>
       )}
 

@@ -354,40 +354,52 @@ export function PlayerProfileModal() {
       role="dialog"
       aria-modal="true"
       aria-label="پرونده بازیکن"
-      className="absolute inset-0 z-[70] bg-[#06040d]/85 flex items-center justify-center p-3"
+      className="absolute inset-0 z-[70] bg-[#090B10]/90 flex items-center justify-center p-3"
       onClick={closePlayerProfile}
     >
       <div
-        className={`relative w-full h-full max-w-[960px] max-h-[520px] flex flex-col rounded-2xl select-none profile-skin-metallic-sheen ${getProfileSkinClass(activeSkinId)}`}
+        className={`relative w-full h-full max-w-[960px] max-h-[520px] flex flex-col rounded-xl select-none profile-skin-metallic-sheen ${getProfileSkinClass(activeSkinId)}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative z-10 flex flex-col h-full min-h-0 p-2.5">
         {/* نوار عنوان و بستن */}
         <div
           className="shrink-0 flex items-center justify-between pb-1.5 mb-1.5 border-b"
-          style={{ borderColor: 'var(--skin-divider, rgba(217,175,92,0.25))' }}
+          style={{ borderColor: 'var(--skin-divider, rgba(56,68,92,0.75))' }}
         >
           <div className="flex items-center gap-2">
-            <GameIcon name="crown" className="h-5 w-5" />
+            <GameIcon name="crown" className="h-5 w-5 text-[#E6A83A]" />
             <h2
-              className="text-sm font-black game-title-stroke"
-              style={{ color: 'var(--skin-accent, #fef3c7)' }}
+              className="font-display text-lg pt-0.5 leading-none"
+              style={{ color: 'var(--skin-accent, #F1EFEA)' }}
             >
               {editMode ? 'ویرایش پروفایل بازیکن' : 'پرونده بازیکن'}
             </h2>
           </div>
           <div className="flex items-center gap-2">
             {editMode && (
-              <GameButton
-                variant="stone"
-                size="xs"
-                onClick={() => {
-                  soundManager.playSfx('ui_click');
-                  setEditMode(false);
-                }}
-              >
-                انصراف
-              </GameButton>
+              <>
+                <GameButton
+                  variant="gold"
+                  size="xs"
+                  disabled={isSaving}
+                  onClick={() => void handleSave()}
+                >
+                  <GameIcon name="check" className="h-3.5 w-3.5" />
+                  <span>{isSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</span>
+                </GameButton>
+                <GameButton
+                  variant="stone"
+                  size="xs"
+                  disabled={isSaving}
+                  onClick={() => {
+                    soundManager.playSfx('ui_click');
+                    setEditMode(false);
+                  }}
+                >
+                  انصراف
+                </GameButton>
+              </>
             )}
             <GameButton
               variant="stone"
@@ -1076,7 +1088,7 @@ export function PlayerProfileModal() {
                 </GameButton>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto game-scroll pl-1">
+              <div className="flex-1 min-h-0 overflow-y-auto game-scroll pl-1 pb-4">
                 {editTab === 'avatar' && (
                   <div className="grid grid-cols-5 gap-2">
                     {ownedHeroes.map(({ characterId, def }) => {
@@ -1204,7 +1216,7 @@ export function PlayerProfileModal() {
                   <div className="space-y-2.5">
                     {/* بنر VS */}
                     <div className="space-y-1">
-                      <div className="text-[10px] font-black text-rose-300">بنر پروفایل و VS</div>
+                      <div className="text-[10px] font-bold text-[#96A0B5]">بنر پروفایل و VS</div>
                       <div className="grid grid-cols-5 gap-1.5">
                         {(cosmetics.banners ?? []).filter((b) => b.owned || b.unlockedByDefault).map((b) => (
                           <button
@@ -1214,10 +1226,10 @@ export function PlayerProfileModal() {
                               soundManager.playSfx('ui_click');
                               setDraftBannerId(b.id);
                             }}
-                            className={`relative h-9 overflow-hidden rounded border-2 cursor-pointer ${
+                            className={`relative h-9 overflow-hidden border cursor-pointer transition-colors ${
                               draftBannerId === b.id
-                                ? 'border-amber-400 ring-1 ring-amber-400/50'
-                                : 'border-white/15 hover:border-amber-300/60'
+                                ? 'border-[#E6A83A]'
+                                : 'border-[#262F42] hover:border-[#38445C]'
                             }`}
                             title={b.nameFa}
                           >
@@ -1229,7 +1241,7 @@ export function PlayerProfileModal() {
 
                     {/* لقب */}
                     <div className="space-y-1">
-                      <div className="text-[10px] font-black text-sky-300">لقب زیر نام</div>
+                      <div className="text-[10px] font-bold text-[#38BDF8]">لقب زیر نام</div>
                       <div className="flex flex-wrap gap-1.5">
                         {(cosmetics.titles ?? []).filter((t) => t.owned || t.unlockedByDefault).map((t) => (
                           <button
@@ -1239,8 +1251,10 @@ export function PlayerProfileModal() {
                               soundManager.playSfx('ui_click');
                               setDraftTitleId(t.id);
                             }}
-                            className={`rounded-md p-0.5 border-2 cursor-pointer ${
-                              draftTitleId === t.id ? 'border-sky-400' : 'border-transparent opacity-80 hover:opacity-100'
+                            className={`p-0.5 border cursor-pointer transition-colors ${
+                              draftTitleId === t.id
+                                ? 'border-[#38BDF8] bg-[#0F1D2E]'
+                                : 'border-transparent opacity-80 hover:opacity-100'
                             }`}
                           >
                             <PlayerTitleBadge titleId={t.id} compact />
@@ -1251,7 +1265,7 @@ export function PlayerProfileModal() {
 
                     {/* استایل چت */}
                     <div className="space-y-1">
-                      <div className="text-[10px] font-black text-amber-200">هاله نام و استایل چت</div>
+                      <div className="text-[10px] font-bold text-[#FDE68A]">هاله نام و استایل چت</div>
                       <div className="grid grid-cols-2 gap-1.5">
                         {(cosmetics.chatStyles ?? []).filter((c) => c.owned || c.unlockedByDefault).map((c) => (
                           <button
@@ -1261,8 +1275,8 @@ export function PlayerProfileModal() {
                               soundManager.playSfx('ui_click');
                               setDraftChatStyleId(c.id);
                             }}
-                            className={`rounded-lg border-2 cursor-pointer ${
-                              draftChatStyleId === c.id ? 'border-amber-400' : 'border-white/10'
+                            className={`border cursor-pointer transition-colors ${
+                              draftChatStyleId === c.id ? 'border-[#E6A83A]' : 'border-[#262F42] hover:border-[#38445C]'
                             }`}
                           >
                             <ChatStylePreview chatStyleId={c.id} sampleName={profile.username} sampleText={c.nameFa} compact />
@@ -1272,10 +1286,10 @@ export function PlayerProfileModal() {
                     </div>
 
                     {/* افکت فینیشر و تم آرنا */}
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[10px] font-black text-fuchsia-300">افکت فینیشر KO</div>
+                          <div className="text-[10px] font-bold text-[#38BDF8]">افکت فینیشر KO</div>
                           <button
                             type="button"
                             onClick={() => {
@@ -1283,7 +1297,7 @@ export function PlayerProfileModal() {
                               setShowFinisherPreview(true);
                               setFinisherPreviewKey((k) => k + 1);
                             }}
-                            className="rounded border border-fuchsia-400/50 bg-fuchsia-950/60 px-1.5 py-0.5 text-[9px] font-bold text-fuchsia-100 hover:bg-fuchsia-900/70 cursor-pointer"
+                            className="border border-[#38BDF8]/50 bg-[#0F1D2E] px-2 py-0.5 text-[9.5px] font-bold text-[#E0F2FE] hover:border-[#38BDF8] cursor-pointer transition-colors"
                           >
                             پخش پیش‌نمایش
                           </button>
@@ -1299,8 +1313,10 @@ export function PlayerProfileModal() {
                                 setShowFinisherPreview(true);
                                 setFinisherPreviewKey((k) => k + 1);
                               }}
-                              className={`relative h-9 overflow-hidden rounded border-2 bg-[#090a14] cursor-pointer ${
-                                draftFinisherVfxId === v.id ? 'border-fuchsia-400' : 'border-white/10'
+                              className={`relative h-10 overflow-hidden border bg-[#090B10] cursor-pointer transition-colors ${
+                                draftFinisherVfxId === v.id
+                                  ? 'border-[#E6A83A]'
+                                  : 'border-[#262F42] hover:border-[#38445C]'
                               }`}
                               title={v.nameFa}
                             >
@@ -1309,7 +1325,7 @@ export function PlayerProfileModal() {
                           ))}
                         </div>
                         {showFinisherPreview && (
-                          <div className="relative h-24 w-full overflow-hidden rounded-lg border border-fuchsia-400/55 bg-[#070812]">
+                          <div className="relative h-24 w-full overflow-hidden border border-[#38BDF8]/50 bg-[#090B10]">
                             <FinisherVfxOverlay
                               key={`${draftFinisherVfxId}_${finisherPreviewKey}`}
                               vfxId={draftFinisherVfxId}
@@ -1319,7 +1335,7 @@ export function PlayerProfileModal() {
                             <button
                               type="button"
                               onClick={() => setShowFinisherPreview(false)}
-                              className="absolute top-1 left-1 z-50 rounded bg-black/75 border border-white/20 px-1.5 py-0.5 text-[8.5px] font-bold text-slate-200 hover:bg-black/95 cursor-pointer"
+                              className="absolute top-1 left-1 z-50 bg-[#0D111A] border border-[#38445C] px-1.5 py-0.5 text-[8.5px] font-bold text-[#F1EFEA] hover:border-[#E6A83A] cursor-pointer"
                             >
                               بستن
                             </button>
@@ -1327,25 +1343,42 @@ export function PlayerProfileModal() {
                         )}
                       </div>
 
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-black text-emerald-300">تم لابی و آرنا</div>
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold text-[#96A0B5]">تم لابی و آرنا</div>
                         <div className="grid grid-cols-2 gap-1.5">
-                          {(cosmetics.arenaThemes ?? []).filter((a) => a.owned || a.unlockedByDefault).map((a) => (
-                            <button
-                              key={a.id}
-                              type="button"
-                              onClick={() => {
-                                soundManager.playSfx('ui_click');
-                                setDraftArenaThemeId(a.id);
-                              }}
-                              className={`relative h-9 overflow-hidden rounded border-2 bg-[#0b0d1b] cursor-pointer ${
-                                draftArenaThemeId === a.id ? 'border-emerald-400' : 'border-white/10'
-                              }`}
-                              title={a.nameFa}
-                            >
-                              <ArenaThemeOverlay themeId={a.id} className="!z-10" />
-                            </button>
-                          ))}
+                          {(cosmetics.arenaThemes ?? [])
+                            .filter((a) => a.owned || a.unlockedByDefault)
+                            .map((a) => {
+                              const isSelected = draftArenaThemeId === a.id;
+                              return (
+                                <button
+                                  key={a.id}
+                                  type="button"
+                                  onClick={() => {
+                                    soundManager.playSfx('ui_click');
+                                    setDraftArenaThemeId(a.id);
+                                  }}
+                                  className={`relative h-[52px] overflow-hidden border bg-[#090B10] cursor-pointer text-right transition-colors ${
+                                    isSelected
+                                      ? 'border-[#E6A83A]'
+                                      : 'border-[#262F42] hover:border-[#38445C]'
+                                  }`}
+                                  title={a.nameFa}
+                                >
+                                  <ArenaThemeOverlay themeId={a.id} className="!z-10" />
+                                  {isSelected && (
+                                    <span className="absolute top-1 left-1 z-20 px-1 py-[1px] bg-[#E6A83A] text-[#1A1002] text-[8.5px] font-bold leading-none">
+                                      فعال
+                                    </span>
+                                  )}
+                                  <div className="absolute inset-x-0 bottom-0 z-20 px-1.5 py-1 bg-[#090B10]/85 border-t border-[#262F42]/70">
+                                    <span className="block text-[9.5px] font-bold text-[#F1EFEA] truncate leading-none">
+                                      {a.nameFa}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
                         </div>
                       </div>
 
@@ -1397,8 +1430,8 @@ export function PlayerProfileModal() {
                       )}
 
                       {/* هاله پشت قهرمان محبوب */}
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-black text-indigo-300">هاله پشت قهرمان</div>
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold text-[#96A0B5]">هاله پشت قهرمان</div>
                         <div className="grid grid-cols-3 gap-1.5">
                           {(cosmetics.showcaseAuras ?? [])
                             .filter((au) => au.owned || au.unlockedByDefault)
@@ -1410,15 +1443,18 @@ export function PlayerProfileModal() {
                                     soundManager.playSfx('ui_click');
                                     setDraftShowcaseAuraId(au.id);
                                   }}
-                                  className={`relative min-h-[40px] flex items-center justify-center overflow-hidden rounded border-2 p-1 cursor-pointer ${
+                                  className={`relative min-h-[42px] flex items-center justify-center overflow-hidden border p-1 cursor-pointer transition-colors ${
                                     draftShowcaseAuraId === au.id
-                                      ? 'border-indigo-400'
-                                      : 'border-white/10 opacity-85'
+                                      ? 'border-[#38BDF8]'
+                                      : 'border-[#262F42] opacity-85 hover:opacity-100'
                                   }`}
                                   title={au.nameFa}
                                 >
                                   <ShowcaseAuraBackground auraId={au.id} className="rounded-none" />
-                                  <span className="relative z-10 text-[11px] font-bold text-[#F1F5F9] whitespace-normal break-words leading-snug text-center px-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                                  <span
+                                    className="relative z-10 text-[10px] font-bold text-[#F1EFEA] whitespace-normal break-words leading-snug text-center px-1"
+                                    style={{ textShadow: '0 1px 0 #07080d' }}
+                                  >
                                     {au.nameFa}
                                   </span>
                                 </button>
@@ -1426,10 +1462,10 @@ export function PlayerProfileModal() {
                         </div>
                       </div>
 
-                      {/* پین‌های افتخار (حداکثر ۳ عدد) */}
+                      {/* پین‌های افتخار (حداکثر ۳ عدد) — تک‌حاشیه تمیز */}
                       {(cosmetics.profileBadges ?? []).some((bd) => bd.owned) && (
-                        <div className="space-y-1">
-                          <div className="text-[10px] font-black text-amber-300">
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold text-[#E6A83A]">
                             پین‌های افتخار ({draftEquippedBadges.length.toLocaleString('fa-IR')}/۳)
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -1453,10 +1489,10 @@ export function PlayerProfileModal() {
                                         return [...prev, bd.id];
                                       });
                                     }}
-                                    className={`rounded-md border p-0.5 cursor-pointer transition ${
+                                    className={`inline-flex items-center border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors ${
                                       selected
-                                        ? 'border-amber-400 bg-amber-500/20'
-                                        : 'border-white/10 opacity-65 hover:opacity-100'
+                                        ? 'border-[#E6A83A] bg-[#1E1A11]'
+                                        : 'border-[#262F42] bg-[#0D111A] opacity-70 hover:opacity-100 hover:border-[#38445C]'
                                     }`}
                                     title={bd.nameFa}
                                   >
@@ -1469,8 +1505,8 @@ export function PlayerProfileModal() {
                       )}
 
                       {/* پوسته کارت پروفایل */}
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-black text-fuchsia-300">پوسته پروفایل</div>
+                      <div className="space-y-1.5 pb-2">
+                        <div className="text-[10px] font-bold text-[#96A0B5]">پوسته پروفایل</div>
                         <div className="grid grid-cols-3 gap-1.5">
                           {(cosmetics.profileSkins ?? [])
                             .filter((sk) => sk.owned || sk.unlockedByDefault)
@@ -1482,10 +1518,10 @@ export function PlayerProfileModal() {
                                   soundManager.playSfx('ui_click');
                                   setDraftProfileSkinId(sk.id);
                                 }}
-                                className={`min-h-[42px] flex items-center justify-center rounded border-2 px-1.5 py-1 text-[11px] font-bold text-[#F1F5F9] whitespace-normal break-words leading-snug text-center cursor-pointer ${
+                                className={`min-h-[44px] flex items-center justify-center border px-1.5 py-1.5 text-[10.5px] font-bold text-[#F1EFEA] whitespace-normal break-words leading-snug text-center cursor-pointer transition-colors ${
                                   draftProfileSkinId === sk.id
-                                    ? 'border-fuchsia-400'
-                                    : 'border-white/10 opacity-85'
+                                    ? 'border-[#E6A83A]'
+                                    : 'border-[#262F42] opacity-85 hover:opacity-100'
                                 }`}
                                 style={{ background: sk.previewGradient }}
                                 title={sk.nameFa}

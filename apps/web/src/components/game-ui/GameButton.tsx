@@ -139,7 +139,11 @@ export function GameButton({
           <span
             className={[
               'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold',
-              variant === 'stone' || variant === 'gold' ? '' : 'game-btn-colored-content',
+              variant === 'gold'
+                ? 'game-btn-gold-content'
+                : variant === 'stone'
+                  ? ''
+                  : 'game-btn-colored-content',
             ].join(' ')}
             style={
               variant === 'gold'

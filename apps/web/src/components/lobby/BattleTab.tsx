@@ -7,8 +7,9 @@ import {
 } from '@manhwa-arena/shared';
 import { FACTION_VISUALS } from '../arena/constants';
 import { useGameStore, type LobbyTab } from '../../store/gameStore';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
-import { ClanBadge, GameButton, GameIcon, GamePanel } from '../game-ui';
+import { ClanBadge, GameIcon } from '../game-ui';
 import { LobbyChestSlot } from './LobbyChestSlot';
 import { LobbyPedestalHero } from './LobbyPedestalHero';
 
@@ -157,33 +158,21 @@ export function BattleTab({
   connected,
   upgradableCount,
   onFindMatch,
-  onCancelFind,
   onStartPractice,
   onOpenPveModal,
   onOpenTab,
 }: BattleTabProps) {
   const queueSearching = useGameStore((s) => s.queueSearching);
-  const queueMessageFa = useGameStore((s) => s.queueMessageFa);
   const isBusy = useGameStore((s) => s.isBusy);
   const startChestUnlock = useGameStore((s) => s.startChestUnlock);
   const openChest = useGameStore((s) => s.openChest);
 
   const [now, setNow] = useState(Date.now());
-  const [searchSeconds, setSearchSeconds] = useState(0);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    if (!queueSearching) {
-      setSearchSeconds(0);
-      return;
-    }
-    const id = setInterval(() => setSearchSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [queueSearching]);
 
   const charMap = new Map(profile.characters.map((c) => [c.characterId, c]));
   const chestBySlot = new Map(profile.chests.map((c) => [c.slotIndex, c]));
@@ -231,7 +220,9 @@ export function BattleTab({
         >
           <GameIcon name="crown" className="h-3.5 w-3.5 text-[#E6A83A]" />
           <span className="text-[9.5px] font-medium text-[#96A0B5] whitespace-nowrap">
-            {winsUntilLegendary === 1 ? 'برد بعدی: افسانه‌ای' : `${winsUntilLegendary} برد تا افسانه‌ای`}
+            {winsUntilLegendary === 1
+              ? 'برد بعدی: افسانه‌ای'
+              : `${formatFaNumber(winsUntilLegendary)} برد تا افسانه‌ای`}
           </span>
           <div className="w-16 h-[4px] bg-[#181E2B] overflow-hidden border border-[#262F42]">
             <div
@@ -242,7 +233,7 @@ export function BattleTab({
             />
           </div>
           <span className="text-[9.5px] game-num text-[#F1EFEA]">
-            {cycleProgress}/{CHEST_CYCLE_LENGTH}
+            {formatFaNumber(cycleProgress)}/{formatFaNumber(CHEST_CYCLE_LENGTH)}
           </span>
         </div>
 
@@ -256,7 +247,7 @@ export function BattleTab({
         >
           <div className="inline-flex items-center gap-1.5 text-[10.5px] whitespace-nowrap">
             <span className="text-[#96A0B5] font-medium">قدرت تیم</span>
-            <span className="game-num text-[#F1EFEA]">{profile.teamLevelSum}</span>
+            <span className="game-num text-[#F1EFEA]">{formatFaNumber(profile.teamLevelSum)}</span>
           </div>
           <span aria-hidden="true" className="h-3 w-[1px] bg-[#262F42]" />
           {activeSynergy ? (
@@ -266,8 +257,8 @@ export function BattleTab({
                 className="h-3.5 w-3.5 text-[#38BDF8]"
               />
               <span>
-                سینرژی {activeSynergy.factionNameFa} ({activeSynergy.count}): +
-                {Math.round(activeSynergy.bonusPercent * 100)}% {STAT_LABELS_FA[activeSynergy.stat]}
+                سینرژی {activeSynergy.factionNameFa} ({formatFaNumber(activeSynergy.count)}): +
+                {formatFaNumber(Math.round(activeSynergy.bonusPercent * 100))}٪ {STAT_LABELS_FA[activeSynergy.stat]}
               </span>
             </div>
           ) : (
@@ -314,7 +305,7 @@ export function BattleTab({
             <span className="text-[10.5px] font-bold leading-none">قهرمانان</span>
             {upgradableCount > 0 && (
               <span className="absolute top-1.5 left-1.5 h-[18px] min-w-[18px] px-1 bg-[#10B981] text-[#052016] text-[9.5px] game-num flex items-center justify-center leading-none border border-[#090B10]">
-                {upgradableCount}
+                {formatFaNumber(upgradableCount)}
               </span>
             )}
           </button>
@@ -406,8 +397,8 @@ export function BattleTab({
             >
               <GameIcon name="tower" className="h-3.5 w-3.5 text-[#96A0B5] group-hover:text-[#FDE68A]" />
               <span>برج چالش</span>
-              <span className="text-[9px] game-num text-[#38BDF8]" dir="ltr">
-                {profile.pveMaxStageUnlocked ?? 1}/5
+              <span className="text-[9px] game-num text-[#38BDF8]">
+                {formatFaNumber(profile.pveMaxStageUnlocked ?? 1)}/{formatFaNumber(5)}
               </span>
             </button>
 
@@ -427,48 +418,12 @@ export function BattleTab({
               <GameIcon name="bot" className="h-3.5 w-3.5 text-[#96A0B5] group-hover:text-[#FDE68A]" />
               <span>تمرین</span>
               <span className="text-[9px] game-num text-[#96A0B5]">
-                {profile.totalMatchesPlayed}
+                {formatFaNumber(profile.totalMatchesPlayed)}
               </span>
             </button>
           </div>
         </div>
       </div>
-
-      {/* لایه جستجوی مچ‌میکینگ */}
-      {queueSearching && (
-        <div className="absolute inset-0 z-50 bg-[#090B10]/90 flex items-center justify-center p-4">
-          <GamePanel
-            variant="arcane"
-            chamfer="lg"
-            className="w-full max-w-sm"
-            contentClassName="p-6 text-center space-y-4"
-          >
-            <div className="mx-auto h-12 w-12 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
-            <div>
-              <h3 className="font-display text-2xl text-[#F1EFEA]">
-                در حال جستجوی حریف
-              </h3>
-              <p className="text-xs text-[#96A0B5] mt-1">
-                {queueMessageFa ?? 'در حال جستجوی حریف هم‌سطح...'}
-              </p>
-              <div className="mt-2 text-2xl game-num-lg text-[#38BDF8]" dir="ltr">
-                {searchSeconds}s
-              </div>
-            </div>
-            <GameButton
-              variant="crimson"
-              size="sm"
-              fullWidth
-              onClick={() => {
-                soundManager.playSfx('ui_click');
-                onCancelFind();
-              }}
-            >
-              لغو جستجو
-            </GameButton>
-          </GamePanel>
-        </div>
-      )}
     </div>
   );
 }

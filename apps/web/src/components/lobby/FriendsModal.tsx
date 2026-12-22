@@ -6,10 +6,16 @@ import { useDmStore } from '../../store/dmStore';
 import { useFriendStore } from '../../store/friendStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
-import { AvatarFrame, GameButton, GameIcon, GamePanel, LeagueBadge, SmoothImage } from '../game-ui';
-
-type FriendsTab = 'friends' | 'requests' | 'add';
+import {
+  AvatarFrame,
+  ConsolePageShell,
+  GameButton,
+  GameIcon,
+  LeagueBadge,
+  SmoothImage,
+} from '../game-ui';
 
 interface FriendsModalProps {
   onClose: () => void;
@@ -20,18 +26,18 @@ const PRESENCE_META: Record<
   { dotClass: string; textClass: string; labelFa: string }
 > = {
   online: {
-    dotClass: 'bg-emerald-400',
-    textClass: 'text-emerald-300',
+    dotClass: 'bg-[#10B981]',
+    textClass: 'text-[#10B981]',
     labelFa: 'آنلاین',
   },
   in_match: {
-    dotClass: 'bg-amber-400',
-    textClass: 'text-amber-300',
+    dotClass: 'bg-[#E6A83A]',
+    textClass: 'text-[#E6A83A]',
     labelFa: 'در حال نبرد',
   },
   offline: {
-    dotClass: 'bg-neutral-500',
-    textClass: 'text-neutral-400',
+    dotClass: 'bg-[#647087]',
+    textClass: 'text-[#647087]',
     labelFa: 'آفلاین',
   },
 };
@@ -65,16 +71,16 @@ function renderPlayerAvatar(
           alt={user.username}
           className="h-full w-full object-cover object-top"
           fallback={
-            <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-              <span className="text-[11px] font-black text-amber-200">
+            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+              <span className="text-[11px] font-bold text-[#F1EFEA]">
                 {user.username.slice(0, 1)}
               </span>
             </div>
           }
         />
       ) : (
-        <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-          <GameIcon name="crown" className={iconSizeClass} />
+        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+          <GameIcon name="crown" className={`${iconSizeClass} text-[#E6A83A]`} />
         </div>
       )}
     </AvatarFrame>
@@ -82,7 +88,6 @@ function renderPlayerAvatar(
 }
 
 export function FriendsModal({ onClose }: FriendsModalProps) {
-  const [tab, setTab] = useState<FriendsTab>('friends');
   const [query, setQuery] = useState('');
 
   const friends = useFriendStore((s) => s.friends);
@@ -129,141 +134,80 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
   };
 
   return (
-    <div
-      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
-      onClick={onClose}
+    <ConsolePageShell
+      title="دوستان و نبرد دوستانه"
+      ghostTitle="FRIENDS"
+      icon={<GameIcon name="users" className="h-5 w-5 text-[#E6A83A]" />}
+      subtitle={
+        <span className="px-2 py-0.5 bg-[#0F1D2E] border border-[#38BDF8]/45 text-[10px] font-bold text-[#38BDF8]">
+          لول برابر {formatFaNumber(FRIENDLY_DUEL_TOURNAMENT_LEVEL)}
+        </span>
+      }
+      onClose={onClose}
+      contentClassName="p-4 gap-3"
     >
-      <GamePanel
-        variant="obsidian"
-        chamfer="lg"
-        className="w-full h-full max-w-[920px] max-h-[520px] flex flex-col"
-        contentClassName="flex flex-col h-full min-h-0 p-3.5 gap-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* سرصفحه مودال */}
-        <div className="shrink-0 flex items-center justify-between pb-2.5 border-b border-amber-500/25">
-          <div className="flex items-center gap-2">
-            <GameIcon name="users" className="h-5 w-5" />
-            <h2 className="text-sm font-black text-amber-200 game-title-stroke">
-              دوستان و نبرد دوستانه
-            </h2>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-violet-900/60 border border-violet-400/40 text-violet-200">
-              لول برابر {FRIENDLY_DUEL_TOURNAMENT_LEVEL}
+      {/* نوار چالش دوستانه ارسالی در حال انتظار */}
+      {outgoingChallenge && (
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2 bg-[#0F1D2E] border border-[#38BDF8]/55 text-xs">
+          <div className="flex items-center gap-2 text-[#E0F2FE] font-bold">
+            <GameIcon name="swords" className="h-4 w-4 text-[#E6A83A]" />
+            <span>
+              در انتظار پاسخ <strong className="text-[#FDE68A]">{outgoingChallenge.target.username}</strong> برای نبرد دوستانه...
             </span>
           </div>
           <GameButton
-            variant="crimson"
+            variant="stone"
             size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              onClose();
-            }}
+            onClick={() => void handleCancelOutgoingChallenge()}
           >
-            <GameIcon name="close" className="h-3.5 w-3.5" />
-            <span>بستن</span>
+            <GameIcon name="close" className="h-3 w-3" />
+            <span>لغو</span>
           </GameButton>
         </div>
+      )}
 
-        {/* نوار وضعیت چالش ارسالی در حال انتظار */}
-        {outgoingChallenge && (
-          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-violet-950/75 border border-violet-400/50 text-xs">
-            <div className="flex items-center gap-2 text-violet-100 font-bold">
-              <GameIcon name="swords" className="h-4 w-4 text-amber-300" />
-              <span>
-                در انتظار پاسخ <strong className="text-amber-200">{outgoingChallenge.target.username}</strong> برای نبرد دوستانه...
+      {/* چیدمان ۲ ستونه پرمحتوا (بدون فضای خالی مشکی) */}
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-3.5 overflow-hidden">
+        {/* ستون راست: لیست دوستان */}
+        <section className="col-span-12 md:col-span-7 min-h-0 flex flex-col bg-[#11151E] border border-[#262F42] overflow-hidden">
+          <div className="shrink-0 px-3.5 py-2.5 border-b border-[#262F42] bg-[#0D111A] flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#F1EFEA]">
+              <GameIcon name="users" className="h-4 w-4 text-[#E6A83A]" />
+              <span>دوستان من</span>
+              <span className="text-[10px] game-num px-1.5 py-0.5 bg-[#181E2B] border border-[#262F42] text-[#96A0B5]">
+                {formatFaNumber(friends.length)}
               </span>
             </div>
-            <GameButton
-              variant="stone"
-              size="xs"
-              onClick={() => void handleCancelOutgoingChallenge()}
-            >
-              <GameIcon name="close" className="h-3.5 w-3.5" />
-              <span>لغو</span>
-            </GameButton>
+            <span className="text-[10px] text-[#647087]">
+              آنلاین: {formatFaNumber(friends.filter((f) => getPresenceStatus(f) === 'online').length)}
+            </span>
           </div>
-        )}
 
-        {/* تب‌ها */}
-        <div className="shrink-0 flex items-center gap-2">
-          <GameButton
-            variant={tab === 'friends' ? 'gold' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setTab('friends');
-            }}
-          >
-            <GameIcon name="users" className="h-3.5 w-3.5" />
-            <span>دوستان من ({friends.length.toLocaleString('fa-IR')})</span>
-          </GameButton>
-
-          <GameButton
-            variant={tab === 'requests' ? 'gold' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setTab('requests');
-            }}
-            className="relative"
-          >
-            <GameIcon name="scroll" className="h-3.5 w-3.5" />
-            <span>درخواست‌ها</span>
-            {incomingCount > 0 && (
-              <span className="mr-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black leading-tight">
-                {incomingCount.toLocaleString('fa-IR')}
-              </span>
-            )}
-          </GameButton>
-
-          <GameButton
-            variant={tab === 'add' ? 'gold' : 'stone'}
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              setTab('add');
-            }}
-          >
-            <GameIcon name="search" className="h-3.5 w-3.5" />
-            <span>افزودن دوست</span>
-          </GameButton>
-        </div>
-
-        {/* بدنه اسکرول‌پذیر */}
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-contain pl-1 space-y-2">
-          {tab === 'friends' && (
-            <>
-              {isLoading && friends.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-xs text-amber-100/70 font-bold">
-                  در حال بارگذاری لیست دوستان...
-                </div>
-              ) : friends.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center gap-2 text-center py-8">
-                  <GameIcon name="users" className="h-10 w-10 opacity-45" />
-                  <p className="text-xs font-bold text-neutral-300">
-                    هنوز دوستی اضافه نکرده‌اید.
-                  </p>
-                  <GameButton
-                    variant="arcane"
-                    size="xs"
-                    onClick={() => {
-                      soundManager.playSfx('ui_click');
-                      setTab('add');
-                    }}
-                  >
-                    <GameIcon name="search" className="h-3.5 w-3.5" />
-                    <span>جستجوی بازیکن</span>
-                  </GameButton>
-                </div>
-              ) : (
-                friends.map((friend) => {
-                  const status = getPresenceStatus(friend);
-                  const presence = PRESENCE_META[status];
-                  const canChallenge = status === 'online' && !outgoingChallenge;
-                  return (
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-contain p-2.5 space-y-2">
+            {isLoading && friends.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-[#96A0B5]">
+                <div className="h-8 w-8 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+                <span className="text-xs font-bold">در حال بارگذاری لیست دوستان...</span>
+              </div>
+            ) : friends.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-4">
+                <GameIcon name="users" className="h-10 w-10 text-[#647087]" />
+                <p className="text-xs font-bold text-[#96A0B5]">
+                  هنوز دوستی در لیست شما ثبت نشده است.
+                </p>
+                <p className="text-[10.5px] text-[#647087]">
+                  از بخش جستجو در ستون چپ، هم‌رزمان خود را با نام یا #TAG پیدا کنید.
+                </p>
+              </div>
+            ) : (
+              friends.map((friend) => {
+                const status = getPresenceStatus(friend);
+                const presence = PRESENCE_META[status];
+                const canChallenge = status === 'online' && !outgoingChallenge;
+                return (
                   <div
                     key={friend.userId}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-black/45 border border-amber-500/20"
+                    className="flex items-center justify-between gap-2 px-3 py-2 bg-[#0D111A] border border-[#262F42] hover:border-[#38445C] transition-colors"
                   >
                     <button
                       type="button"
@@ -274,35 +218,35 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                       className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-right focus:outline-none"
                       title="مشاهده پروفایل"
                     >
-                      <div className="relative shrink-0 transition-transform group-hover:scale-105">
+                      <div className="relative shrink-0">
                         {renderPlayerAvatar(friend, 'h-10 w-10', 'h-5 w-5')}
                         <span
-                          className={[
-                            'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#090910]',
-                            presence.dotClass,
-                          ].join(' ')}
+                          className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0D111A] ${presence.dotClass}`}
                           title={presence.labelFa}
                         />
                       </div>
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-black text-amber-50 group-hover:text-amber-300 truncate max-w-[160px] transition-colors">
+                          <span className="text-xs font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] truncate max-w-[140px] transition-colors">
                             {friend.username}
                           </span>
                           {friend.clanTag && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-600/60 text-amber-200">
+                            <span
+                              dir="ltr"
+                              className="text-[9px] latin-code font-bold px-1 py-[1px] bg-[#181E2B] border border-[#38445C] text-[#96A0B5]"
+                            >
                               [{friend.clanTag}]
                             </span>
                           )}
                           <LeagueBadge trophies={friend.trophies} compact />
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-[10px] font-bold text-neutral-300">
-                          <span className="flex items-center gap-0.5 text-amber-300 game-num">
-                            <GameIcon name="trophy" className="h-3 w-3" />
-                            {friend.trophies.toLocaleString('fa-IR')}
+                        <div className="flex items-center gap-2 mt-0.5 text-[10px]">
+                          <span className="inline-flex items-center gap-1 text-[#FDE68A] game-num">
+                            <GameIcon name="trophy" className="h-3 w-3 text-[#E6A83A]" />
+                            {formatFaNumber(friend.trophies)}
                           </span>
-                          <span className={presence.textClass}>
+                          <span className={`font-bold ${presence.textClass}`}>
                             {presence.labelFa}
                           </span>
                         </div>
@@ -313,7 +257,7 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                       <GameButton
                         variant="arcane"
                         size="xs"
-                        title="پیام خصوصی"
+                        title="چت خصوصی"
                         onClick={() => {
                           soundManager.playSfx('ui_click');
                           useDmStore.getState().setActiveFriendId(friend.userId);
@@ -322,10 +266,10 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                         }}
                       >
                         <GameIcon name="chat" className="h-3.5 w-3.5" />
-                        <span>پیام</span>
+                        <span>چت</span>
                       </GameButton>
                       <GameButton
-                        variant={status === 'online' ? 'emerald' : 'stone'}
+                        variant={canChallenge ? 'gold' : 'stone'}
                         size="xs"
                         disabled={!canChallenge}
                         title={
@@ -333,76 +277,190 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                             ? 'دوست شما در حال نبرد است'
                             : status === 'offline'
                               ? 'دوست شما آفلاین است'
-                              : 'شروع نبرد دوستانه'
+                              : 'دعوت به نبرد دوستانه'
                         }
                         onClick={() => void handleChallenge(friend.userId)}
                       >
                         <GameIcon name="swords" className="h-3.5 w-3.5" />
-                        <span>نبرد دوستانه</span>
+                        <span>نبرد</span>
                       </GameButton>
                       <GameButton
-                        variant="crimson"
+                        variant="stone"
                         size="xs"
+                        disabled={isBusy}
+                        title="مشاهده پروفایل"
+                        onClick={() => {
+                          soundManager.playSfx('ui_click');
+                          openPlayerProfile(friend.userId);
+                        }}
+                      >
+                        <span>پروفایل</span>
+                      </GameButton>
+                      <button
+                        type="button"
                         disabled={isBusy}
                         title="حذف دوست"
                         onClick={() => {
                           soundManager.playSfx('ui_click');
                           void removeFriend(friend.userId);
                         }}
+                        className="h-[26px] w-[26px] flex items-center justify-center bg-[#181E2B] border border-[#262F42] text-[#96A0B5] hover:border-[#E11D48] hover:text-[#E11D48] cursor-pointer disabled:opacity-45 transition-colors"
                       >
-                        <GameIcon name="close" className="h-3.5 w-3.5" />
-                        <span>حذف</span>
-                      </GameButton>
+                        <GameIcon name="trash" className="h-3.5 w-3.5 text-current" />
+                      </button>
                     </div>
                   </div>
-                  );
-                })
-              )}
-            </>
-          )}
+                );
+              })
+            )}
+          </div>
+        </section>
 
-          {tab === 'requests' && (
-            <div className="space-y-3">
-              {/* درخواست‌های ورودی */}
+        {/* ستون چپ: جستجوی سریع بازیکن + درخواست‌های ورودی و ارسالی */}
+        <aside className="col-span-12 md:col-span-5 min-h-0 flex flex-col gap-3 overflow-hidden">
+          {/* جستجوی سریع */}
+          <div className="shrink-0 bg-[#11151E] border border-[#262F42] p-3 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#F1EFEA]">
+              <GameIcon name="search" className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <span>جستجوی بازیکن</span>
+            </div>
+            <form onSubmit={handleSearch} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="نام کاربری یا #TAG..."
+                className="flex-1 min-w-0 bg-[#090B10] border border-[#262F42] px-2.5 py-1.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none focus:border-[#38BDF8]"
+              />
+              <GameButton variant="gold" size="xs" type="submit" disabled={isSearching} className="h-[30px]">
+                <GameIcon name="search" className="h-3.5 w-3.5" />
+                <span>{isSearching ? '...' : 'جستجو'}</span>
+              </GameButton>
+            </form>
+
+            {searchResults.length > 0 && (
+              <div className="max-h-[150px] overflow-y-auto scroll-contain space-y-1.5 pt-1 border-t border-[#262F42]">
+                {searchResults.map((user) => (
+                  <div
+                    key={user.userId}
+                    className="flex items-center justify-between gap-2 px-2 py-1.5 bg-[#0D111A] border border-[#262F42]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playSfx('ui_click');
+                        openPlayerProfile(user.userId);
+                      }}
+                      className="flex items-center gap-2 min-w-0 cursor-pointer text-right"
+                    >
+                      {renderPlayerAvatar(user, 'h-7 w-7', 'h-3.5 w-3.5')}
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-[#F1EFEA] truncate max-w-[130px]">
+                          {user.username}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[9.5px] text-[#96A0B5]">
+                          {user.playerTag && (
+                            <span dir="ltr" className="latin-code text-[#647087]">
+                              #{user.playerTag}
+                            </span>
+                          )}
+                          <span className="game-num text-[#FDE68A]">
+                            {formatFaNumber(user.trophies)}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="shrink-0">
+                      {user.relation === 'friend' && (
+                        <span className="text-[9.5px] font-bold px-2 py-0.5 bg-[#091F18] border border-[#10B981]/50 text-[#10B981]">
+                          دوست
+                        </span>
+                      )}
+                      {user.relation === 'outgoing_pending' && (
+                        <span className="text-[9.5px] font-bold px-2 py-0.5 bg-[#181E2B] border border-[#38445C] text-[#96A0B5]">
+                          ارسال‌شده
+                        </span>
+                      )}
+                      {user.relation === 'incoming_pending' && user.friendshipId && (
+                        <GameButton
+                          variant="emerald"
+                          size="xs"
+                          disabled={isBusy}
+                          onClick={() => {
+                            soundManager.playSfx('ui_click');
+                            void acceptRequest(user.friendshipId!);
+                          }}
+                        >
+                          پذیرش
+                        </GameButton>
+                      )}
+                      {user.relation === 'none' && (
+                        <GameButton
+                          variant="arcane"
+                          size="xs"
+                          disabled={isBusy}
+                          onClick={() => {
+                            soundManager.playSfx('ui_click');
+                            void sendRequest(user.userId);
+                          }}
+                        >
+                          افزودن
+                        </GameButton>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* درخواست‌های دوستی (ورودی و ارسالی یکجا) */}
+          <div className="flex-1 min-h-0 flex flex-col bg-[#11151E] border border-[#262F42] overflow-hidden">
+            <div className="shrink-0 px-3 py-2 border-b border-[#262F42] bg-[#0D111A] flex items-center justify-between text-xs font-bold text-[#F1EFEA]">
+              <span className="inline-flex items-center gap-1.5">
+                <GameIcon name="scroll" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                <span>درخواست‌های دوستی</span>
+              </span>
+              {incomingCount > 0 && (
+                <span className="px-1.5 py-0.5 bg-[#E11D48] text-[#FFF1F2] text-[9.5px] game-num">
+                  {formatFaNumber(incomingCount)} جدید
+                </span>
+              )}
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain p-2.5 space-y-3">
+              {/* ورودی */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-black text-amber-300 flex items-center gap-1.5">
-                  <GameIcon name="arrow_down" className="h-3.5 w-3.5" />
-                  <span>درخواست‌های ورودی ({incoming.length.toLocaleString('fa-IR')})</span>
+                <div className="text-[10px] font-bold text-[#E6A83A]">
+                  ورودی ({formatFaNumber(incoming.length)})
                 </div>
                 {incoming.length === 0 ? (
-                  <div className="text-[11px] font-bold text-neutral-400 bg-black/30 rounded-lg px-3 py-2.5 border border-white/5">
+                  <div className="text-[10.5px] text-[#647087] bg-[#0D111A] border border-[#262F42] px-2.5 py-2">
                     درخواست ورودی جدیدی ندارید.
                   </div>
                 ) : (
                   incoming.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/45 border border-amber-500/20"
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#0D111A] border border-[#E6A83A]/40"
                     >
                       <button
                         type="button"
-                        onClick={() => {
-                          soundManager.playSfx('ui_click');
-                          openPlayerProfile(req.userId);
-                        }}
-                        className="flex items-center gap-2 min-w-0 cursor-pointer group text-right focus:outline-none"
-                        title="مشاهده پروفایل"
+                        onClick={() => openPlayerProfile(req.userId)}
+                        className="flex items-center gap-2 min-w-0 cursor-pointer text-right"
                       >
-                        {renderPlayerAvatar(req, 'h-9 w-9', 'h-4 w-4')}
+                        {renderPlayerAvatar(req, 'h-7 w-7', 'h-3.5 w-3.5')}
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-amber-50 group-hover:text-amber-300 truncate max-w-[160px]">
-                              {req.username}
-                            </span>
-                            <LeagueBadge trophies={req.trophies} compact />
+                          <div className="text-[11px] font-bold text-[#F1EFEA] truncate max-w-[115px]">
+                            {req.username}
                           </div>
-                          <div className="text-[10px] font-bold text-amber-300 flex items-center gap-1 game-num">
-                            <GameIcon name="trophy" className="h-3 w-3" />
-                            {req.trophies.toLocaleString('fa-IR')}
+                          <div className="text-[9.5px] text-[#FDE68A] game-num">
+                            {formatFaNumber(req.trophies)} کاپ
                           </div>
                         </div>
                       </button>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <GameButton
                           variant="emerald"
                           size="xs"
@@ -412,8 +470,7 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                             void acceptRequest(req.id);
                           }}
                         >
-                          <GameIcon name="check" className="h-3.5 w-3.5" />
-                          <span>پذیرش</span>
+                          <GameIcon name="check" className="h-3 w-3" />
                         </GameButton>
                         <GameButton
                           variant="crimson"
@@ -424,8 +481,7 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                             void declineRequest(req.id);
                           }}
                         >
-                          <GameIcon name="ban" className="h-3.5 w-3.5" />
-                          <span>رد</span>
+                          <GameIcon name="close" className="h-3 w-3" />
                         </GameButton>
                       </div>
                     </div>
@@ -433,32 +489,28 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                 )}
               </div>
 
-              {/* درخواست‌های خروجی */}
+              {/* ارسالی */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-black text-violet-300 flex items-center gap-1.5">
-                  <GameIcon name="arrow_up" className="h-3.5 w-3.5" />
-                  <span>درخواست‌های ارسالی ({outgoing.length.toLocaleString('fa-IR')})</span>
+                <div className="text-[10px] font-bold text-[#38BDF8]">
+                  ارسالی ({formatFaNumber(outgoing.length)})
                 </div>
                 {outgoing.length === 0 ? (
-                  <div className="text-[11px] font-bold text-neutral-400 bg-black/30 rounded-lg px-3 py-2.5 border border-white/5">
-                    درخواست ارسالی در انتظاری ندارید.
+                  <div className="text-[10.5px] text-[#647087] bg-[#0D111A] border border-[#262F42] px-2.5 py-2">
+                    درخواست ارسالی فعالی وجود ندارد.
                   </div>
                 ) : (
                   outgoing.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/45 border border-violet-500/20"
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#0D111A] border border-[#262F42]"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        {renderPlayerAvatar(req, 'h-9 w-9', 'h-4 w-4')}
+                        {renderPlayerAvatar(req, 'h-7 w-7', 'h-3.5 w-3.5')}
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-amber-50 truncate max-w-[160px]">
-                              {req.username}
-                            </span>
-                            <LeagueBadge trophies={req.trophies} compact />
+                          <div className="text-[11px] font-bold text-[#F1EFEA] truncate max-w-[125px]">
+                            {req.username}
                           </div>
-                          <div className="text-[10px] font-bold text-neutral-400">در انتظار پاسخ</div>
+                          <div className="text-[9.5px] text-[#647087]">در انتظار پاسخ</div>
                         </div>
                       </div>
                       <GameButton
@@ -470,134 +522,16 @@ export function FriendsModal({ onClose }: FriendsModalProps) {
                           void cancelRequest(req.id);
                         }}
                       >
-                        <GameIcon name="close" className="h-3.5 w-3.5" />
-                        <span>لغو</span>
+                        لغو
                       </GameButton>
                     </div>
                   ))
                 )}
               </div>
             </div>
-          )}
-
-          {tab === 'add' && (
-            <div className="space-y-3">
-              <form onSubmit={handleSearch} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="جستجو با نام کاربری یا تگ بازیکن..."
-                  className="flex-1 bg-black/60 border border-amber-500/35 rounded-lg px-3 py-2 text-xs font-bold text-amber-50 placeholder:text-neutral-500 focus:outline-none focus:border-amber-400"
-                />
-                <GameButton variant="gold" size="sm" type="submit" disabled={isSearching}>
-                  <GameIcon name="search" className="h-4 w-4" />
-                  <span>{isSearching ? 'در حال جستجو...' : 'جستجو'}</span>
-                </GameButton>
-              </form>
-
-              <div className="space-y-2">
-                {searchResults.length === 0 ? (
-                  <div className="text-xs font-bold text-neutral-400 text-center py-6">
-                    برای یافتن دوستان، نام کاربری آن‌ها را جستجو کنید (حداکثر ۱۰ نتیجه).
-                  </div>
-                ) : (
-                  searchResults.map((user) => (
-                    <div
-                      key={user.userId}
-                      className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-black/45 border border-amber-500/20"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundManager.playSfx('ui_click');
-                          openPlayerProfile(user.userId);
-                        }}
-                        className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-right focus:outline-none"
-                        title="مشاهده پروفایل"
-                      >
-                        <div className="relative shrink-0 transition-transform group-hover:scale-105">
-                          {renderPlayerAvatar(user, 'h-9 w-9', 'h-4 w-4')}
-                          <span
-                            className={[
-                              'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#090910]',
-                              PRESENCE_META[getPresenceStatus(user)].dotClass,
-                            ].join(' ')}
-                            title={PRESENCE_META[getPresenceStatus(user)].labelFa}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-black text-amber-50 group-hover:text-amber-300 truncate max-w-[160px] transition-colors">
-                              {user.username}
-                            </span>
-                            {user.playerTag && (
-                              <span dir="ltr" className="text-[9px] font-mono font-bold text-amber-200/75">
-                                #{user.playerTag}
-                              </span>
-                            )}
-                            {user.clanTag && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-600/60 text-amber-200">
-                                [{user.clanTag}]
-                              </span>
-                            )}
-                            <LeagueBadge trophies={user.trophies} compact />
-                          </div>
-                          <div className="text-[10px] font-bold text-amber-300 flex items-center gap-1 game-num">
-                            <GameIcon name="trophy" className="h-3 w-3" />
-                            {user.trophies.toLocaleString('fa-IR')}
-                          </div>
-                        </div>
-                      </button>
-
-                      <div className="shrink-0">
-                        {user.relation === 'friend' && (
-                          <span className="text-[10px] font-black px-2 py-1 rounded bg-emerald-950/70 border border-emerald-400/40 text-emerald-300">
-                            دوست شما
-                          </span>
-                        )}
-                        {user.relation === 'outgoing_pending' && (
-                          <span className="text-[10px] font-black px-2 py-1 rounded bg-violet-950/70 border border-violet-400/40 text-violet-200">
-                            درخواست ارسال شد
-                          </span>
-                        )}
-                        {user.relation === 'incoming_pending' && user.friendshipId && (
-                          <GameButton
-                            variant="emerald"
-                            size="xs"
-                            disabled={isBusy}
-                            onClick={() => {
-                              soundManager.playSfx('ui_click');
-                              void acceptRequest(user.friendshipId!);
-                            }}
-                          >
-                            <GameIcon name="check" className="h-3.5 w-3.5" />
-                            <span>پذیرش درخواست</span>
-                          </GameButton>
-                        )}
-                        {user.relation === 'none' && (
-                          <GameButton
-                            variant="arcane"
-                            size="xs"
-                            disabled={isBusy}
-                            onClick={() => {
-                              soundManager.playSfx('ui_click');
-                              void sendRequest(user.userId);
-                            }}
-                          >
-                            <GameIcon name="plus" className="h-3.5 w-3.5" />
-                            <span>ارسال درخواست</span>
-                          </GameButton>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </GamePanel>
-    </div>
+          </div>
+        </aside>
+      </div>
+    </ConsolePageShell>
   );
 }

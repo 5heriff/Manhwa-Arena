@@ -22,6 +22,14 @@ interface RetentionStore {
   leagueStatus: LeagueStatusDTO | null;
   leaderboard: LeaderboardDTO | null;
   isLoading: boolean;
+  isLoadingQuests: boolean;
+  isLoadingBattlePass: boolean;
+  isLoadingLeagues: boolean;
+  isLoadingLeaderboard: boolean;
+  questsError: string | null;
+  battlePassError: string | null;
+  leaguesError: string | null;
+  leaderboardError: string | null;
   isBusy: boolean;
 
   setActiveModal: (modal: RetentionModalType) => void;
@@ -51,6 +59,14 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
   leagueStatus: null,
   leaderboard: null,
   isLoading: false,
+  isLoadingQuests: false,
+  isLoadingBattlePass: false,
+  isLoadingLeagues: false,
+  isLoadingLeaderboard: false,
+  questsError: null,
+  battlePassError: null,
+  leaguesError: null,
+  leaderboardError: null,
   isBusy: false,
 
   setActiveModal: (modal) => {
@@ -79,24 +95,32 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
 
   loadQuests: async () => {
     const token = useGameStore.getState().token;
-    if (!token) return;
-    set({ isLoading: true });
+    if (!token) {
+      set({
+        isLoading: false,
+        isLoadingQuests: false,
+        questsError: 'نشست کاربری معتبر نیست. لطفاً دوباره وارد شوید.',
+      });
+      return;
+    }
+    set({ isLoading: true, isLoadingQuests: true, questsError: null });
     try {
       const res = await api.getQuests(token);
       set((s) => ({
         questsData: {
-          quests: res.quests,
+          quests: Array.isArray(res.quests) ? res.quests : [],
           expiresAt: res.expiresAt,
-          claimableCount: res.claimableCount,
+          claimableCount: res.claimableCount ?? 0,
         },
-        badges: { ...s.badges, questsClaimable: res.claimableCount },
+        badges: { ...s.badges, questsClaimable: res.claimableCount ?? 0 },
+        questsError: null,
         isLoading: false,
+        isLoadingQuests: false,
       }));
     } catch (err) {
-      set({ isLoading: false });
-      useGameStore
-        .getState()
-        .showToast(err instanceof Error ? err.message : 'خطا در دریافت مأموریت‌ها.', 'error');
+      const msg = err instanceof Error ? err.message : 'خطا در دریافت مأموریت‌ها.';
+      set({ isLoading: false, isLoadingQuests: false, questsError: msg });
+      useGameStore.getState().showToast(msg, 'error');
     }
   },
 
@@ -134,20 +158,28 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
 
   loadBattlePass: async () => {
     const token = useGameStore.getState().token;
-    if (!token) return;
-    set({ isLoading: true });
+    if (!token) {
+      set({
+        isLoading: false,
+        isLoadingBattlePass: false,
+        battlePassError: 'نشست کاربری معتبر نیست. لطفاً دوباره وارد شوید.',
+      });
+      return;
+    }
+    set({ isLoading: true, isLoadingBattlePass: true, battlePassError: null });
     try {
       const res = await api.getBattlePass(token);
       set((s) => ({
         battlePass: res.progress,
-        badges: { ...s.badges, battlePassClaimable: res.progress.claimableCount },
+        badges: { ...s.badges, battlePassClaimable: res.progress.claimableCount ?? 0 },
+        battlePassError: null,
         isLoading: false,
+        isLoadingBattlePass: false,
       }));
     } catch (err) {
-      set({ isLoading: false });
-      useGameStore
-        .getState()
-        .showToast(err instanceof Error ? err.message : 'خطا در دریافت گذرنامه فصل.', 'error');
+      const msg = err instanceof Error ? err.message : 'خطا در دریافت گذرنامه فصل.';
+      set({ isLoading: false, isLoadingBattlePass: false, battlePassError: msg });
+      useGameStore.getState().showToast(msg, 'error');
     }
   },
 
@@ -168,7 +200,7 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
         useGameStore.setState({ profile: res.profile });
         useGameStore
           .getState()
-          .showToast(`جایزه سطح ${tier}: ${res.result.reward.labelFa} دریافت شد!`, 'success');
+          .showToast(`جایزه سطح ${tier.toLocaleString('fa-IR')}: ${res.result.reward.labelFa} دریافت شد!`, 'success');
       }
       set((s) => ({
         battlePass: res.result.progress,
@@ -207,20 +239,28 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
 
   loadLeagues: async () => {
     const token = useGameStore.getState().token;
-    if (!token) return;
-    set({ isLoading: true });
+    if (!token) {
+      set({
+        isLoading: false,
+        isLoadingLeagues: false,
+        leaguesError: 'نشست کاربری معتبر نیست.',
+      });
+      return;
+    }
+    set({ isLoading: true, isLoadingLeagues: true, leaguesError: null });
     try {
       const res = await api.getLeagues(token);
       set((s) => ({
         leagueStatus: res.status,
         badges: { ...s.badges, leaguesClaimable: res.status.claimableCount },
+        leaguesError: null,
         isLoading: false,
+        isLoadingLeagues: false,
       }));
     } catch (err) {
-      set({ isLoading: false });
-      useGameStore
-        .getState()
-        .showToast(err instanceof Error ? err.message : 'خطا در دریافت وضعیت لیگ.', 'error');
+      const msg = err instanceof Error ? err.message : 'خطا در دریافت وضعیت لیگ.';
+      set({ isLoading: false, isLoadingLeagues: false, leaguesError: msg });
+      useGameStore.getState().showToast(msg, 'error');
     }
   },
 
@@ -256,12 +296,17 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
 
   loadLeaderboard: async () => {
     const token = useGameStore.getState().token;
-    if (!token) return;
+    if (!token) {
+      set({ isLoadingLeaderboard: false, leaderboardError: 'نشست کاربری معتبر نیست.' });
+      return;
+    }
+    set({ isLoadingLeaderboard: true, leaderboardError: null });
     try {
       const res = await api.getLeaderboard(token);
-      set({ leaderboard: res.leaderboard });
-    } catch {
-      // silent
+      set({ leaderboard: res.leaderboard, isLoadingLeaderboard: false, leaderboardError: null });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطا در دریافت جدول برترین‌ها.';
+      set({ isLoadingLeaderboard: false, leaderboardError: msg });
     }
   },
 
@@ -274,6 +319,14 @@ export const useRetentionStore = create<RetentionStore>((set, get) => ({
       leagueStatus: null,
       leaderboard: null,
       isLoading: false,
+      isLoadingQuests: false,
+      isLoadingBattlePass: false,
+      isLoadingLeagues: false,
+      isLoadingLeaderboard: false,
+      questsError: null,
+      battlePassError: null,
+      leaguesError: null,
+      leaderboardError: null,
       isBusy: false,
     }),
 }));

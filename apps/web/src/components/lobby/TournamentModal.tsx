@@ -9,8 +9,18 @@ import {
 import { emitTournamentJoinQueue, emitTournamentLeaveQueue } from '../../hooks/useSocket';
 import { useTournamentStore } from '../../store/tournamentStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
+import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
-import { AvatarFrame, CountdownText, GameButton, GameIcon, GamePanel, LeagueBadge } from '../game-ui';
+import {
+  AvatarFrame,
+  ConsolePageShell,
+  CountdownText,
+  GameButton,
+  GameIcon,
+  LeagueBadge,
+  SmoothImage,
+} from '../game-ui';
 
 type TournamentTab = 'challenge' | 'leaderboard';
 
@@ -24,6 +34,35 @@ const RARITY_LABELS_FA: Record<RarityId, string> = {
   epic: 'حماسی',
   legendary: 'افسانه‌ای',
 };
+
+function renderTournamentRankBadge(rank: number) {
+  if (rank === 1) {
+    return (
+      <span className="h-7 w-7 bg-[#E6A83A] border border-[#FDE68A] text-[#1A1002] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  if (rank === 2) {
+    return (
+      <span className="h-7 w-7 bg-[#CBD5E1] border border-[#F1F5F9] text-[#0F172A] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  if (rank === 3) {
+    return (
+      <span className="h-7 w-7 bg-[#B45309] border border-[#FDBA74] text-[#FFF7ED] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  return (
+    <span className="h-7 w-7 bg-[#0D111A] border border-[#262F42] text-[#96A0B5] text-[11px] font-bold game-num flex items-center justify-center shrink-0">
+      #{formatFaNumber(rank)}
+    </span>
+  );
+}
 
 export function TournamentModal({ onClose }: TournamentModalProps) {
   const [tab, setTab] = useState<TournamentTab>('challenge');
@@ -73,330 +112,392 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
   const bestWins = entry?.bestWins ?? 0;
   const claimedSet = new Set(entry?.claimedMilestones ?? []);
 
+  const headerLeft = (
+    <div className="flex items-center gap-2.5">
+      <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-[#090B10] border border-[#262F42] text-[10px]">
+        <GameIcon name="clock" className="h-3.5 w-3.5 text-[#E6A83A]" />
+        <span className="text-[#96A0B5]">پایان:</span>
+        <CountdownText
+          targetIso={tournament?.endsAt}
+          mode="fa_relative"
+          intervalMs={30_000}
+          className="text-[#F1EFEA] font-bold"
+        />
+      </div>
+
+      <div className="flex items-center bg-[#090B10] border border-[#262F42] p-0.5 gap-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playSfx('ui_click');
+            setTab('challenge');
+          }}
+          className={[
+            'px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap',
+            tab === 'challenge'
+              ? 'bg-[#181E2B] text-[#FDE68A] border-b-2 border-b-[#E6A83A]'
+              : 'text-[#96A0B5] hover:text-[#F1EFEA] border-b-2 border-b-transparent',
+          ].join(' ')}
+        >
+          چالش من
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playSfx('ui_click');
+            setTab('leaderboard');
+            void fetchLeaderboard();
+          }}
+          className={[
+            'px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap',
+            tab === 'leaderboard'
+              ? 'bg-[#181E2B] text-[#FDE68A] border-b-2 border-b-[#E6A83A]'
+              : 'text-[#96A0B5] hover:text-[#F1EFEA] border-b-2 border-b-transparent',
+          ].join(' ')}
+        >
+          رده‌بندی برتر
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <div
-      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
-      onClick={onClose}
+    <ConsolePageShell
+      title={tournament?.title ?? 'تورنمنت هفتگی آرنا'}
+      ghostTitle="TOURNAMENT"
+      icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
+      subtitle={
+        <span className="px-2 py-0.5 bg-[#0F1D2E] border border-[#38BDF8]/50 text-[10px] font-bold text-[#38BDF8]">
+          قانون عادلانه: تمام قهرمانان لول {formatFaNumber(standardLevel)}
+        </span>
+      }
+      headerLeft={headerLeft}
+      onClose={onClose}
+      contentClassName="p-4 gap-3"
     >
-      <GamePanel
-        variant="gold"
-        chamfer="lg"
-        className="w-full h-full max-w-[980px] max-h-[545px] flex flex-col"
-        contentClassName="flex flex-col h-full min-h-0 p-3.5 gap-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* هدر تورنمنت */}
-        <div className="shrink-0 flex items-center justify-between gap-3 pb-2.5 border-b border-amber-400/30">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <GameIcon name="trophy" className="h-6 w-6 text-amber-300" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-black text-amber-200 game-title-stroke truncate">
-                  {tournament?.title ?? 'تورنمنت هفتگی آرنا'}
-                </h2>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-violet-950/80 border border-violet-400/45 text-violet-200">
-                  قانون عادلانه: تمام قهرمانان لول {standardLevel.toLocaleString('fa-IR')}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-100/75 mt-0.5">
-                <GameIcon name="clock" className="h-3.5 w-3.5 text-amber-300" />
-                <span>زمان باقی‌مانده: <CountdownText targetIso={tournament?.endsAt} mode="fa_relative" intervalMs={30_000} /></span>
-              </div>
-            </div>
-          </div>
-
-          <GameButton
-            variant="crimson"
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              onClose();
-            }}
-          >
-            <GameIcon name="close" className="h-3.5 w-3.5" />
-            <span>بستن</span>
-          </GameButton>
+      {isLoading && !entry ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[#96A0B5]">
+          <div className="h-10 w-10 rounded-full border-2 border-[#262F42] border-t-[#E6A83A] animate-spin" />
+          <span className="text-xs font-bold">در حال بارگذاری اطلاعات تورنمنت...</span>
         </div>
-
-        {/* تب‌ها */}
-        <div className="shrink-0 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <GameButton
-              variant={tab === 'challenge' ? 'gold' : 'stone'}
-              size="xs"
-              onClick={() => {
-                soundManager.playSfx('ui_click');
-                setTab('challenge');
-              }}
-            >
-              <GameIcon name="swords" className="h-3.5 w-3.5" />
-              <span>چالش من</span>
-            </GameButton>
-
-            <GameButton
-              variant={tab === 'leaderboard' ? 'gold' : 'stone'}
-              size="xs"
-              onClick={() => {
-                soundManager.playSfx('ui_click');
-                setTab('leaderboard');
-                void fetchLeaderboard();
-              }}
-            >
-              <GameIcon name="crown" className="h-3.5 w-3.5" />
-              <span>رده‌بندی برتر</span>
-            </GameButton>
-          </div>
-
-          <div className="text-[10px] font-bold text-amber-200/80">
-            بهترین رکورد هفته: <strong className="text-amber-300 game-num">{bestWins.toLocaleString('fa-IR')}</strong> برد
-          </div>
-        </div>
-
-        {/* بدنه */}
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-contain pl-1">
-          {isLoading && !entry ? (
-            <div className="h-full flex items-center justify-center text-xs font-bold text-amber-100/75">
-              در حال بارگذاری اطلاعات تورنمنت...
-            </div>
-          ) : tab === 'challenge' ? (
-            <div className="flex flex-col gap-3 h-full">
-              {/* وضعیت ۶ برد و ۳ باخت */}
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center px-3.5 py-3 rounded-lg bg-black/50 border border-amber-500/25">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-black">
-                    <span className="text-amber-200 flex items-center gap-1.5">
-                      <GameIcon name="trophy" className="h-4 w-4 text-amber-300" />
-                      <span>
-                        پیشرفت فعلی: <span className="game-num text-amber-300">{currentWins.toLocaleString('fa-IR')}</span> از {maxWins.toLocaleString('fa-IR')} برد
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-1">
-                      {Array.from({ length: maxLosses }).map((_, idx) => {
-                        const lost = idx < currentLosses;
-                        return (
-                          <span
-                            key={idx}
-                            className={[
-                              'h-6 w-6 rounded flex items-center justify-center border',
-                              lost
-                                ? 'bg-rose-950/90 border-rose-500/60'
-                                : 'bg-emerald-950/70 border-emerald-400/50',
-                            ].join(' ')}
-                            title={lost ? 'شکست' : 'جان باقی‌مانده'}
-                          >
-                            <GameIcon name={lost ? 'skull' : 'heart'} className="h-3.5 w-3.5" />
-                          </span>
-                        );
-                      })}
-                    </span>
+      ) : tab === 'challenge' ? (
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+          {/* ستون راست: وضعیت برد/باخت فعلی + اکشن اصلی */}
+          <div className="col-span-12 md:col-span-5 min-h-0 flex flex-col justify-between gap-3 bg-[#11151E] border border-[#262F42] p-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#262F42] pb-3">
+                <div>
+                  <div className="text-[10.5px] text-[#96A0B5] font-medium">وضعیت فعلی تورنمنت</div>
+                  <div className="font-display text-2xl text-[#F1EFEA] mt-0.5">
+                    {entry?.status === 'COMPLETED'
+                      ? 'قهرمان هفته!'
+                      : entry?.status === 'ACTIVE'
+                        ? 'در حال رقابت'
+                        : entry?.status === 'ELIMINATED'
+                          ? 'حذف شده'
+                          : 'آماده ورود'}
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-black/70 overflow-hidden border border-amber-500/25">
-                    <div
-                      className="h-full bg-gradient-to-l from-amber-300 via-amber-500 to-emerald-400 transition-transform duration-300"
-                      style={{ width: `${Math.min(100, (currentWins / maxWins) * 100)}%` }}
-                    />
+                </div>
+                <div className="text-left bg-[#0D111A] border border-[#262F42] px-3 py-1.5">
+                  <div className="text-[9.5px] text-[#647087]">بهترین رکورد</div>
+                  <div className="text-sm font-bold game-num text-[#FDE68A]">
+                    {formatFaNumber(bestWins)} برد
                   </div>
-                  {isSearchingQueue && (
-                    <div className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                      <GameIcon name="search" className="h-3.5 w-3.5 animate-pulse" />
-                      <span>{queueMessageFa ?? 'در حال جستجوی حریف تورنمنت...'}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* دکمه اصلی هوشمند */}
-                <div className="shrink-0 min-w-[210px]">
-                  {entry?.status === 'COMPLETED' ? (
-                    <GameButton variant="gold" size="md" fullWidth disabled>
-                      <GameIcon name="crown" className="h-4 w-4" />
-                      <span>قهرمان تورنمنت شدید!</span>
-                    </GameButton>
-                  ) : entry?.status === 'ELIMINATED' ? (
-                    <GameButton
-                      variant="arcane"
-                      size="md"
-                      fullWidth
-                      disabled={isBusy}
-                      onClick={() => void handlePrimaryAction()}
-                    >
-                      <GameIcon name="crystal" className="h-4 w-4" />
-                      <span>ورود مجدد ({reentryCost.toLocaleString('fa-IR')} کریستال)</span>
-                    </GameButton>
-                  ) : entry?.status === 'ACTIVE' ? (
-                    <GameButton
-                      variant={isSearchingQueue ? 'crimson' : 'emerald'}
-                      size="md"
-                      fullWidth
-                      disabled={isBusy}
-                      onClick={() => void handlePrimaryAction()}
-                    >
-                      <GameIcon name={isSearchingQueue ? 'close' : 'swords'} className="h-4 w-4" />
-                      <span>
-                        {isSearchingQueue ? 'لغو جستجو...' : 'جستجوی نبرد تورنمنت'}
-                      </span>
-                    </GameButton>
-                  ) : (
-                    <GameButton
-                      variant="emerald"
-                      size="md"
-                      fullWidth
-                      disabled={isBusy}
-                      onClick={() => void handlePrimaryAction()}
-                    >
-                      <GameIcon name="swords" className="h-4 w-4" />
-                      <span>ورود رایگان به تورنمنت</span>
-                    </GameButton>
-                  )}
                 </div>
               </div>
 
-              {/* نوار ۶ پله جایزه */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                {milestones.map((m) => {
-                  const isClaimed = claimedSet.has(m.wins);
-                  const isNextTarget = !isClaimed && m.wins === currentWins + 1 && entry?.status === 'ACTIVE';
-                  return (
-                    <div
-                      key={m.wins}
-                      className={[
-                        'rounded-lg p-2.5 border flex flex-col justify-between gap-2',
-                        isClaimed
-                          ? 'bg-emerald-950/45 border-emerald-400/50'
-                          : isNextTarget
-                            ? 'bg-amber-950/50 border-amber-400/75 shadow-[0_0_16px_rgba(245,158,11,0.22)]'
-                            : 'bg-black/45 border-white/10',
-                      ].join(' ')}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-black text-amber-100">
-                          برد {m.wins.toLocaleString('fa-IR')} — {m.titleFa}
-                        </span>
-                        {isClaimed ? (
-                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 flex items-center gap-0.5">
-                            <GameIcon name="check" className="h-3 w-3" />
-                            دریافت‌شده
-                          </span>
-                        ) : isNextTarget ? (
-                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/55 text-amber-200">
-                            هدف بعدی
-                          </span>
-                        ) : (
-                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-neutral-400 flex items-center gap-0.5">
-                            <GameIcon name="lock" className="h-3 w-3" />
-                            قفل
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-200 flex items-center gap-1 game-num">
-                          <GameIcon name="gold" className="h-3 w-3" />
-                          {m.gold.toLocaleString('fa-IR')}
-                        </span>
-                        {m.crystals && (
-                          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-200 flex items-center gap-1 game-num">
-                            <GameIcon name="crystal" className="h-3 w-3" />
-                            {m.crystals.toLocaleString('fa-IR')}
-                          </span>
-                        )}
-                        {m.cards && (
-                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/35 text-violet-200 flex items-center gap-1">
-                            <GameIcon name="card" className="h-3 w-3" />
-                            {m.cards.count.toLocaleString('fa-IR')} کارت {RARITY_LABELS_FA[m.cards.rarity]}
-                          </span>
-                        )}
-                        {m.passXp && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 flex items-center gap-1 game-num">
-                            <GameIcon name="star" className="h-3 w-3" />
-                            {m.passXp.toLocaleString('fa-IR')} XP بتل‌پس
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="text-[10px] font-bold text-neutral-300 bg-black/35 rounded-lg px-3 py-2 border border-white/5 flex items-center gap-1.5">
-                <GameIcon name="shield" className="h-3.5 w-3.5 text-violet-300 shrink-0" />
-                <span>
-                  نبرد تورنمنت روی کاپ PvP و سقف سکه روزانه اثری ندارد. جایزه هر پله در هر هفته فقط یک‌بار اعطا می‌شود و در ورود مجدد، بهترین رکورد و جوایز دریافت‌شده حفظ می‌گردند.
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {!leaderboard || leaderboard.entries.length === 0 ? (
-                <div className="text-xs font-bold text-neutral-400 text-center py-8">
-                  هنوز بازیکنی در تورنمنت این هفته شرکت نکرده است.
+              {/* پیشرفت بردها */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#96A0B5] font-medium">بردهای این دور</span>
+                  <span className="game-num text-[#FDE68A]">
+                    {formatFaNumber(currentWins)} / {formatFaNumber(maxWins)}
+                  </span>
                 </div>
-              ) : (
-                leaderboard.entries.map((row) => (
+                <div className="h-2.5 bg-[#090B10] border border-[#262F42] overflow-hidden">
                   <div
-                    key={row.userId}
-                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-black/45 border border-amber-500/20"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
+                    className="h-full bg-[#E6A83A] transition-[width] duration-300"
+                    style={{ width: `${Math.min(100, (currentWins / Math.max(1, maxWins)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* جان‌های باقی‌مانده */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#96A0B5] font-medium">فرصت‌های باقی‌مانده</span>
+                  <span className="game-num text-[#F1EFEA]">
+                    {formatFaNumber(Math.max(0, maxLosses - currentLosses))} از {formatFaNumber(maxLosses)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {Array.from({ length: maxLosses }).map((_, idx) => {
+                    const lost = idx < currentLosses;
+                    return (
+                      <div
+                        key={idx}
                         className={[
-                          'h-6 w-6 rounded flex items-center justify-center text-[11px] font-black game-num shrink-0',
-                          row.rank === 1
-                            ? 'bg-amber-500/30 border border-amber-300 text-amber-200'
-                            : row.rank === 2
-                              ? 'bg-slate-400/25 border border-slate-300 text-slate-100'
-                              : row.rank === 3
-                                ? 'bg-amber-800/35 border border-amber-600 text-amber-300'
-                                : 'bg-white/5 border border-white/15 text-neutral-300',
+                          'h-10 flex items-center justify-center gap-1.5 border text-[10.5px] font-bold',
+                          lost
+                            ? 'bg-[#1B1015] border-[#E11D48]/50 text-[#FDA4AF]'
+                            : 'bg-[#091F18] border-[#10B981]/50 text-[#6EE7B7]',
                         ].join(' ')}
                       >
-                        {row.rank.toLocaleString('fa-IR')}
-                      </span>
+                        <GameIcon
+                          name={lost ? 'skull' : 'heart'}
+                          className={`h-4 w-4 ${lost ? 'text-[#E11D48]' : 'text-[#10B981]'}`}
+                        />
+                        <span>{lost ? 'شکست' : 'فعال'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundManager.playSfx('ui_click');
-                          openPlayerProfile(row.userId);
-                        }}
-                        className="flex items-center gap-2 min-w-0 cursor-pointer group text-right focus:outline-none"
-                        title="مشاهده پروفایل"
-                      >
-                        <AvatarFrame frameId={row.avatarFrameId} sizeClass="h-9 w-9">
-                          <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-                            <GameIcon name="crown" className="h-4 w-4" />
-                          </div>
-                        </AvatarFrame>
+              {isSearchingQueue && (
+                <div className="px-3 py-2 bg-[#0F1D2E] border border-[#38BDF8]/50 text-[11px] font-bold text-[#38BDF8] flex items-center gap-2">
+                  <GameIcon name="search" className="h-4 w-4 text-[#38BDF8] animate-pulse" />
+                  <span>{queueMessageFa ?? 'در حال جستجوی حریف تورنمنت...'}</span>
+                </div>
+              )}
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-black text-amber-50 group-hover:text-amber-300 truncate max-w-[160px] transition-colors">
-                              {row.username}
-                            </span>
-                            {row.clanTag && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-600/60 text-amber-200">
-                                [{row.clanTag}]
-                              </span>
-                            )}
-                            <LeagueBadge trophies={row.trophies} compact />
-                          </div>
-                          <div className="text-[10px] font-bold text-neutral-400">
-                            {row.status === 'COMPLETED' ? 'قهرمان تورنمنت' : `تلاش: ${row.attempts.toLocaleString('fa-IR')}`}
-                          </div>
-                        </div>
-                      </button>
-                    </div>
+              <div className="bg-[#0D111A] border border-[#262F42] px-3 py-2.5 text-[10px] text-[#96A0B5] leading-relaxed flex items-start gap-2">
+                <GameIcon name="shield" className="h-4 w-4 text-[#38BDF8] shrink-0 mt-0.5" />
+                <span>
+                  نبرد تورنمنت روی کاپ PvP اثری ندارد. تمام قهرمانان با لول برابر وارد میدان می‌شوند و جوایز هر پله هفته‌ای یک‌بار اعطا می‌گردند.
+                </span>
+              </div>
+            </div>
 
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-black game-num shrink-0">
-                      <GameIcon name="trophy" className="h-3.5 w-3.5" />
-                      <span>{row.bestWins.toLocaleString('fa-IR')} برد</span>
-                    </div>
-                  </div>
-                ))
+            {/* دکمه اصلی CTA */}
+            <div className="pt-2">
+              {entry?.status === 'COMPLETED' ? (
+                <GameButton variant="stone" size="lg" fullWidth disabled>
+                  <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                  <span>قهرمان تورنمنت شدید</span>
+                </GameButton>
+              ) : entry?.status === 'ELIMINATED' ? (
+                <GameButton
+                  variant="gold"
+                  size="lg"
+                  fullWidth
+                  disabled={isBusy}
+                  onClick={() => void handlePrimaryAction()}
+                >
+                  <GameIcon name="crystal" className="h-4 w-4" />
+                  <span>ورود مجدد ({formatFaNumber(reentryCost)} کریستال)</span>
+                </GameButton>
+              ) : entry?.status === 'ACTIVE' ? (
+                <GameButton
+                  variant={isSearchingQueue ? 'crimson' : 'gold'}
+                  size="lg"
+                  fullWidth
+                  disabled={isBusy}
+                  onClick={() => void handlePrimaryAction()}
+                >
+                  <GameIcon name={isSearchingQueue ? 'close' : 'swords'} className="h-4 w-4" />
+                  <span>
+                    {isSearchingQueue ? 'لغو جستجو' : 'شروع نبرد تورنمنت'}
+                  </span>
+                </GameButton>
+              ) : (
+                <GameButton
+                  variant="gold"
+                  size="lg"
+                  fullWidth
+                  disabled={isBusy}
+                  onClick={() => void handlePrimaryAction()}
+                >
+                  <GameIcon name="swords" className="h-4 w-4" />
+                  <span>ورود رایگان به تورنمنت</span>
+                </GameButton>
               )}
             </div>
+          </div>
+
+          {/* ستون چپ: پله‌های جوایز ۶ برد */}
+          <div className="col-span-12 md:col-span-7 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between text-xs font-bold text-[#F1EFEA] px-1">
+              <span>پله‌های جوایز هفتگی</span>
+              <span className="text-[10.5px] text-[#96A0B5] game-num">
+                {formatFaNumber(claimedSet.size)} / {formatFaNumber(milestones.length)} دریافت‌شده
+              </span>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pl-1">
+              {milestones.map((m) => {
+                const isClaimed = claimedSet.has(m.wins);
+                const isNextTarget =
+                  !isClaimed && m.wins === currentWins + 1 && entry?.status === 'ACTIVE';
+
+                return (
+                  <div
+                    key={m.wins}
+                    className={[
+                      'p-3 border flex items-center justify-between gap-3 transition-colors',
+                      isClaimed
+                        ? 'bg-[#091F18]/50 border-[#10B981]/40'
+                        : isNextTarget
+                          ? 'bg-[#191812] border-[#E6A83A]/75'
+                          : 'bg-[#11151E] border-[#262F42]',
+                    ].join(' ')}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={[
+                          'h-8 w-8 flex items-center justify-center border text-xs font-extrabold game-num shrink-0',
+                          isClaimed
+                            ? 'bg-[#10B981]/20 border-[#10B981] text-[#6EE7B7]'
+                            : isNextTarget
+                              ? 'bg-[#E6A83A] border-[#FDE68A] text-[#1A1002]'
+                              : 'bg-[#181E2B] border-[#38445C] text-[#96A0B5]',
+                        ].join(' ')}
+                      >
+                        {formatFaNumber(m.wins)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#F1EFEA] truncate">
+                          {m.titleFa}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#090B10] border border-[#262F42] text-[#FDE68A] game-num">
+                            <GameIcon name="gold" className="h-3 w-3 text-[#E6A83A]" />
+                            {formatFaNumber(m.gold)}
+                          </span>
+                          {m.crystals && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#090B10] border border-[#262F42] text-[#E0F2FE] game-num">
+                              <GameIcon name="crystal" className="h-3 w-3 text-[#38BDF8]" />
+                              {formatFaNumber(m.crystals)}
+                            </span>
+                          )}
+                          {m.cards && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#090B10] border border-[#262F42] text-[#F1EFEA]">
+                              <GameIcon name="card" className="h-3 w-3 text-[#38BDF8]" />
+                              {formatFaNumber(m.cards.count)} {RARITY_LABELS_FA[m.cards.rarity]}
+                            </span>
+                          )}
+                          {m.passXp && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#090B10] border border-[#262F42] text-[#6EE7B7] game-num">
+                              <GameIcon name="star" className="h-3 w-3 text-[#10B981]" />
+                              {formatFaNumber(m.passXp)} XP
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      {isClaimed ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#091F18] border border-[#10B981]/50 text-[10px] font-bold text-[#10B981]">
+                          <GameIcon name="check" className="h-3 w-3 text-[#10B981]" />
+                          دریافت‌شده
+                        </span>
+                      ) : isNextTarget ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#E6A83A]/15 border border-[#E6A83A]/60 text-[10px] font-bold text-[#FDE68A]">
+                          هدف بعدی
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#0D111A] border border-[#262F42] text-[10px] font-bold text-[#647087]">
+                          <GameIcon name="lock" className="h-3 w-3 text-[#647087]" />
+                          قفل
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pl-1">
+          {!leaderboard || leaderboard.entries.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-[#96A0B5]">
+              <GameIcon name="trophy" className="h-9 w-9 text-[#647087]" />
+              <span className="text-xs font-bold">هنوز بازیکنی در تورنمنت این هفته شرکت نکرده است.</span>
+            </div>
+          ) : (
+            leaderboard.entries.map((row) => {
+              const heroId = row.avatarHeroId || row.fallbackHeroId || null;
+              return (
+                <div
+                  key={row.userId}
+                  className={[
+                    'flex items-center justify-between gap-3 px-3 py-2 border transition-colors',
+                    row.rank <= 3
+                      ? 'bg-[#161922] border-[#E6A83A]/40 hover:border-[#E6A83A]/70'
+                      : 'bg-[#11151E] border-[#262F42] hover:border-[#38445C]',
+                  ].join(' ')}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {renderTournamentRankBadge(row.rank)}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playSfx('ui_click');
+                        openPlayerProfile(row.userId);
+                      }}
+                      className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-right focus:outline-none"
+                      title="مشاهده پروفایل"
+                    >
+                      <AvatarFrame
+                        frameId={row.avatarFrameId}
+                        collectorAvatarId={row.collectorAvatarId}
+                        sizeClass="h-9 w-9"
+                      >
+                        {heroId ? (
+                          <SmoothImage
+                            src={getCharacterPortraitUrl(heroId)}
+                            alt={row.username}
+                            className="h-full w-full object-cover object-top"
+                            fallback={
+                              <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                                <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                              </div>
+                            }
+                          />
+                        ) : (
+                          <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                            <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                          </div>
+                        )}
+                      </AvatarFrame>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] truncate max-w-[180px] transition-colors">
+                            {row.username}
+                          </span>
+                          {row.clanTag && (
+                            <span
+                              dir="ltr"
+                              className="text-[9.5px] latin-code font-bold px-1.5 py-0.5 bg-[#181E2B] border border-[#38445C] text-[#96A0B5]"
+                            >
+                              [{row.clanTag}]
+                            </span>
+                          )}
+                          <LeagueBadge trophies={row.trophies} compact />
+                        </div>
+                        <div className="text-[10px] text-[#96A0B5] mt-0.5">
+                          {row.status === 'COMPLETED'
+                            ? 'قهرمان تورنمنت'
+                            : `تلاش: ${formatFaNumber(row.attempts)}`}
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#0D111A] border border-[#E6A83A]/45 text-[#FDE68A] text-xs font-bold game-num shrink-0">
+                    <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                    <span>{formatFaNumber(row.bestWins)} برد</span>
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
-      </GamePanel>
-    </div>
+      )}
+    </ConsolePageShell>
   );
 }

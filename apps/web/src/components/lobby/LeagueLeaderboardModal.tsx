@@ -1,25 +1,98 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { CHEST_LABELS_FA, type LeaderboardEntryDTO } from '@manhwa-arena/shared';
 import { useRetentionStore } from '../../store/retentionStore';
 import { openClanProfile } from '../../store/clanInspectStore';
 import { openPlayerProfile } from '../../store/profileInspectStore';
+import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
-import { AvatarFrame, ClanBadge, GameButton, GameIcon, GamePanel, LeagueBadge } from '../game-ui';
+import {
+  AvatarFrame,
+  ClanBadge,
+  ConsolePageShell,
+  GameButton,
+  GameIcon,
+  LeagueBadge,
+  SmoothImage,
+} from '../game-ui';
 
 interface LeagueLeaderboardModalProps {
   onClose: () => void;
+}
+
+function renderEntryAvatar(entry: {
+  username: string;
+  equippedFrameId?: string;
+  collectorAvatarId?: string | null;
+  avatarHeroId?: string | null;
+  fallbackHeroId?: string | null;
+}, sizeClass = 'h-8 w-8') {
+  const heroId = entry.avatarHeroId || entry.fallbackHeroId || null;
+  return (
+    <AvatarFrame
+      frameId={entry.equippedFrameId}
+      collectorAvatarId={entry.collectorAvatarId}
+      sizeClass={sizeClass}
+    >
+      {heroId ? (
+        <SmoothImage
+          src={getCharacterPortraitUrl(heroId)}
+          alt={entry.username}
+          className="h-full w-full object-cover object-top"
+          fallback={
+            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+              <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+            </div>
+          }
+        />
+      ) : (
+        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+          <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+        </div>
+      )}
+    </AvatarFrame>
+  );
+}
+
+function renderRankBadge(rank: number) {
+  if (rank === 1) {
+    return (
+      <span className="h-7 w-7 bg-[#E6A83A] border border-[#FDE68A] text-[#1A1002] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  if (rank === 2) {
+    return (
+      <span className="h-7 w-7 bg-[#CBD5E1] border border-[#F1F5F9] text-[#0F172A] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  if (rank === 3) {
+    return (
+      <span className="h-7 w-7 bg-[#B45309] border border-[#FDBA74] text-[#FFF7ED] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
+        {formatFaNumber(rank)}
+      </span>
+    );
+  }
+  return (
+    <span className="h-7 w-7 bg-[#0D111A] border border-[#262F42] text-[#96A0B5] text-[11px] font-bold game-num flex items-center justify-center shrink-0">
+      #{formatFaNumber(rank)}
+    </span>
+  );
 }
 
 const LeaderboardRow = memo(function LeaderboardRow({ entry }: { entry: LeaderboardEntryDTO }) {
   return (
     <div
       className={[
-        'px-3 py-1.5 rounded border flex items-center justify-between text-[11px] font-bold',
+        'px-3 py-2 border flex items-center justify-between gap-3 text-xs transition-colors',
         entry.isCurrentUser
-          ? 'bg-emerald-900/30 border-emerald-400/55 text-amber-50'
+          ? 'bg-[#0F1D2E] border-[#38BDF8]/65 border-r-2 border-r-[#38BDF8]'
           : entry.rank <= 3
-            ? 'bg-amber-900/20 border-amber-400/40 text-amber-50'
-            : 'bg-[#151424]/85 border-white/10 text-neutral-200',
+            ? 'bg-[#161922] border-[#E6A83A]/35 hover:border-[#E6A83A]/60'
+            : 'bg-[#11151E] border-[#262F42] hover:border-[#38445C]',
       ].join(' ')}
     >
       <button
@@ -31,40 +104,22 @@ const LeaderboardRow = memo(function LeaderboardRow({ entry }: { entry: Leaderbo
         className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-right focus:outline-none"
         title="مشاهده پروفایل"
       >
-        <span
-          className={[
-            'w-7 text-center font-black game-num shrink-0',
-            entry.rank === 1
-              ? 'text-amber-300 text-sm'
-              : entry.rank === 2
-                ? 'text-slate-200'
-                : entry.rank === 3
-                  ? 'text-orange-300'
-                  : 'text-neutral-400',
-          ].join(' ')}
-        >
-          {entry.rank <= 3 ? (
-            <GameIcon
-              name={entry.rank === 1 ? 'medal_gold' : entry.rank === 2 ? 'medal_silver' : 'medal_bronze'}
-              className="h-5 w-5"
-            />
-          ) : `#${entry.rank}`}
-        </span>
-        <AvatarFrame
-          frameId={entry.equippedFrameId}
-          collectorAvatarId={entry.collectorAvatarId}
-          sizeClass="h-7 w-7"
-        >
-          <div className="h-full w-full bg-[#1a1333] flex items-center justify-center">
-            <GameIcon name="crown" className="h-3.5 w-3.5" />
-          </div>
-        </AvatarFrame>
-        <span className="truncate font-black group-hover:text-amber-300 transition-colors">
-          {entry.username}
-        </span>
-        <LeagueBadge trophies={entry.trophies} compact />
+        {renderRankBadge(entry.rank)}
+        {renderEntryAvatar(entry, 'h-8 w-8')}
+        <div className="min-w-0 flex items-center gap-2">
+          <span className="truncate font-bold text-[#F1EFEA] group-hover:text-[#FDE68A] transition-colors">
+            {entry.username}
+          </span>
+          {entry.isCurrentUser && (
+            <span className="text-[9px] font-bold px-1.5 py-[1px] bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8] shrink-0">
+              شما
+            </span>
+          )}
+          <LeagueBadge trophies={entry.trophies} compact />
+        </div>
       </button>
-      <div className="flex items-center gap-2 shrink-0">
+
+      <div className="flex items-center gap-2.5 shrink-0">
         {entry.clanId && entry.clanTag && (
           <button
             type="button"
@@ -73,17 +128,18 @@ const LeaderboardRow = memo(function LeaderboardRow({ entry }: { entry: Leaderbo
               soundManager.playSfx('ui_click');
               openClanProfile(entry.clanId!);
             }}
-            className="inline-flex items-center gap-1 rounded bg-violet-950/75 hover:bg-violet-900/85 border border-violet-400/35 px-1.5 py-0.5 text-[9.5px] font-bold text-violet-100 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 bg-[#181E2B] hover:bg-[#222A3C] border border-[#38445C] px-2 py-0.5 text-[10px] font-bold text-[#F1EFEA] cursor-pointer transition-colors"
             title={`مشاهده کلن ${entry.clanName ?? entry.clanTag}`}
           >
             <ClanBadge badgeId={entry.clanBadgeId ?? 'badge_shadow'} sizeClass="h-4 w-4" />
-            <span dir="ltr" className="font-mono text-amber-200">
-              #{entry.clanTag}
+            <span dir="ltr" className="latin-code text-[#96A0B5]">
+              [{entry.clanTag}]
             </span>
           </button>
         )}
-        <span className="game-num text-amber-300 shrink-0 inline-flex items-center gap-1">
-          <GameIcon name="trophy" className="h-3.5 w-3.5" /> {entry.trophies.toLocaleString('fa-IR')}
+        <span className="game-num text-[#FDE68A] shrink-0 inline-flex items-center gap-1.5 min-w-[68px] justify-end">
+          <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+          <span>{formatFaNumber(entry.trophies)}</span>
         </span>
       </div>
     </div>
@@ -94,171 +150,196 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
   const [subTab, setSubTab] = useState<'leagues' | 'leaderboard'>('leagues');
   const leagueStatus = useRetentionStore((s) => s.leagueStatus);
   const leaderboard = useRetentionStore((s) => s.leaderboard);
+  const isLoadingLeagues = useRetentionStore((s) => s.isLoadingLeagues);
+  const isLoadingLeaderboard = useRetentionStore((s) => s.isLoadingLeaderboard);
+  const leaguesError = useRetentionStore((s) => s.leaguesError);
+  const leaderboardError = useRetentionStore((s) => s.leaderboardError);
   const isBusy = useRetentionStore((s) => s.isBusy);
+  const loadLeagues = useRetentionStore((s) => s.loadLeagues);
+  const loadLeaderboard = useRetentionStore((s) => s.loadLeaderboard);
   const claimLeagueReward = useRetentionStore((s) => s.claimLeagueReward);
 
-  return (
-    <div
-      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <GamePanel
-        variant="arcane"
-        chamfer="lg"
-        className="w-full max-w-[860px] h-[510px] flex flex-col"
-        contentClassName="flex flex-col h-full min-h-0 p-3.5"
-        onClick={(e) => e.stopPropagation()}
+  useEffect(() => {
+    void loadLeagues();
+    void loadLeaderboard();
+  }, [loadLeagues, loadLeaderboard]);
+
+  const tabSwitcher = (
+    <div className="flex items-center bg-[#090B10] border border-[#262F42] p-0.5 gap-0.5">
+      <button
+        type="button"
+        onClick={() => {
+          soundManager.playSfx('ui_click');
+          setSubTab('leagues');
+        }}
+        className={[
+          'px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap',
+          subTab === 'leagues'
+            ? 'bg-[#181E2B] text-[#FDE68A] border-b-2 border-b-[#E6A83A]'
+            : 'text-[#96A0B5] hover:text-[#F1EFEA] border-b-2 border-b-transparent',
+        ].join(' ')}
       >
-        <div className="shrink-0 flex items-center justify-between pb-2.5 mb-2.5 border-b border-violet-400/30">
-          <div className="flex items-center gap-2">
-            <GameIcon name="trophy" className="h-6 w-6" />
-            <h2 className="text-sm font-black text-amber-200 game-title-stroke">
-              لیگ و رده‌بندی برتر
-            </h2>
-            <div className="flex items-center gap-1.5 mr-3">
-              <GameButton
-                variant={subTab === 'leagues' ? 'gold' : 'stone'}
-                size="xs"
-                onClick={() => {
-                  soundManager.playSfx('ui_click');
-                  setSubTab('leagues');
-                }}
-              >
-                مسیر لیگ‌ها
-              </GameButton>
-              <GameButton
-                variant={subTab === 'leaderboard' ? 'gold' : 'stone'}
-                size="xs"
-                onClick={() => {
-                  soundManager.playSfx('ui_click');
-                  setSubTab('leaderboard');
-                }}
-              >
-                برترین‌ها (Top 50)
-              </GameButton>
-            </div>
-          </div>
+        مسیر لیگ‌ها
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          soundManager.playSfx('ui_click');
+          setSubTab('leaderboard');
+        }}
+        className={[
+          'px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap',
+          subTab === 'leaderboard'
+            ? 'bg-[#181E2B] text-[#FDE68A] border-b-2 border-b-[#E6A83A]'
+            : 'text-[#96A0B5] hover:text-[#F1EFEA] border-b-2 border-b-transparent',
+        ].join(' ')}
+      >
+        برترین‌ها
+      </button>
+    </div>
+  );
 
-          <GameButton
-            variant="crimson"
-            size="xs"
-            onClick={() => {
-              soundManager.playSfx('ui_click');
-              onClose();
-            }}
-          >
-            بستن ✕
-          </GameButton>
-        </div>
-
-        {subTab === 'leagues' ? (
-          <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-            {leagueStatus && (
-              <div className="shrink-0 p-3 rounded-lg border border-amber-400/35 bg-black/45 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-full bg-violet-950/90 border-2 border-amber-400 flex items-center justify-center text-2xl shadow">
-                    <GameIcon name={leagueStatus.currentLeague.icon} className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-black text-amber-200 game-title-stroke">
-                      {leagueStatus.currentLeague.nameFa}
-                    </div>
-                    <div className="text-[10.5px] text-amber-100/80 font-bold mt-0.5">
-                      کاپ فعلی:{' '}
-                      <span className="game-num text-amber-300">
-                        {leagueStatus.trophies.toLocaleString('fa-IR')}
-                      </span>
-                    </div>
-                  </div>
+  return (
+    <ConsolePageShell
+      title="لیگ و رده‌بندی برتر"
+      ghostTitle="LEAGUE"
+      icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
+      headerLeft={tabSwitcher}
+      onClose={onClose}
+      contentClassName="p-4 gap-3"
+    >
+      {subTab === 'leagues' ? (
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+          {leagueStatus && (
+            <div className="shrink-0 px-4 py-3 bg-[#11151E] border border-[#262F42] border-r-2 border-r-[#38BDF8] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 bg-[#181E2B] border border-[#E6A83A]/60 flex items-center justify-center shrink-0">
+                  <GameIcon name={leagueStatus.currentLeague.icon} className="h-6 w-6 text-[#E6A83A]" />
                 </div>
-
-                <div className="flex-1 max-w-[300px]">
-                  <div className="flex items-center justify-between text-[9.5px] font-bold text-neutral-300 mb-1">
-                    <span>
-                      {leagueStatus.nextLeague
-                        ? `تا ${leagueStatus.nextLeague.shortLabelFa}`
-                        : 'بالاترین لیگ ممکن!'}
-                    </span>
-                    <span className="game-num text-amber-300">
-                      {leagueStatus.progressPercent}%
-                    </span>
+                <div>
+                  <div className="text-xs font-bold text-[#F1EFEA]">
+                    {leagueStatus.currentLeague.nameFa}
                   </div>
-                  <div className="h-2.5 rounded-full bg-black/80 border border-amber-400/35 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-l from-amber-300 via-violet-400 to-fuchsia-500 transition-transform duration-300"
-                      style={{ width: `${leagueStatus.progressPercent}%` }}
-                    />
+                  <div className="text-[10.5px] text-[#96A0B5] mt-0.5 flex items-center gap-1.5">
+                    <span>کاپ فعلی:</span>
+                    <span className="game-num text-[#FDE68A]">
+                      {formatFaNumber(leagueStatus.trophies)}
+                    </span>
                   </div>
                 </div>
               </div>
-            )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pr-1">
-              {leagueStatus?.leagues.map(({ league, unlocked, claimed, canClaim }) => (
+              <div className="flex-1 max-w-[340px]">
+                <div className="flex items-center justify-between text-[10px] mb-1">
+                  <span className="text-[#96A0B5] font-medium">
+                    {leagueStatus.nextLeague
+                      ? `تا ${leagueStatus.nextLeague.shortLabelFa}`
+                      : 'بالاترین لیگ فعال'}
+                  </span>
+                  <span className="game-num text-[#38BDF8]">
+                    {formatFaNumber(leagueStatus.progressPercent)}٪
+                  </span>
+                </div>
+                <div className="h-2 bg-[#090B10] border border-[#262F42] overflow-hidden">
+                  <div
+                    className="h-full bg-[#38BDF8] transition-[width] duration-300"
+                    style={{ width: `${leagueStatus.progressPercent}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pl-1">
+            {isLoadingLeagues && !leagueStatus ? (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-[#96A0B5]">
+                <div className="h-9 w-9 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+                <span className="text-xs font-bold">در حال بارگذاری مسیر لیگ‌ها...</span>
+              </div>
+            ) : leaguesError && !leagueStatus ? (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
+                <GameIcon name="ban" className="h-7 w-7 text-[#E11D48]" />
+                <span className="text-xs font-bold text-[#FFE4E6]">{leaguesError}</span>
+                <GameButton variant="gold" size="xs" onClick={() => void loadLeagues()}>
+                  تلاش مجدد
+                </GameButton>
+              </div>
+            ) : (
+              leagueStatus?.leagues.map(({ league, unlocked, claimed, canClaim }) => (
                 <div
                   key={league.id}
                   className={[
-                    'p-3 border flex items-center justify-between gap-3',
+                    'px-4 py-3 border flex items-center justify-between gap-4 transition-colors',
                     canClaim
-                      ? 'bg-amber-900/25 border-amber-300/70 shadow-[0_0_16px_rgba(251,191,36,0.2)]'
+                      ? 'bg-[#191812] border-[#E6A83A]/75'
                       : unlocked
-                        ? 'bg-violet-950/35 border-violet-400/35'
-                        : 'bg-[#12121f]/85 border-white/10 opacity-75',
+                        ? 'bg-[#11151E] border-[#38BDF8]/35'
+                        : 'bg-[#0D111A] border-[#262F42] opacity-75',
                   ].join(' ')}
-                  style={{
-                    clipPath: 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-                  }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <GameIcon name={league.icon} className="h-7 w-7 shrink-0" />
+                    <div
+                      className={[
+                        'h-10 w-10 bg-[#181E2B] border flex items-center justify-center shrink-0',
+                        canClaim
+                          ? 'border-[#E6A83A]'
+                          : unlocked
+                            ? 'border-[#38BDF8]/50'
+                            : 'border-[#262F42]',
+                      ].join(' ')}
+                    >
+                      <GameIcon name={league.icon} className="h-5 w-5" />
+                    </div>
                     <div>
-                      <div className="text-xs font-black text-amber-50 game-title-stroke">
-                        {league.nameFa}
-                      </div>
-                      <div className="text-[10px] text-neutral-300 font-bold mt-0.5">
+                      <div className="text-xs font-bold text-[#F1EFEA]">{league.nameFa}</div>
+                      <div className="text-[10.5px] text-[#96A0B5] mt-0.5 game-num">
                         {league.maxTrophies !== null
-                          ? `${league.minTrophies.toLocaleString('fa-IR')} تا ${league.maxTrophies.toLocaleString('fa-IR')} کاپ`
-                          : `بالای ${league.minTrophies.toLocaleString('fa-IR')} کاپ`}
+                          ? `${formatFaNumber(league.minTrophies)} تا ${formatFaNumber(league.maxTrophies)} کاپ`
+                          : `بالای ${formatFaNumber(league.minTrophies)} کاپ`}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 text-[10px] font-black">
+                  <div className="flex items-center gap-2 shrink-0 text-[10.5px] font-bold flex-wrap justify-end">
                     {league.reward ? (
                       <>
                         {league.reward.gold && (
-                          <span className="px-2 py-0.5 rounded bg-black/50 border border-amber-500/30 text-amber-300 game-num inline-flex items-center gap-1">
-                            <GameIcon name="gold" className="h-3 w-3" /> {league.reward.gold.toLocaleString('fa-IR')}
+                          <span className="px-2 py-1 bg-[#090B10] border border-[#262F42] text-[#FDE68A] game-num inline-flex items-center gap-1">
+                            <GameIcon name="gold" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                            {formatFaNumber(league.reward.gold)}
                           </span>
                         )}
                         {league.reward.crystals && (
-                          <span className="px-2 py-0.5 rounded bg-black/50 border border-cyan-500/30 text-cyan-300 game-num inline-flex items-center gap-1">
-                            <GameIcon name="crystal" className="h-3 w-3" /> {league.reward.crystals.toLocaleString('fa-IR')}
+                          <span className="px-2 py-1 bg-[#090B10] border border-[#262F42] text-[#E0F2FE] game-num inline-flex items-center gap-1">
+                            <GameIcon name="crystal" className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            {formatFaNumber(league.reward.crystals)}
                           </span>
                         )}
                         {league.reward.chestType && (
-                          <span className="px-2 py-0.5 rounded bg-black/50 border border-violet-400/35 text-violet-200 inline-flex items-center gap-1">
-                            <GameIcon name={`chest_${league.reward.chestType}`} className="h-3.5 w-3.5" /> {CHEST_LABELS_FA[league.reward.chestType]}
+                          <span className="px-2 py-1 bg-[#090B10] border border-[#262F42] text-[#F1EFEA] inline-flex items-center gap-1">
+                            <GameIcon name={`chest_${league.reward.chestType}`} className="h-3.5 w-3.5 text-[#E6A83A]" />
+                            {CHEST_LABELS_FA[league.reward.chestType].replace('صندوقچه ', 'صندوق ')}
                           </span>
                         )}
                       </>
                     ) : (
-                      <span className="text-neutral-400">لیگ شروع</span>
+                      <span className="text-[#647087] text-[10px]">لیگ شروع</span>
                     )}
                   </div>
 
-                  <div className="shrink-0 w-[114px]">
+                  <div className="shrink-0 w-[118px]">
                     {!league.reward ? (
                       <GameButton variant="stone" size="xs" fullWidth disabled>
                         فعال
                       </GameButton>
                     ) : claimed ? (
                       <GameButton variant="stone" size="xs" fullWidth disabled>
-                        دریافت شد ✓
+                        <GameIcon name="check" className="h-3.5 w-3.5 text-[#10B981]" />
+                        <span>دریافت شد</span>
                       </GameButton>
                     ) : canClaim ? (
                       <GameButton
-                        variant="emerald"
+                        variant="gold"
                         size="xs"
                         fullWidth
                         disabled={isBusy}
@@ -271,45 +352,63 @@ export function LeagueLeaderboardModal({ onClose }: LeagueLeaderboardModalProps)
                       </GameButton>
                     ) : (
                       <GameButton variant="stone" size="xs" fullWidth disabled>
-                        <span className="inline-flex items-center gap-1"><GameIcon name="lock" className="h-3 w-3" /> قفل</span>
+                        <GameIcon name="lock" className="h-3 w-3 text-[#647087]" />
+                        <span>قفل</span>
                       </GameButton>
                     )}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-            {leaderboard?.currentUser && (
-              <div className="shrink-0 px-3 py-2 rounded-lg border border-emerald-400/50 bg-emerald-950/35 flex items-center justify-between text-xs font-black">
-                <div className="flex items-center gap-2.5">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/30 text-emerald-200 game-num">
-                    رتبه #{leaderboard.currentUser.rank}
-                  </span>
-                  <span className="text-amber-50">{leaderboard.currentUser.username} (شما)</span>
-                  <LeagueBadge trophies={leaderboard.currentUser.trophies} compact />
-                </div>
-                <span className="text-amber-300 game-num inline-flex items-center gap-1">
-                  <GameIcon name="trophy" className="h-3.5 w-3.5" /> {leaderboard.currentUser.trophies.toLocaleString('fa-IR')}
-                </span>
-              </div>
+              ))
             )}
-
-            <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pr-1">
-              {!leaderboard ? (
-                <div className="py-12 text-center text-xs text-neutral-300">
-                  در حال بارگذاری جدول برترین‌ها...
-                </div>
-              ) : (
-                leaderboard.entries.map((entry) => (
-                  <LeaderboardRow key={entry.userId} entry={entry} />
-                ))
-              )}
-            </div>
           </div>
-        )}
-      </GamePanel>
-    </div>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          {leaderboard?.currentUser && (
+            <div className="shrink-0 px-3.5 py-2.5 bg-[#0F1D2E] border border-[#38BDF8]/55 border-r-2 border-r-[#38BDF8] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="px-2 py-0.5 bg-[#181E2B] border border-[#38BDF8]/50 text-[#38BDF8] text-[11px] font-bold game-num shrink-0">
+                  رتبه #{formatFaNumber(leaderboard.currentUser.rank)}
+                </span>
+                {renderEntryAvatar(leaderboard.currentUser, 'h-8 w-8')}
+                <span className="text-xs font-bold text-[#F1EFEA] truncate">
+                  {leaderboard.currentUser.username} (جایگاه فعلی شما)
+                </span>
+                <LeagueBadge trophies={leaderboard.currentUser.trophies} compact />
+              </div>
+              <span className="text-xs game-num text-[#FDE68A] inline-flex items-center gap-1.5 shrink-0">
+                <GameIcon name="trophy" className="h-4 w-4 text-[#E6A83A]" />
+                <span>{formatFaNumber(leaderboard.currentUser.trophies)}</span>
+              </span>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pl-1">
+            {isLoadingLeaderboard && !leaderboard ? (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-[#96A0B5]">
+                <div className="h-9 w-9 rounded-full border-2 border-[#262F42] border-t-[#38BDF8] animate-spin" />
+                <span className="text-xs font-bold">در حال بارگذاری جدول برترین‌ها...</span>
+              </div>
+            ) : leaderboardError && !leaderboard ? (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
+                <GameIcon name="ban" className="h-7 w-7 text-[#E11D48]" />
+                <span className="text-xs font-bold text-[#FFE4E6]">{leaderboardError}</span>
+                <GameButton variant="gold" size="xs" onClick={() => void loadLeaderboard()}>
+                  تلاش مجدد
+                </GameButton>
+              </div>
+            ) : !leaderboard || leaderboard.entries.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-[#96A0B5]">
+                هنوز بازیکنی در جدول برترین‌ها ثبت نشده است.
+              </div>
+            ) : (
+              leaderboard.entries.map((entry) => (
+                <LeaderboardRow key={entry.userId} entry={entry} />
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </ConsolePageShell>
   );
 }

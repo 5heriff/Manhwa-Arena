@@ -17,9 +17,9 @@ import {
 } from '../game-ui';
 
 const ROLE_BADGE_CLS: Record<ClanRole, string> = {
-  LEADER: 'bg-amber-950/90 text-amber-200 border-amber-400/60',
-  CO_LEADER: 'bg-violet-950/90 text-violet-200 border-violet-400/55',
-  MEMBER: 'bg-slate-900/90 text-slate-300 border-slate-500/40',
+  LEADER: 'bg-[#1E1A11] text-[#FDE68A] border-[#E6A83A]/60',
+  CO_LEADER: 'bg-[#0F1D2E] text-[#E0F2FE] border-[#38BDF8]/55',
+  MEMBER: 'bg-[#181E2B] text-[#96A0B5] border-[#38445C]',
 };
 
 function getPresenceMeta(status: UserPresenceStatus) {
@@ -81,21 +81,21 @@ export function ClanProfileModal() {
 
   return (
     <div
-      className="absolute inset-0 z-[60] bg-[#06040d]/85 flex items-center justify-center p-3"
+      className="absolute inset-0 z-[60] bg-[#090B10]/90 flex items-center justify-center p-3"
       onClick={closeClanProfile}
     >
       <GamePanel
         variant="obsidian"
         chamfer="lg"
         className="w-full h-full max-w-[940px] max-h-[515px] flex flex-col"
-        contentClassName="flex flex-col h-full min-h-0 p-3"
+        contentClassName="flex flex-col h-full min-h-0 p-3.5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* نوار عنوان */}
-        <div className="shrink-0 flex items-center justify-between pb-2 mb-2 border-b border-amber-500/25">
+        <div className="shrink-0 flex items-center justify-between pb-2 mb-2.5 border-b border-[#262F42]">
           <div className="flex items-center gap-2">
-            <GameIcon name="shield" className="h-5 w-5" />
-            <h2 className="text-sm font-black text-amber-100 game-title-stroke">
+            <GameIcon name="shield" className="h-5 w-5 text-[#E6A83A]" />
+            <h2 className="font-display text-xl text-[#F1EFEA] pt-0.5 leading-none">
               پروفایل کلن
             </h2>
           </div>
@@ -130,20 +130,20 @@ export function ClanProfileModal() {
         {profile && (
           <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
             {/* هدر کلن */}
-            <div className="shrink-0 p-3 rounded-xl border border-amber-500/35 bg-gradient-to-l from-[#1c1632]/95 to-[#100f1b]/95">
+            <div className="shrink-0 p-3 border border-[#262F42] bg-[#11151E]">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <ClanBadge badgeId={profile.badgeId} sizeClass="h-14 w-14 shrink-0" iconClass="h-7 w-7" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-black text-amber-100 truncate game-title-stroke">
+                      <h3 className="font-display text-2xl text-[#F1EFEA] truncate pt-0.5 leading-none">
                         {profile.name}
                       </h3>
                       <button
                         type="button"
                         onClick={() => void handleCopyTag()}
                         dir="ltr"
-                        className="inline-flex items-center gap-1 rounded border border-violet-400/50 bg-violet-950/90 hover:bg-violet-900/90 px-2 py-0.5 text-[10px] latin-code font-bold text-violet-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 border border-[#38BDF8]/50 bg-[#0F1D2E] hover:border-[#38BDF8] px-2 py-0.5 text-[10px] latin-code font-bold text-[#E0F2FE] cursor-pointer transition-colors"
                         title="کپی تگ کلن"
                       >
                         <span>#{profile.tag}</span>
@@ -197,34 +197,34 @@ export function ClanProfileModal() {
               </div>
 
               {/* نوار آمار کلیدی */}
-              <div className="grid grid-cols-5 gap-2 mt-2.5 pt-2 border-t border-white/10">
-                <div className="rounded-lg bg-black/40 border border-amber-500/25 px-2 py-1 flex items-center justify-between text-[10px]">
-                  <span className="text-neutral-300 font-bold">کاپ</span>
-                  <span className="text-amber-300 font-black game-num">
+              <div className="grid grid-cols-5 gap-2 mt-2.5 pt-2 border-t border-[#262F42]">
+                <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                  <span className="text-[#96A0B5] font-medium">کاپ</span>
+                  <span className="text-[#FDE68A] font-bold game-num">
                     {profile.totalTrophies.toLocaleString('fa-IR')}
                   </span>
                 </div>
-                <div className="rounded-lg bg-black/40 border border-violet-400/25 px-2 py-1 flex items-center justify-between text-[10px]">
-                  <span className="text-neutral-300 font-bold">رتبه جهانی</span>
-                  <span className="text-violet-200 font-black game-num">
-                    #{profile.globalRank}
+                <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                  <span className="text-[#96A0B5] font-medium">رتبه جهانی</span>
+                  <span className="text-[#38BDF8] font-bold game-num">
+                    #{profile.globalRank.toLocaleString('fa-IR')}
                   </span>
                 </div>
-                <div className="rounded-lg bg-black/40 border border-sky-400/25 px-2 py-1 flex items-center justify-between text-[10px]">
-                  <span className="text-neutral-300 font-bold">اعضا</span>
-                  <span className="text-sky-200 font-black game-num">
-                    {profile.memberCount}/{profile.maxMembers}
+                <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                  <span className="text-[#96A0B5] font-medium">اعضا</span>
+                  <span className="text-[#F1EFEA] font-bold game-num">
+                    {profile.memberCount.toLocaleString('fa-IR')}/{profile.maxMembers.toLocaleString('fa-IR')}
                   </span>
                 </div>
-                <div className="rounded-lg bg-black/40 border border-white/15 px-2 py-1 flex items-center justify-between text-[10px]">
-                  <span className="text-neutral-300 font-bold">حداقل کاپ</span>
-                  <span className="text-slate-200 font-black game-num">
+                <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                  <span className="text-[#96A0B5] font-medium">حداقل کاپ</span>
+                  <span className="text-[#F1EFEA] font-bold game-num">
                     {profile.minTrophies.toLocaleString('fa-IR')}
                   </span>
                 </div>
-                <div className="rounded-lg bg-black/40 border border-emerald-400/25 px-2 py-1 flex items-center justify-between text-[10px]">
-                  <span className="text-neutral-300 font-bold">اهدا هفتگی</span>
-                  <span className="text-emerald-300 font-black game-num">
+                <div className="bg-[#0D111A] border border-[#262F42] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                  <span className="text-[#96A0B5] font-medium">اهدا هفتگی</span>
+                  <span className="text-[#10B981] font-bold game-num">
                     {profile.weeklyTotalDonations.toLocaleString('fa-IR')}
                   </span>
                 </div>
@@ -234,13 +234,13 @@ export function ClanProfileModal() {
             {/* بدنه دو ستونه */}
             <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
               {/* ستون راست: لیست اعضا */}
-              <div className="col-span-8 min-h-0 flex flex-col bg-[#11101d]/92 border border-amber-500/20 rounded-xl overflow-hidden">
-                <div className="shrink-0 px-3 py-1.5 border-b border-white/10 bg-black/35 flex items-center justify-between text-[10px] font-black text-amber-200">
+              <div className="col-span-8 min-h-0 flex flex-col bg-[#11151E] border border-[#262F42] overflow-hidden">
+                <div className="shrink-0 px-3 py-1.5 border-b border-[#262F42] bg-[#0D111A] flex items-center justify-between text-[10px] font-bold text-[#F1EFEA]">
                   <span className="inline-flex items-center gap-1.5">
-                    <GameIcon name="users" className="h-3.5 w-3.5" />
-                    اعضای کلن ({profile.memberCount})
+                    <GameIcon name="users" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                    اعضای کلن ({profile.memberCount.toLocaleString('fa-IR')})
                   </span>
-                  <span className="text-neutral-400">اهدا / دریافت هفتگی</span>
+                  <span className="text-[#647087]">اهدا / دریافت هفتگی</span>
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1">
@@ -254,7 +254,7 @@ export function ClanProfileModal() {
                           soundManager.playSfx('ui_click');
                           openPlayerProfile(member.userId);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/8 hover:border-amber-400/40 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                        className="w-full px-2.5 py-1.5 bg-[#0D111A] border border-[#262F42] hover:border-[#38445C] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="w-5 text-center text-[10px] font-black text-neutral-400 game-num shrink-0">
@@ -332,32 +332,32 @@ export function ClanProfileModal() {
 
               {/* ستون چپ: MVP و قهرمانان کلن */}
               <div className="col-span-4 min-h-0 flex flex-col gap-2">
-                <div className="shrink-0 p-2.5 rounded-xl border border-amber-400/35 bg-amber-950/25">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-black text-amber-200 mb-1.5">
-                    <GameIcon name="medal_gold" className="h-4 w-4" />
+                <div className="shrink-0 p-2.5 border border-[#E6A83A]/45 bg-[#191610]">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#FDE68A] mb-1.5">
+                    <GameIcon name="medal_gold" className="h-4 w-4 text-[#E6A83A]" />
                     <span>برترین اهداکننده هفته</span>
                   </div>
                   {profile.topDonor ? (
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-black text-amber-50 truncate">
+                      <span className="font-bold text-[#F1EFEA] truncate">
                         {profile.topDonor.username}
                       </span>
-                      <span className="font-black text-emerald-300 game-num shrink-0">
-                        {profile.topDonor.weeklyDonations} کارت
+                      <span className="font-bold text-[#10B981] game-num shrink-0">
+                        {profile.topDonor.weeklyDonations.toLocaleString('fa-IR')} کارت
                       </span>
                     </div>
                   ) : (
-                    <div className="text-[10px] text-neutral-400">هنوز اهدایی ثبت نشده است.</div>
+                    <div className="text-[10px] text-[#647087]">هنوز اهدایی ثبت نشده است.</div>
                   )}
                 </div>
 
-                <div className="flex-1 min-h-0 flex flex-col p-2.5 rounded-xl border border-violet-400/25 bg-[#11101d]/92 overflow-hidden">
-                  <div className="shrink-0 flex items-center gap-1.5 text-[10.5px] font-black text-violet-200 mb-1.5">
-                    <GameIcon name="trophy" className="h-4 w-4" />
-                    <span>قهرمانان تورنمنت ({profile.champions.length})</span>
+                <div className="flex-1 min-h-0 flex flex-col p-2.5 border border-[#262F42] bg-[#11151E] overflow-hidden">
+                  <div className="shrink-0 flex items-center gap-1.5 text-[10.5px] font-bold text-[#38BDF8] mb-1.5">
+                    <GameIcon name="trophy" className="h-4 w-4 text-[#E6A83A]" />
+                    <span>قهرمانان تورنمنت ({profile.champions.length.toLocaleString('fa-IR')})</span>
                   </div>
                   {profile.champions.length === 0 ? (
-                    <div className="flex-1 flex items-center justify-center text-[10px] text-neutral-400 text-center">
+                    <div className="flex-1 flex items-center justify-center text-[10px] text-[#647087] text-center">
                       قهرمان تورنمنتی ثبت نشده است.
                     </div>
                   ) : (
@@ -365,14 +365,14 @@ export function ClanProfileModal() {
                       {profile.champions.map((champ) => (
                         <div
                           key={champ.userId}
-                          className="px-2 py-1.5 rounded-lg bg-black/35 border border-white/10 flex items-center justify-between gap-2 text-[10.5px]"
+                          className="px-2 py-1.5 bg-[#0D111A] border border-[#262F42] flex items-center justify-between gap-2 text-[10.5px]"
                         >
-                          <span className="font-black text-amber-50 truncate">
+                          <span className="font-bold text-[#F1EFEA] truncate">
                             {champ.username}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-amber-200 font-black game-num shrink-0">
-                            <GameIcon name="trophy" className="h-3 w-3" />
-                            {champ.tournamentChampionships}
+                          <span className="inline-flex items-center gap-1 text-[#FDE68A] font-bold game-num shrink-0">
+                            <GameIcon name="trophy" className="h-3 w-3 text-[#E6A83A]" />
+                            {champ.tournamentChampionships.toLocaleString('fa-IR')}
                           </span>
                         </div>
                       ))}

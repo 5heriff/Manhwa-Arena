@@ -200,9 +200,13 @@
   will-change: transform, opacity;
 }
 
-/* کنتراست بالای آیکون‌های داخل دکمه‌های رنگی */
+/* کنتراست بالای آیکون‌های داخل دکمه‌های رنگی و برنجی */
 .game-btn-colored-content .game-icon {
   color: inherit;
+}
+
+.game-btn-gold-content .game-icon {
+  color: #1A1002;
 }
 
 /* ===== حذف اسکرول‌بار زشت مرورگر و جایگزینی با اسکرول‌بار ظریف بازی ===== */

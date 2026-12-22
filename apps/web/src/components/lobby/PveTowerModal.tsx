@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import {
   CHARACTER_BY_ID,
   CHEST_LABELS_FA,
@@ -7,8 +7,9 @@ import {
 } from '@manhwa-arena/shared';
 import { FACTION_VISUALS } from '../arena/constants';
 import { SmartImage } from '../common/SmartImage';
-import { GameButton, GameIcon, GamePanel } from '../game-ui';
+import { ConsolePageShell, GameButton, GameIcon } from '../game-ui';
 import { getCharacterPortraitUrl } from '../../utils/assets';
+import { formatFaNumber } from '../../utils/format';
 import { soundManager } from '../../utils/soundManager';
 
 interface PveTowerModalProps {
@@ -24,242 +25,260 @@ export function PveTowerModal({
   onStartStage,
   onClose,
 }: PveTowerModalProps) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  const safeUnlocked = Math.max(1, Math.min(PVE_STAGES.length, maxStageUnlocked));
+  const completedCount = Math.min(PVE_STAGES.length, Math.max(0, maxStageUnlocked - 1));
 
-  const safeUnlocked = Math.max(1, maxStageUnlocked);
-  const completedCount = Math.min(PVE_STAGES.length, Math.max(0, safeUnlocked - 1));
+  const [selectedStageNum, setSelectedStageNum] = useState<number>(safeUnlocked);
+  const selectedStage: PveStageDef =
+    PVE_STAGES.find((s) => s.stage === selectedStageNum) ?? PVE_STAGES[0]!;
 
-  const renderStageCard = (stageDef: PveStageDef) => {
-    const isLocked = stageDef.stage > safeUnlocked;
-    const isCurrent = stageDef.stage === safeUnlocked;
-    const isCompleted = stageDef.stage < safeUnlocked;
-    const isBoss = stageDef.isBoss;
-
-    return (
-      <div
-        key={stageDef.stage}
-        className={[
-          'relative flex flex-col justify-between border-2 p-2.5 transition-transform overflow-hidden',
-          isLocked
-            ? 'bg-neutral-950/85 border-white/15 opacity-62'
-            : isBoss
-              ? 'bg-gradient-to-b from-amber-950/85 via-rose-950/80 to-slate-950/95 border-amber-400/90 shadow-[0_0_24px_rgba(245,158,11,0.3)]'
-              : isCurrent
-                ? 'bg-gradient-to-b from-violet-950/88 via-indigo-950/80 to-slate-950/95 border-violet-400/80 shadow-[0_0_18px_rgba(139,92,246,0.28)]'
-                : 'bg-gradient-to-b from-emerald-950/50 via-slate-900/85 to-slate-950/95 border-emerald-400/45',
-        ].join(' ')}
-        style={{
-          clipPath: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
-        }}
-      >
-        {/* سربرگ مرحله */}
-        <div>
-          <div className="flex items-center justify-between gap-1 mb-1.5">
-            <span
-              className={[
-                'text-[9px] font-black px-1.5 py-0.5 rounded-md border whitespace-nowrap',
-                isBoss
-                  ? 'bg-amber-400/20 text-amber-200 border-amber-400/60'
-                  : 'bg-white/10 text-neutral-200 border-white/15',
-              ].join(' ')}
-            >
-              {isBoss ? <span className="inline-flex items-center gap-1"><GameIcon name="crown" className="h-3 w-3" /> باس نهایی</span> : `مرحله ${stageDef.stage}`}
-            </span>
-
-            {isLocked ? (
-              <span className="text-[9px] font-bold text-neutral-400 inline-flex items-center gap-0.5"><GameIcon name="lock" className="h-2.5 w-2.5" /> قفل</span>
-            ) : isCompleted ? (
-              <span className="text-[9px] font-bold text-emerald-300">✓ فتح‌شده</span>
-            ) : (
-              <span className="text-[9px] font-black text-amber-300 animate-pulse">
-                آماده
-              </span>
-            )}
-          </div>
-
-          <h3
-            className={[
-              'text-xs font-black leading-tight mb-0.5',
-              isBoss ? 'text-amber-200' : 'text-white',
-            ].join(' ')}
-          >
-            {stageDef.titleFa}
-          </h3>
-          <p className="text-[9px] text-neutral-400 leading-snug line-clamp-2 min-h-[26px]">
-            {stageDef.subtitleFa}
-          </p>
-
-          {/* ترکیب تیم حریف */}
-          <div className="mt-2 rounded-xl bg-black/40 border border-white/10 p-1.5 space-y-1">
-            <div className="flex items-center justify-between text-[9px] text-neutral-400 px-0.5">
-              <span>تیم حریف</span>
-              <span className="font-black text-rose-300 tabular-nums">
-                Lv.{stageDef.enemyLevel}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1">
-              {stageDef.enemies.map((enemy) => {
-                const def = CHARACTER_BY_ID.get(enemy.characterId);
-                const factionIcon = def ? FACTION_VISUALS[def.faction].icon : 'swords';
-                return (
-                  <div
-                    key={enemy.characterId}
-                    className="flex flex-col items-center gap-0.5 min-w-0"
-                    title={def ? `${def.nameFa} (Lv.${enemy.level})` : enemy.characterId}
-                  >
-                    <div
-                      className={[
-                        'relative w-full aspect-square rounded-lg overflow-hidden border bg-slate-900/90 flex items-center justify-center',
-                        isBoss ? 'border-amber-400/50' : 'border-white/15',
-                      ].join(' ')}
-                    >
-                      <SmartImage
-                        src={getCharacterPortraitUrl(enemy.characterId)}
-                        alt={def?.nameFa ?? enemy.characterId}
-                        className={[
-                          'w-full h-full object-cover object-top',
-                          isLocked ? 'grayscale opacity-70' : '',
-                        ].join(' ')}
-                        fallback={<GameIcon name={factionIcon} className="h-5 w-5" />}
-                      />
-                    </div>
-                    <span className="text-[8px] font-bold text-neutral-300 truncate max-w-full">
-                      {def?.nameFa.split(' ')[0] ?? ''}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* جوایز مرحله */}
-          <div className="mt-2 space-y-1">
-            <div className="text-[9px] font-bold text-neutral-400">جوایز پیروزی:</div>
-            <div className="flex flex-wrap gap-1">
-              <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[9px] font-black tabular-nums inline-flex items-center gap-0.5">
-                <GameIcon name="gold" className="h-3 w-3" /> {stageDef.rewards.gold.toLocaleString('fa-IR')}
-              </span>
-              {stageDef.rewards.crystals && (
-                <span className="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[9px] font-black tabular-nums inline-flex items-center gap-0.5">
-                  <GameIcon name="crystal" className="h-3 w-3" /> {stageDef.rewards.crystals.toLocaleString('fa-IR')}
-                </span>
-              )}
-              {stageDef.rewards.chestType && (
-                <span className="px-1.5 py-0.5 rounded-md bg-violet-500/20 border border-violet-400/45 text-violet-200 text-[9px] font-black inline-flex items-center gap-0.5">
-                  <GameIcon name="gift" className="h-3 w-3" /> {CHEST_LABELS_FA[stageDef.rewards.chestType].replace('صندوقچه ', 'صندوق ')}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* دکمه ورود */}
-        <GameButton
-          variant={
-            isLocked || !connected
-              ? 'stone'
-              : isBoss
-                ? 'gold'
-                : isCurrent
-                  ? 'arcane'
-                  : 'emerald'
-          }
-          size="xs"
-          fullWidth
-          disabled={isLocked || !connected}
-          onClick={() => {
-            soundManager.playSfx('ui_click');
-            onStartStage(stageDef.stage);
-            onClose();
-          }}
-          className="mt-2.5"
-        >
-          {isLocked ? (
-            <span className="inline-flex items-center gap-1">قفل شده <GameIcon name="lock" className="h-3 w-3" /></span>
-          ) : !connected ? (
-            'قطع ارتباط'
-          ) : isBoss ? (
-            <span className="inline-flex items-center gap-1"><GameIcon name="swords" className="h-3.5 w-3.5" /> نبرد با باس</span>
-          ) : isCompleted ? (
-            'تکرار مرحله'
-          ) : (
-            <span className="inline-flex items-center gap-1"><GameIcon name="swords" className="h-3.5 w-3.5" /> شروع نبرد</span>
-          )}
-        </GameButton>
-      </div>
-    );
-  };
+  const isSelectedLocked = selectedStage.stage > Math.max(1, maxStageUnlocked);
+  const isSelectedCompleted = selectedStage.stage < Math.max(1, maxStageUnlocked);
 
   return (
-    <div
-      className="absolute inset-0 z-50 bg-[#06040d]/85 flex items-center justify-center p-4"
-      onClick={onClose}
+    <ConsolePageShell
+      title="برج چالش"
+      ghostTitle="TOWER"
+      icon={<GameIcon name="tower" className="h-5 w-5 text-[#E6A83A]" />}
+      subtitle={
+        <div className="flex items-center gap-1.5">
+          <span className="px-2 py-0.5 bg-[#181E2B] border border-[#262F42] text-[10px] font-bold text-[#FDE68A] game-num">
+            طبقه {formatFaNumber(Math.max(1, maxStageUnlocked))}/{formatFaNumber(PVE_STAGES.length)}
+          </span>
+          <span className="px-2 py-0.5 bg-[#091F18] border border-[#10B981]/45 text-[10px] font-bold text-[#10B981] game-num">
+            فتح‌شده: {formatFaNumber(completedCount)}
+          </span>
+        </div>
+      }
+      onClose={onClose}
+      contentClassName="p-4 gap-3"
     >
-      <GamePanel
-        dir="rtl"
-        variant="arcane"
-        chamfer="lg"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[960px]"
-        contentClassName="p-4 flex flex-col gap-3"
-      >
-        {/* سربرگ مودال */}
-        <div className="flex items-center justify-between gap-3 border-b border-amber-400/25 pb-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 bg-gradient-to-br from-violet-600/60 to-amber-500/50 border border-amber-400/60 flex items-center justify-center shadow" style={{ clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)' }}>
-              <GameIcon name="tower" className="h-6 w-6" />
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-4 overflow-hidden">
+        {/* ستون راست: نقشه/لیست طبقات برج */}
+        <div className="col-span-12 md:col-span-5 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="shrink-0 text-xs font-bold text-[#96A0B5] px-1">
+            طبقات برج داستانی (PvE)
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-2 pl-1">
+            {PVE_STAGES.map((stageDef) => {
+              const isLocked = stageDef.stage > Math.max(1, maxStageUnlocked);
+              const isCurrent = stageDef.stage === Math.max(1, maxStageUnlocked);
+              const isCompleted = stageDef.stage < Math.max(1, maxStageUnlocked);
+              const isSelected = stageDef.stage === selectedStage.stage;
+
+              return (
+                <button
+                  key={stageDef.stage}
+                  type="button"
+                  onClick={() => {
+                    soundManager.playSfx('ui_click');
+                    setSelectedStageNum(stageDef.stage);
+                  }}
+                  className={[
+                    'w-full px-3.5 py-3 border text-right flex items-center justify-between gap-3 transition-colors cursor-pointer',
+                    isSelected
+                      ? 'bg-[#161B26] border-[#E6A83A] border-r-4 border-r-[#E6A83A]'
+                      : isLocked
+                        ? 'bg-[#0D111A] border-[#262F42] opacity-65 hover:opacity-85'
+                        : 'bg-[#11151E] border-[#262F42] hover:border-[#38445C]',
+                  ].join(' ')}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={[
+                        'h-10 w-10 border flex items-center justify-center shrink-0 font-display text-lg',
+                        stageDef.isBoss
+                          ? 'bg-[#221614] border-[#E6A83A] text-[#FDE68A]'
+                          : isCurrent
+                            ? 'bg-[#0F1D2E] border-[#38BDF8] text-[#38BDF8]'
+                            : isCompleted
+                              ? 'bg-[#091F18] border-[#10B981]/60 text-[#10B981]'
+                              : 'bg-[#090B10] border-[#262F42] text-[#647087]',
+                      ].join(' ')}
+                    >
+                      {formatFaNumber(stageDef.stage)}
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-[#F1EFEA] truncate">
+                          {stageDef.titleFa}
+                        </span>
+                        {stageDef.isBoss && (
+                          <span className="text-[9px] font-bold px-1.5 py-[1px] bg-[#E6A83A]/20 border border-[#E6A83A]/60 text-[#FDE68A] shrink-0">
+                            باس
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-[#96A0B5] mt-0.5 game-num">
+                        سطح حریف: {formatFaNumber(stageDef.enemyLevel)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    {isLocked ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[#647087]">
+                        <GameIcon name="lock" className="h-3.5 w-3.5 text-[#647087]" />
+                        قفل
+                      </span>
+                    ) : isCompleted ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#10B981]">
+                        <GameIcon name="check" className="h-3.5 w-3.5 text-[#10B981]" />
+                        فتح‌شده
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#38BDF8]">
+                        آماده
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ستون چپ: جزئیات کامل طبقه انتخاب‌شده + ترکیب دشمن + جوایز + CTA */}
+        <section className="col-span-12 md:col-span-7 min-h-0 flex flex-col justify-between gap-4 bg-[#11151E] border border-[#262F42] p-5 overflow-hidden">
+          <div className="space-y-4 overflow-y-auto scroll-contain min-h-0">
+            <div className="flex items-start justify-between gap-3 border-b border-[#262F42] pb-3.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 bg-[#181E2B] border border-[#38445C] text-[10px] font-bold text-[#38BDF8] game-num">
+                    {selectedStage.isBoss
+                      ? `باس نهایی — طبقه ${formatFaNumber(selectedStage.stage)}`
+                      : `طبقه ${formatFaNumber(selectedStage.stage)}`}
+                  </span>
+                  {isSelectedCompleted && (
+                    <span className="px-2 py-0.5 bg-[#091F18] border border-[#10B981]/50 text-[10px] font-bold text-[#10B981]">
+                      فتح‌شده
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-display text-3xl text-[#F1EFEA] pt-1">
+                  {selectedStage.titleFa}
+                </h3>
+                <p className="text-xs text-[#96A0B5] leading-relaxed">
+                  {selectedStage.subtitleFa}
+                </p>
+              </div>
+              <div className="bg-[#0D111A] border border-[#E11D48]/40 px-3 py-2 text-center shrink-0">
+                <div className="text-[9.5px] text-[#96A0B5]">سطح دشمن</div>
+                <div className="text-lg font-extrabold game-num text-[#FDA4AF]">
+                  Lv.{formatFaNumber(selectedStage.enemyLevel)}
+                </div>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-black text-amber-100 game-title-stroke">
-                برج چالش (مراحل داستانی PvE)
-              </h2>
-              <p className="text-[11px] text-neutral-300">
-                با شکست هر مرحله، طبقه بعدی باز می‌شود و جوایز مستقیماً به حساب شما اضافه می‌گردند.
-              </p>
+
+            {/* ترکیب تیم دشمن */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#F1EFEA]">ترکیب تیم حریف</div>
+              <div className="grid grid-cols-3 gap-3">
+                {selectedStage.enemies.map((enemy) => {
+                  const def = CHARACTER_BY_ID.get(enemy.characterId);
+                  const factionIcon = def ? FACTION_VISUALS[def.faction].icon : 'swords';
+                  return (
+                    <div
+                      key={enemy.characterId}
+                      className="bg-[#0D111A] border border-[#262F42] overflow-hidden flex flex-col"
+                    >
+                      <div className="relative aspect-[4/3] bg-[#181E2B] overflow-hidden">
+                        <SmartImage
+                          src={getCharacterPortraitUrl(enemy.characterId)}
+                          alt={def?.nameFa ?? enemy.characterId}
+                          className={[
+                            'w-full h-full object-cover object-top',
+                            isSelectedLocked ? 'grayscale opacity-65' : '',
+                          ].join(' ')}
+                          fallback={
+                            <div className="h-full w-full flex items-center justify-center">
+                              <GameIcon name={factionIcon} className="h-8 w-8 text-[#647087]" />
+                            </div>
+                          }
+                        />
+                        <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-[#090B10]/90 border border-[#262F42] text-[9.5px] game-num text-[#F1EFEA]">
+                          Lv.{formatFaNumber(enemy.level)}
+                        </span>
+                      </div>
+                      <div className="px-2.5 py-2 text-center">
+                        <div className="text-[11px] font-bold text-[#F1EFEA] truncate">
+                          {def?.nameFa ?? enemy.characterId}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* جوایز پیروزی */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#F1EFEA]">جوایز پیروزی</div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="px-3 py-2 bg-[#0D111A] border border-[#262F42] flex items-center gap-2 text-xs font-bold text-[#FDE68A] game-num">
+                  <GameIcon name="gold" className="h-4 w-4 text-[#E6A83A]" />
+                  <span>{formatFaNumber(selectedStage.rewards.gold)} سکه</span>
+                </div>
+                {selectedStage.rewards.crystals && (
+                  <div className="px-3 py-2 bg-[#0D111A] border border-[#262F42] flex items-center gap-2 text-xs font-bold text-[#E0F2FE] game-num">
+                    <GameIcon name="crystal" className="h-4 w-4 text-[#38BDF8]" />
+                    <span>{formatFaNumber(selectedStage.rewards.crystals)} کریستال</span>
+                  </div>
+                )}
+                {selectedStage.rewards.chestType && (
+                  <div className="px-3 py-2 bg-[#0D111A] border border-[#E6A83A]/45 flex items-center gap-2 text-xs font-bold text-[#F1EFEA]">
+                    <GameIcon name="gift" className="h-4 w-4 text-[#E6A83A]" />
+                    <span>{CHEST_LABELS_FA[selectedStage.rewards.chestType]}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[11px] game-num">
-              مرحله باز: {safeUnlocked}/{PVE_STAGES.length}
-            </span>
-            <span className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] game-num">
-              فتح‌شده: {completedCount}
-            </span>
+          <div className="shrink-0 space-y-2.5 pt-2 border-t border-[#262F42]">
+            <div className="flex items-center justify-between text-[10px] text-[#96A0B5]">
+              <span className="inline-flex items-center gap-1.5">
+                <GameIcon name="bulb" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                <span>در برج چالش کاپ رتبه‌بندی کم یا زیاد نمی‌شود.</span>
+              </span>
+              <span className="text-[#F1EFEA] font-bold">تیم فعال شما وارد نبرد می‌شود</span>
+            </div>
+
             <GameButton
-              variant="crimson"
-              size="xs"
+              variant={isSelectedLocked || !connected ? 'stone' : 'gold'}
+              size="lg"
+              fullWidth
+              disabled={isSelectedLocked || !connected}
               onClick={() => {
                 soundManager.playSfx('ui_click');
+                onStartStage(selectedStage.stage);
                 onClose();
               }}
-              title="بستن"
             >
-              ✕
+              {isSelectedLocked ? (
+                <>
+                  <GameIcon name="lock" className="h-4 w-4" />
+                  <span>برای باز کردن، طبقه قبل را فتح کنید</span>
+                </>
+              ) : !connected ? (
+                <span>قطع ارتباط با سرور</span>
+              ) : (
+                <>
+                  <GameIcon name="swords" className="h-4 w-4" />
+                  <span>
+                    {selectedStage.isBoss
+                      ? 'شروع نبرد با باس'
+                      : isSelectedCompleted
+                        ? 'تکرار نبرد'
+                        : 'شروع نبرد'}
+                  </span>
+                </>
+              )}
             </GameButton>
           </div>
-        </div>
-
-        {/* ۵ کارت مرحله */}
-        <div className="grid grid-cols-5 gap-2.5 items-stretch">
-          {PVE_STAGES.map(renderStageCard)}
-        </div>
-
-        {/* توضیح کوتاه پایین */}
-        <div className="flex items-center justify-between text-[10px] text-neutral-300 pt-1">
-          <span className="inline-flex items-center gap-1">
-            <GameIcon name="bulb" className="h-3.5 w-3.5" /> در مراحل برج چالش کاپ رتبه‌بندی کم یا زیاد نمی‌شود؛ فقط جوایز سکه، کریستال و صندوقچه اعطا می‌گردد.
-          </span>
-          <span className="text-amber-200/80 font-bold">تیم فعال شما وارد نبرد می‌شود</span>
-        </div>
-      </GamePanel>
-    </div>
+        </section>
+      </div>
+    </ConsolePageShell>
   );
 }
