@@ -1079,11 +1079,11 @@
 }
 
 @keyframes frame-svg-energy {
-  0% {
-    stroke-dashoffset: 0;
+  from {
+    transform: rotate(0deg);
   }
-  100% {
-    stroke-dashoffset: -120;
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -1114,7 +1114,9 @@
 }
 
 .avatar-frame-svg-energy {
-  animation: frame-svg-energy 6.5s linear infinite;
+  transform-origin: center;
+  animation: frame-svg-energy 10s linear infinite;
+  will-change: transform;
 }
 
 /* ===== اسکلِتون شیمر تیره و ظریف برای لود نرم تصاویر ===== */
@@ -2385,6 +2387,366 @@
   animation: ui-search-ring 1.5s ease-out infinite;
 }
 
+/* ===== انیمیشن‌های نشان لیگ (GPU-only: فقط transform/opacity، صفر blur و drop-shadow) ===== */
+@keyframes league-sheen-sweep {
+  0%, 58% {
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.72;
+  }
+  88% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0.55;
+  }
+  94%, 100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes league-halo-pulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.56;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.9;
+  }
+}
+
+@keyframes league-halo-breathe {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 0.85;
+  }
+}
+
+@keyframes league-float-gold {
+  0%, 100% {
+    transform: translate3d(0, 1.5px, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+@keyframes league-float-monarch {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+@keyframes league-spark-twinkle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.72);
+    opacity: 0.2;
+  }
+  45% {
+    transform: translate3d(0, -1.5px, 0) scale(1.02);
+    opacity: 0.92;
+  }
+  70% {
+    transform: translate3d(0, -2px, 0) scale(0.84);
+    opacity: 0.45;
+  }
+}
+
+@keyframes league-glint-twinkle {
+  0%, 100% {
+    transform: scale(0.6) rotate(0deg);
+    opacity: 0.16;
+  }
+  38% {
+    transform: scale(1) rotate(10deg);
+    opacity: 0.95;
+  }
+  65% {
+    transform: scale(0.78) rotate(16deg);
+    opacity: 0.4;
+  }
+}
+
+@keyframes league-ember-rise {
+  0% {
+    transform: translate3d(0, 2px, 0) scale(0.7);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(calc(var(--lx, 2px) * 0.65), -5px, 0) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes league-shard-drift {
+  0%, 100% {
+    transform: translate3d(0, 1px, 0) rotate(var(--lrot, 0deg)) scale(0.88);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(calc(var(--lx, 2px) * 0.6), -2.5px, 0) rotate(calc(var(--lrot, 0deg) + 10deg)) scale(1.04);
+    opacity: 0.94;
+  }
+}
+
+/* ===== امضای بصری منحصربه‌فرد هر رده (صعودی از ساده به افسانه‌ای، GPU-only) ===== */
+@keyframes league-slash-sweep {
+  0%, 52% {
+    transform: translate3d(-3.5px, 3.5px, 0) rotate(var(--lrot, -42deg)) scaleX(0.35);
+    opacity: 0;
+  }
+  64% {
+    transform: translate3d(0, 0, 0) rotate(var(--lrot, -42deg)) scaleX(0.95);
+    opacity: 0.9;
+  }
+  78%, 100% {
+    transform: translate3d(3.5px, -3.5px, 0) rotate(var(--lrot, -42deg)) scaleX(0.25);
+    opacity: 0;
+  }
+}
+
+@keyframes league-ray-pulse {
+  0%, 100% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.62);
+    opacity: 0.2;
+  }
+  45% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.96);
+    opacity: 0.85;
+  }
+  75% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.76);
+    opacity: 0.35;
+  }
+}
+
+@keyframes league-surge-pulse {
+  0%, 100% {
+    transform: scale(0.88) rotate(0deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.04) rotate(14deg);
+    opacity: 0.65;
+  }
+}
+
+@keyframes league-plume-rise {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0) rotate(var(--lrot, -8deg)) scaleY(0.78) scaleX(0.94);
+    opacity: 0.35;
+  }
+  42% {
+    transform: translate3d(calc(var(--lx, 2px) * 0.6), -3px, 0) rotate(calc(var(--lrot, -8deg) + 4deg)) scaleY(1.02) scaleX(1.02);
+    opacity: 0.86;
+  }
+  74% {
+    transform: translate3d(calc(var(--lx, 1px) * 0.5), -1px, 0) rotate(var(--lrot, -8deg)) scaleY(0.88) scaleX(0.96);
+    opacity: 0.5;
+  }
+}
+
+@keyframes league-crown-flash {
+  0%, 60%, 100% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.35);
+    opacity: 0;
+  }
+  72% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.95);
+    opacity: 0.9;
+  }
+  84% {
+    transform: rotate(var(--lrot, 0deg)) scaleY(0.5);
+    opacity: 0.3;
+  }
+}
+
+/* کلاس‌های ذرات و افکت‌های اختصاصی هر رده (GPU-only) */
+.league-silver-slash {
+  animation: league-slash-sweep var(--ldur, 3.6s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-gold-ray {
+  transform-origin: bottom center;
+  animation: league-ray-pulse var(--ldur, 3.2s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-diamond-surge {
+  animation: league-surge-pulse 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-monarch-plume {
+  transform-origin: bottom center;
+  animation: league-plume-rise var(--ldur, 2.7s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-monarch-ray {
+  transform-origin: bottom center;
+  animation: league-crown-flash var(--ldur, 3.4s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-particle-glint {
+  animation: league-glint-twinkle var(--ldur, 3.1s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-particle-rise {
+  animation: league-ember-rise var(--ldur, 3.4s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.league-particle-shard {
+  animation: league-shard-drift var(--ldur, 3.6s) ease-in-out var(--ldelay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* برنز: هاله گرم کهربایی-اخرایی با درخشش مورب آرام */
+.league-fx-bronze .league-emblem-halo {
+  animation: league-halo-breathe 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-bronze .league-sheen-layer {
+  background: linear-gradient(90deg, transparent 0%, rgba(253, 186, 116, 0.36) 50%, transparent 100%);
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: league-sheen-sweep 5.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* نقره: هاله سرد نقره‌ای-یخی + دو جرقه نامتقارن */
+.league-fx-silver .league-emblem-halo {
+  animation: league-halo-pulse 3.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-silver .league-spark-dot {
+  animation: league-spark-twinkle 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-silver .league-spark-dot--delay {
+  animation-delay: 1.7s;
+}
+
+.league-fx-silver .league-sheen-layer {
+  background: linear-gradient(90deg, transparent 0%, rgba(241, 245, 249, 0.52) 50%, transparent 100%);
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: league-sheen-sweep 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* طلا: هاله طلایی-خورشیدی + شناوری نرم ±1.5px (بدون کادر دایره‌ای) */
+.league-fx-gold .league-emblem-halo {
+  animation: league-halo-pulse 3.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-gold .league-sheen-layer {
+  background: linear-gradient(90deg, transparent 0%, rgba(254, 240, 138, 0.65) 50%, transparent 100%);
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: league-sheen-sweep 3.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-float-gold {
+  animation: league-float-gold 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* استاد (S): هاله الکتریکی فیروزه‌ای-کبالتی نرم (بدون کادر دایره‌ای) */
+.league-fx-diamond .league-emblem-halo {
+  animation: league-halo-pulse 2.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-diamond .league-sheen-layer {
+  background: linear-gradient(90deg, transparent 0%, rgba(186, 230, 253, 0.62) 50%, transparent 100%);
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: league-sheen-sweep 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* پادشاه سایه‌ها: هاله دوتایی سلطنتی + شناوری ±2px (بدون دایره چرخان) */
+.league-fx-monarch .league-emblem-halo {
+  animation: league-halo-pulse 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-fx-monarch .league-sheen-layer {
+  background: linear-gradient(90deg, transparent 0%, rgba(253, 230, 138, 0.72) 48%, rgba(56, 189, 248, 0.45) 68%, transparent 100%);
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: league-sheen-sweep 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.league-float-monarch {
+  animation: league-float-monarch 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ===== شین نورانی کلکسیونی برای لقب‌های حماسی و افسانه‌ای (GPU-only) ===== */
+@keyframes title-sheen-sweep {
+  0%, 54% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  64% {
+    opacity: 0.55;
+  }
+  82% {
+    transform: translate3d(280%, 0, 0) skewX(-24deg);
+    opacity: 0.5;
+  }
+  90%, 100% {
+    transform: translate3d(280%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.title-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.title-sheen::after {
+  content: '';
+  position: absolute;
+  inset-block: -20%;
+  left: 0;
+  width: 36%;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-24deg);
+  animation: title-sheen-sweep 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-backdrop-in,
   .vs-backdrop-out,
@@ -2396,6 +2758,21 @@
   .vs-badge-slam,
   .arena-stage-enter,
   .ui-search-ring,
+  .league-sheen-layer,
+  .league-emblem-halo,
+  .league-spark-dot,
+  .league-silver-slash,
+  .league-gold-ray,
+  .league-diamond-surge,
+  .league-monarch-plume,
+  .league-monarch-ray,
+  .league-particle-glint,
+  .league-particle-rise,
+  .league-particle-shard,
+  .league-float-gold,
+  .league-float-monarch,
+  .avatar-frame-svg-energy,
+  .title-sheen::after,
   .brass-sheen::after {
     animation: none !important;
     transition-duration: 0.01ms !important;

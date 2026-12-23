@@ -378,10 +378,10 @@ export function DmPanel({ profile }: DmPanelProps) {
                 className={`flex flex-col ${isMine ? 'items-start' : 'items-end'}`}
               >
                 <div
-                  className={`group relative max-w-[82%] px-2.5 py-1.5 border ${
+                  className={`group relative max-w-[82%] rounded-lg px-2.5 py-2 ${
                     isMine
-                      ? 'bg-[#1D1810] border-[#E6A83A]/40 border-r-2 border-r-[#E6A83A] text-[#FFF8E7]'
-                      : 'bg-[#181E2B] border-[#262F42] text-[#F1EFEA]'
+                      ? 'bg-[#1A1D2B] border-r-2 border-r-[#E6A83A] text-[#FFF8E7]'
+                      : 'bg-[#121826]/90 text-[#F1EFEA]'
                   }`}
                 >
                   {msg.type === 'STICKER' && stickerDef ? (
@@ -450,43 +450,45 @@ export function DmPanel({ profile }: DmPanelProps) {
         </div>
       )}
 
-      {/* نوار ارسال پیام */}
-      <div className="flex items-center gap-1.5 border-t border-[#262F42] bg-[#0E121B] p-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => setStickerOpen((v) => !v)}
-          className={`inline-flex h-[32px] w-[32px] items-center justify-center border shrink-0 cursor-pointer transition-colors ${
-            stickerOpen
-              ? 'border-[#E6A83A] bg-[#24190A] text-[#FDE68A]'
-              : 'border-[#262F42] bg-[#11151E] text-[#96A0B5] hover:border-[#38445C] hover:text-[#F1EFEA]'
-          }`}
-          title="استیکرها"
-        >
-          <GameIcon name="emote_badge" className="h-4 w-4" />
-        </button>
-        <input
-          type="text"
-          value={draft}
-          maxLength={DM_MESSAGE_MAX_LEN}
-          onChange={(e) => handleInputChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void handleSendText();
-            }
-          }}
-          placeholder="پیام خصوصی به دوست..."
-          className="flex-1 min-w-0 h-[32px] border border-[#262F42] bg-[#11151E] px-2.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:border-[#E6A83A] focus:outline-none"
-        />
-        <GameButton
-          variant="gold"
-          size="xs"
-          disabled={sending || !draft.trim()}
-          onClick={handleSendText}
-          className="h-[32px] px-3 shrink-0"
-        >
-          <GameIcon name="send" className="h-3.5 w-3.5 text-[#FFF8E7]" />
-        </GameButton>
+      {/* نوار ارسال پیام یکپارچه */}
+      <div className="shrink-0 bg-[#0D111A] px-2.5 py-2">
+        <div className="flex items-center gap-1 rounded-lg bg-[#121826] border border-[#2B354B] focus-within:border-[#E6A83A]/70 px-1.5 py-1 transition-colors">
+          <button
+            type="button"
+            onClick={() => setStickerOpen((v) => !v)}
+            className={`inline-flex h-[30px] w-[30px] rounded-md items-center justify-center shrink-0 cursor-pointer transition-colors ${
+              stickerOpen
+                ? 'bg-[#2A1D0B] text-[#FDE68A]'
+                : 'bg-transparent text-[#96A0B5] hover:bg-[#1A2235] hover:text-[#F1EFEA]'
+            }`}
+            title="استیکرها"
+          >
+            <GameIcon name="emote_badge" className="h-4 w-4" />
+          </button>
+          <input
+            type="text"
+            value={draft}
+            maxLength={DM_MESSAGE_MAX_LEN}
+            onChange={(e) => handleInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void handleSendText();
+              }
+            }}
+            placeholder="پیام خصوصی به دوست..."
+            className="flex-1 min-w-0 h-[30px] border-0 bg-transparent px-1.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={sending || !draft.trim()}
+            onClick={handleSendText}
+            aria-label="ارسال پیام خصوصی"
+            className="h-[30px] w-[34px] rounded-md inline-flex items-center justify-center bg-[#A96818] hover:bg-[#C27A1E] text-[#FFF8E7] transition-colors cursor-pointer disabled:bg-[#1E2636] disabled:text-[#647087] disabled:cursor-not-allowed shrink-0"
+          >
+            <GameIcon name="send" className="h-3.5 w-3.5 text-current" />
+          </button>
+        </div>
       </div>
     </div>
   );

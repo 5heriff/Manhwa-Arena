@@ -1,17 +1,42 @@
 import { getLeagueForTrophies } from '@manhwa-arena/shared';
-import { GameIcon } from './GameIcon';
+import { LeagueEmblem } from './LeagueEmblem';
 
 interface LeagueBadgeProps {
   trophies: number;
   compact?: boolean;
+  showLabel?: boolean;
   className?: string;
 }
 
-export function LeagueBadge({ trophies, compact = false, className = '' }: LeagueBadgeProps) {
+export function LeagueBadge({
+  trophies,
+  compact = false,
+  showLabel = false,
+  className = '',
+}: LeagueBadgeProps) {
   const league = getLeagueForTrophies(trophies);
+  const tooltip = `${league.nameFa} (${trophies.toLocaleString('fa-IR')} کاپ)`;
+
+  if (!showLabel) {
+    return (
+      <span
+        title={tooltip}
+        aria-label={tooltip}
+        className={['inline-flex items-center justify-center shrink-0', className].join(' ')}
+      >
+        <LeagueEmblem
+          leagueId={league.id}
+          icon={league.icon}
+          size={compact ? 'sm' : 'md'}
+          animated
+        />
+      </span>
+    );
+  }
+
   return (
     <span
-      title={league.nameFa}
+      title={tooltip}
       className={[
         'inline-flex items-center gap-1 rounded border font-black leading-none shrink-0',
         league.badgeColorClass,
@@ -19,7 +44,12 @@ export function LeagueBadge({ trophies, compact = false, className = '' }: Leagu
         className,
       ].join(' ')}
     >
-      <GameIcon name={league.icon} className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+      <LeagueEmblem
+        leagueId={league.id}
+        icon={league.icon}
+        size={compact ? 'xs' : 'sm'}
+        animated={!compact}
+      />
       <span>{compact ? league.shortLabelFa : league.nameFa}</span>
     </span>
   );

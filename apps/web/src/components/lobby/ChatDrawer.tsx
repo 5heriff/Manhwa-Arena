@@ -51,6 +51,7 @@ import {
   ClanBadge,
   GameButton,
   GameIcon,
+  GameSelect,
   LeagueBadge,
   PlayerTitleBadge,
   SmoothImage,
@@ -674,22 +675,21 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
             <>
             {activeTab === 'global' ? (
               <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[#262F42] bg-[#0D111A]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <select
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <GameSelect
+                    ariaLabel="انتخاب اتاق چت جهانی"
                     value={currentRoomId ?? ''}
-                    onChange={(e) => void handleSwitchRoom(e.target.value)}
-                    className="bg-[#11151E] border border-[#262F42] focus:border-[#38BDF8] px-2 py-1 text-[11px] font-semibold text-[#F1EFEA] focus:outline-none"
-                  >
-                    {rooms.length === 0 ? (
-                      <option value="">در حال اتصال...</option>
-                    ) : (
-                      rooms.map((r) => (
-                        <option key={r.roomId} value={r.roomId}>
-                          {r.labelFa} ({formatFaNumber(r.onlineCount)}/{formatFaNumber(r.capacity)})
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    placeholder="در حال اتصال..."
+                    headerLabel="کانال‌های گفت‌وگو"
+                    disabled={rooms.length === 0}
+                    onChange={(val) => void handleSwitchRoom(val)}
+                    options={rooms.map((r) => ({
+                      value: r.roomId,
+                      label: r.labelFa,
+                      meta: `${formatFaNumber(r.onlineCount)}/${formatFaNumber(r.capacity)}`,
+                    }))}
+                    className="max-w-[188px]"
+                  />
                   {currentRoom?.frozen && (
                     <span className="shrink-0 inline-flex items-center gap-0.5 border border-[#E11D48]/50 bg-[#260D15] px-1.5 py-0.5 text-[9px] font-bold text-[#FFE4E6]">
                       <GameIcon name="lock" className="h-2.5 w-2.5 text-[#E11D48]" />
@@ -868,17 +868,21 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                       <div key={msg.id} className="relative">
                         <div
                           className={[
-                            'w-full text-right border px-2.5 py-1.5 transition-colors',
-                            isMine ? 'border-r-2 border-r-[#E6A83A]' : '',
+                            'w-full text-right rounded-lg px-2.5 py-2 transition-colors',
+                            isMine
+                              ? 'bg-[#1A1D2B] border-r-2 border-r-[#E6A83A]'
+                              : 'bg-[#121826]/90',
                           ].join(' ')}
-                          style={{
-                            backgroundColor: isMine
-                              ? '#161A24'
-                              : (styleDef?.bubbleBg ?? '#11151E'),
-                            borderColor: isMine
-                              ? '#38445C'
-                              : (styleDef?.bubbleBorder ?? '#262F42'),
-                          }}
+                          style={
+                            !isMine && styleDef?.bubbleBg
+                              ? {
+                                  backgroundColor: styleDef.bubbleBg,
+                                  boxShadow: styleDef.bubbleBorder
+                                    ? `inset 0 0 0 1px ${styleDef.bubbleBorder}`
+                                    : undefined,
+                                }
+                              : undefined
+                          }
                         >
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {/* کلیک مستقیم روی آواتار فرستنده -> بازکردن پروفایل */}
@@ -894,7 +898,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                               <AvatarFrame
                                 frameId={msg.sender.avatarFrameId}
                                 collectorAvatarId={msg.sender.collectorAvatarId}
-                                sizeClass="h-7 w-7"
+                                sizeClass="h-9 w-9"
                               >
                                 {msg.sender.avatarHeroId || msg.sender.fallbackHeroId ? (
                                   <SmoothImage
@@ -1166,10 +1170,10 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                     <div
                       key={msg.id}
                       className={[
-                        'border px-2.5 py-1.5',
+                        'rounded-lg px-2.5 py-2',
                         isClanMine
-                          ? 'bg-[#161A24] border-[#38445C] border-r-2 border-r-[#E6A83A]'
-                          : 'bg-[#11151E] border-[#262F42]',
+                          ? 'bg-[#1A1D2B] border-r-2 border-r-[#E6A83A]'
+                          : 'bg-[#121826]/90',
                       ].join(' ')}
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1187,7 +1191,7 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
                               <AvatarFrame
                                 frameId={resolvedFrameId}
                                 collectorAvatarId={resolvedCollectorAvatarId}
-                                sizeClass="h-7 w-7"
+                                sizeClass="h-9 w-9"
                               >
                                 {resolvedHeroId ? (
                                   <SmoothImage
@@ -1296,90 +1300,91 @@ export function ChatDrawer({ profile }: ChatDrawerProps) {
               </div>
             )}
 
-            {/* نوار اکشن‌های سریع کلن */}
-            {activeTab === 'clan' && clan && (
-              <div className="shrink-0 flex items-center gap-1.5 px-2.5 pt-2 bg-[#0E121B] border-t border-[#262F42]">
-                <ClanCardRequestButton
-                  size="xs"
-                  className="flex-1 justify-center h-[30px]"
-                  disabled={actionBusy}
-                  onClick={() => setRequestModalOpen(true)}
-                />
-                <GameButton
-                  variant="arcane"
-                  size="xs"
-                  className="flex-1 justify-center h-[30px]"
-                  disabled={actionBusy}
-                  onClick={() => void handlePostChallenge()}
-                >
-                  <GameIcon name="swords" className="h-3.5 w-3.5" />
-                  <span>چالش کلنی</span>
-                </GameButton>
-              </div>
-            )}
-
-            {/* نوار اعلان خطای خوانا داخل کشوی چت */}
-            {globalError && (activeTab === 'global' || clan) && (
-              <div className="shrink-0 mx-2.5 mt-2 flex items-center justify-between gap-2 border border-[#E11D48]/55 bg-[#260D15] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFE4E6]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <GameIcon name="ban" className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
-                  <span className="whitespace-normal break-words leading-snug">{globalError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setGlobalError(null)}
-                  className="shrink-0 p-0.5 text-[#FFE4E6] hover:bg-white/10 cursor-pointer"
-                  aria-label="بستن خطا"
-                >
-                  <GameIcon name="close" className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* نوار ارسال پیام پایین */}
+            {/* بخش یکپارچه پایین چت (اکشن کلن + خطا + کامپوزر بدون خطوط تکراری) */}
             {(activeTab === 'global' || clan) && (
-              <div className="shrink-0 flex items-center gap-1.5 p-2.5 border-t border-[#262F42] bg-[#0E121B]">
-                <button
-                  type="button"
-                  disabled={isGlobalRoomLockedForUser}
-                  onClick={() => setStickerOpen((o) => !o)}
-                  className={[
-                    'h-[32px] w-[32px] inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0',
-                    stickerOpen
-                      ? 'border-[#E6A83A] bg-[#24190A] text-[#FDE68A]'
-                      : 'border-[#262F42] bg-[#11151E] text-[#96A0B5] hover:border-[#38445C] hover:text-[#F1EFEA]',
-                  ].join(' ')}
-                  aria-label="استیکرهای مانهوایی"
-                >
-                  <GameIcon name="emote_badge" className="h-4 w-4" />
-                </button>
-                <input
-                  type="text"
-                  disabled={isGlobalRoomLockedForUser}
-                  maxLength={activeTab === 'global' ? GLOBAL_CHAT_MESSAGE_MAX_LEN : CLAN_MESSAGE_MAX_LEN}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !isGlobalRoomLockedForUser) void handleSendText();
-                  }}
-                  placeholder={
-                    isGlobalRoomLockedForUser
-                      ? 'این اتاق توسط مدیریت قفل شده است...'
-                      : activeTab === 'global'
-                        ? 'پیام در چت جهانی...'
-                        : 'پیام در چت کلن...'
-                  }
-                  className="flex-1 min-w-0 h-[32px] bg-[#11151E] border border-[#262F42] px-2.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none focus:border-[#E6A83A] disabled:opacity-55"
-                />
-                <GameButton
-                  variant="gold"
-                  size="xs"
-                  className="h-[32px] px-3 shrink-0"
-                  disabled={sending || isGlobalRoomLockedForUser || inputText.trim().length === 0}
-                  onClick={() => void handleSendText()}
-                >
-                  <GameIcon name="send" className="h-3.5 w-3.5 text-[#FFF8E7]" />
-                </GameButton>
+              <div className="shrink-0 flex flex-col gap-2 px-2.5 py-2 bg-[#0D111A]">
+                {activeTab === 'clan' && clan && (
+                  <div className="flex items-center gap-1.5">
+                    <ClanCardRequestButton
+                      size="xs"
+                      className="flex-1 justify-center h-[30px]"
+                      disabled={actionBusy}
+                      onClick={() => setRequestModalOpen(true)}
+                    />
+                    <GameButton
+                      variant="arcane"
+                      size="xs"
+                      className="flex-1 justify-center h-[30px]"
+                      disabled={actionBusy}
+                      onClick={() => void handlePostChallenge()}
+                    >
+                      <GameIcon name="swords" className="h-3.5 w-3.5" />
+                      <span>چالش کلنی</span>
+                    </GameButton>
+                  </div>
+                )}
+
+                {globalError && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-[#260D15] border border-[#E11D48]/45 px-2.5 py-1.5 text-[11px] font-semibold text-[#FFE4E6]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <GameIcon name="ban" className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                      <span className="whitespace-normal break-words leading-snug">{globalError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setGlobalError(null)}
+                      className="shrink-0 p-0.5 text-[#FFE4E6] hover:bg-white/10 cursor-pointer rounded"
+                      aria-label="بستن خطا"
+                    >
+                      <GameIcon name="close" className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* کامپوزر یکپارچه پیام */}
+                <div className="flex items-center gap-1 rounded-lg bg-[#121826] border border-[#2B354B] focus-within:border-[#E6A83A]/70 px-1.5 py-1 transition-colors">
+                  <button
+                    type="button"
+                    disabled={isGlobalRoomLockedForUser}
+                    onClick={() => setStickerOpen((o) => !o)}
+                    className={[
+                      'h-[30px] w-[30px] rounded-md inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0',
+                      stickerOpen
+                        ? 'bg-[#2A1D0B] text-[#FDE68A]'
+                        : 'bg-transparent text-[#96A0B5] hover:bg-[#1A2235] hover:text-[#F1EFEA]',
+                    ].join(' ')}
+                    aria-label="استیکرهای مانهوایی"
+                  >
+                    <GameIcon name="emote_badge" className="h-4 w-4" />
+                  </button>
+                  <input
+                    type="text"
+                    disabled={isGlobalRoomLockedForUser}
+                    maxLength={activeTab === 'global' ? GLOBAL_CHAT_MESSAGE_MAX_LEN : CLAN_MESSAGE_MAX_LEN}
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !isGlobalRoomLockedForUser) void handleSendText();
+                    }}
+                    placeholder={
+                      isGlobalRoomLockedForUser
+                        ? 'این اتاق توسط مدیریت قفل شده است...'
+                        : activeTab === 'global'
+                          ? 'پیام در چت جهانی...'
+                          : 'پیام در چت کلن...'
+                    }
+                    className="flex-1 min-w-0 h-[30px] bg-transparent border-0 px-1.5 text-xs text-[#F1EFEA] placeholder:text-[#647087] focus:outline-none disabled:opacity-55"
+                  />
+                  <button
+                    type="button"
+                    disabled={sending || isGlobalRoomLockedForUser || inputText.trim().length === 0}
+                    onClick={() => void handleSendText()}
+                    aria-label="ارسال پیام"
+                    className="h-[30px] w-[34px] rounded-md inline-flex items-center justify-center bg-[#A96818] hover:bg-[#C27A1E] text-[#FFF8E7] transition-colors cursor-pointer disabled:bg-[#1E2636] disabled:text-[#647087] disabled:cursor-not-allowed shrink-0"
+                  >
+                    <GameIcon name="send" className="h-3.5 w-3.5 text-current" />
+                  </button>
+                </div>
               </div>
             )}
             </>

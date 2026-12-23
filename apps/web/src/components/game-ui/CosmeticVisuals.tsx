@@ -18,6 +18,41 @@ import { ArenaWeatherCanvas } from '../arena/ArenaWeatherCanvas';
 import { useSettingsStore } from '../../store/settingsStore';
 import { GameIcon } from './GameIcon';
 
+const TITLE_RARITY_META: Record<
+  string,
+  {
+    icon: string;
+    borderAlpha: string;
+    innerBg: (bg: string, color: string) => string;
+    hasSheen: boolean;
+  }
+> = {
+  common: {
+    icon: 'shield',
+    borderAlpha: '66',
+    innerBg: () => 'linear-gradient(135deg, rgba(24, 31, 46, 0.96) 0%, rgba(12, 16, 26, 0.96) 100%)',
+    hasSheen: false,
+  },
+  rare: {
+    icon: 'crystal',
+    borderAlpha: '88',
+    innerBg: (bg, c) => `linear-gradient(135deg, rgba(10, 15, 26, 0.96) 0%, ${bg} 55%, ${c}28 100%)`,
+    hasSheen: false,
+  },
+  epic: {
+    icon: 'sparkle',
+    borderAlpha: '99',
+    innerBg: (bg, c) => `linear-gradient(135deg, rgba(12, 10, 20, 0.96) 0%, ${bg} 52%, ${c}30 100%)`,
+    hasSheen: true,
+  },
+  legendary: {
+    icon: 'crown',
+    borderAlpha: 'AA',
+    innerBg: (bg, c) => `linear-gradient(135deg, rgba(18, 11, 24, 0.96) 0%, ${bg} 48%, ${c}36 100%)`,
+    hasSheen: true,
+  },
+};
+
 export function PlayerTitleBadge({
   titleId,
   compact = false,
@@ -30,21 +65,48 @@ export function PlayerTitleBadge({
   const def = TITLE_BY_ID.get(titleId || DEFAULT_TITLE_ID) ?? TITLE_BY_ID.get(DEFAULT_TITLE_ID);
   if (!def) return null;
 
+  const meta = TITLE_RARITY_META[def.rarity] ?? TITLE_RARITY_META.common!;
+
   return (
     <span
+      title={def.descriptionFa}
       className={[
-        'inline-flex items-center rounded border font-black tracking-tight select-none',
-        compact ? 'px-1.5 py-0.5 text-[9px] leading-none' : 'px-2 py-0.5 text-[10px] leading-tight',
+        'relative inline-flex items-center rounded-md border font-bold tracking-tight overflow-hidden select-none shrink-0',
+        meta.hasSheen ? 'title-sheen' : '',
+        compact
+          ? 'gap-1.5 h-[22px] px-2 text-[9.5px] leading-none'
+          : 'gap-1.5 h-[26px] px-2.5 text-[11px] leading-none',
         className,
       ].join(' ')}
       style={{
         color: def.textColor,
-        backgroundColor: def.badgeBg,
-        borderColor: `${def.textColor}55`,
-        boxShadow: def.glowColor !== 'none' ? `0 0 10px ${def.glowColor}` : undefined,
+        background: meta.innerBg(def.badgeBg, def.textColor),
+        borderColor: `${def.textColor}${meta.borderAlpha}`,
+        boxShadow:
+          'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.38)',
       }}
     >
-      {def.nameFa}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none relative z-10 inline-flex items-center justify-center rounded-sm shrink-0"
+        style={{
+          color: def.textColor,
+          background: `${def.textColor}1F`,
+          width: compact ? '14px' : '16px',
+          height: compact ? '14px' : '16px',
+        }}
+      >
+        <GameIcon
+          name={meta.icon}
+          className={compact ? 'h-2.5 w-2.5 text-current' : 'h-3 w-3 text-current'}
+        />
+      </span>
+      <span
+        className="relative z-10 whitespace-nowrap"
+        style={{ textShadow: '0 1px 1px rgba(0,0,0,0.85)' }}
+      >
+        {def.nameFa}
+      </span>
     </span>
   );
 }
@@ -182,6 +244,9 @@ export function getProfileSkinClass(skinId?: string | null): string {
   return def?.cssClass ?? 'profile-skin-default';
 }
 
+const MEDALLION_CLIP =
+  'polygon(50% 0%, 92% 24%, 92% 76%, 50% 100%, 8% 76%, 8% 24%)';
+
 export function ProfileBadgeChip({
   badgeId,
   compact = false,
@@ -194,20 +259,61 @@ export function ProfileBadgeChip({
 
   return (
     <span
-      title={def.nameFa}
+      title={`${def.nameFa} — ${def.descriptionFa}`}
       className={[
-        'inline-flex items-center gap-1 rounded-md border font-bold select-none',
-        compact ? 'px-1.5 py-0.5 text-[9px] leading-none' : 'px-2 py-0.5 text-[10px] leading-tight',
+        'inline-flex items-center p-[1px] select-none shrink-0',
+        compact ? 'rounded-md' : 'rounded-lg',
       ].join(' ')}
       style={{
-        color: def.accentColor,
-        borderColor: `${def.primaryColor}88`,
-        backgroundColor: 'rgba(9,11,20,0.82)',
-        boxShadow: `0 0 10px ${def.glowColor}`,
+        background: `linear-gradient(135deg, ${def.accentColor}CC 0%, ${def.primaryColor}AA 52%, rgba(20, 26, 40, 0.95) 100%)`,
+        boxShadow: `0 2px 8px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.22)`,
       }}
     >
-      <GameIcon name={def.icon} className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
-      <span>{def.nameFa}</span>
+      <span
+        className={[
+          'relative inline-flex items-center overflow-hidden font-bold',
+          compact
+            ? 'gap-1.5 rounded-[5px] pl-2 pr-1 py-[3px] text-[9.5px] leading-none'
+            : 'gap-2 rounded-[7px] pl-3 pr-1.5 py-1 text-[11px] leading-tight',
+        ].join(' ')}
+        style={{
+          color: def.accentColor,
+          background: `linear-gradient(90deg, rgba(10, 14, 24, 0.96) 0%, rgba(16, 21, 34, 0.96) 58%, ${def.primaryColor}2E 100%)`,
+          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.55)`,
+        }}
+      >
+        {/* مدالیون شش‌ضلعی میناکاری‌شده با قاب دوپله متالیک و هاله رنگی پشت آیکون */}
+        <span
+          aria-hidden="true"
+          className={[
+            'relative inline-flex items-center justify-center shrink-0 p-[1px]',
+            compact ? 'h-5 w-5' : 'h-7 w-7',
+          ].join(' ')}
+          style={{
+            clipPath: MEDALLION_CLIP,
+            background: `linear-gradient(180deg, ${def.accentColor} 0%, ${def.primaryColor} 60%, #1E293B 100%)`,
+          }}
+        >
+          <span
+            className="relative h-full w-full flex items-center justify-center"
+            style={{
+              clipPath: MEDALLION_CLIP,
+              background: `radial-gradient(circle at 50% 38%, ${def.primaryColor}55 0%, #090C14 82%)`,
+            }}
+          >
+            <GameIcon
+              name={def.icon}
+              className={compact ? 'relative z-10 h-3 w-3' : 'relative z-10 h-4 w-4'}
+            />
+          </span>
+        </span>
+        <span
+          className="relative z-10 whitespace-nowrap tracking-tight"
+          style={{ textShadow: '0 1px 0 rgba(0,0,0,0.85)' }}
+        >
+          {def.nameFa}
+        </span>
+      </span>
     </span>
   );
 }

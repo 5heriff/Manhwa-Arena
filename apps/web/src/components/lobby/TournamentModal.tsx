@@ -3,7 +3,6 @@ import {
   TOURNAMENT_MAX_LOSSES,
   TOURNAMENT_MAX_WINS,
   TOURNAMENT_REENTRY_CRYSTAL_COST,
-  TOURNAMENT_STANDARD_LEVEL,
   type RarityId,
 } from '@manhwa-arena/shared';
 import { emitTournamentJoinQueue, emitTournamentLeaveQueue } from '../../hooks/useSocket';
@@ -20,6 +19,7 @@ import {
   GameButton,
   GameIcon,
   LeagueBadge,
+  RankNumberBadge,
   SmoothImage,
 } from '../game-ui';
 
@@ -35,35 +35,6 @@ const RARITY_LABELS_FA: Record<RarityId, string> = {
   epic: 'حماسی',
   legendary: 'افسانه‌ای',
 };
-
-function renderTournamentRankBadge(rank: number) {
-  if (rank === 1) {
-    return (
-      <span className="h-7 w-7 bg-[#E6A83A] border border-[#FDE68A] text-[#1A1002] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
-        {formatFaNumber(rank)}
-      </span>
-    );
-  }
-  if (rank === 2) {
-    return (
-      <span className="h-7 w-7 bg-[#CBD5E1] border border-[#F1F5F9] text-[#0F172A] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
-        {formatFaNumber(rank)}
-      </span>
-    );
-  }
-  if (rank === 3) {
-    return (
-      <span className="h-7 w-7 bg-[#B45309] border border-[#FDBA74] text-[#FFF7ED] text-xs font-extrabold game-num flex items-center justify-center shrink-0">
-        {formatFaNumber(rank)}
-      </span>
-    );
-  }
-  return (
-    <span className="h-7 w-7 bg-[#0D111A] border border-[#262F42] text-[#96A0B5] text-[11px] font-bold game-num flex items-center justify-center shrink-0">
-      #{formatFaNumber(rank)}
-    </span>
-  );
-}
 
 export function TournamentModal({ onClose }: TournamentModalProps) {
   const [tab, setTab] = useState<TournamentTab>('challenge');
@@ -108,7 +79,6 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
   const maxWins = tournament?.maxWins ?? TOURNAMENT_MAX_WINS;
   const maxLosses = tournament?.maxLosses ?? TOURNAMENT_MAX_LOSSES;
   const reentryCost = tournament?.reentryCrystalCost ?? TOURNAMENT_REENTRY_CRYSTAL_COST;
-  const standardLevel = tournament?.standardLevel ?? TOURNAMENT_STANDARD_LEVEL;
   const currentWins = entry?.currentWins ?? 0;
   const currentLosses = entry?.currentLosses ?? 0;
   const bestWins = entry?.bestWins ?? 0;
@@ -169,11 +139,6 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
       ghostTitle="تورنمنت"
       icon={<GameIcon name="trophy" className="h-5 w-5 text-[#E6A83A]" />}
       mood="tournament"
-      subtitle={
-        <span className="px-2 py-0.5 bg-[#0F1D2E] border border-[#38BDF8]/50 text-[10px] font-bold text-[#38BDF8]">
-          قانون عادلانه: تمام قهرمانان سطح {formatFaNumber(standardLevel)}
-        </span>
-      }
       headerLeft={headerLeft}
       onClose={onClose}
       contentClassName="p-4 gap-3"
@@ -503,7 +468,8 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
           </div>
         </div>
       ) : (
-        <div key="leaderboard" className="ui-tab-fade flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 pl-1">
+        <div key="leaderboard" className="ui-tab-fade flex-1 min-h-0 flex flex-col overflow-hidden -mx-4 -mb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-contain space-y-1.5 px-4 pb-3">
           {!leaderboard || leaderboard.entries.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-[#96A0B5]">
               <GameIcon name="trophy" className="h-9 w-9 text-[#647087]" />
@@ -523,7 +489,7 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
                   ].join(' ')}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    {renderTournamentRankBadge(row.rank)}
+                    <RankNumberBadge rank={row.rank} />
 
                     <button
                       type="button"
@@ -588,6 +554,65 @@ export function TournamentModal({ onClose }: TournamentModalProps) {
                 </div>
               );
             })
+          )}
+          </div>
+
+          {/* داک ثابت و مجزای جایگاه فعلی بازیکن در تورنمنت */}
+          {leaderboard?.myEntry && (
+            <div
+              className="system-corners relative z-20 shrink-0 border-t-2 border-[#38BDF8]/60 px-5 py-3 shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(10, 22, 38, 0.98) 0%, rgba(14, 28, 46, 0.98) 52%, rgba(9, 14, 24, 0.98) 100%)',
+                ['--corner-color' as string]: 'rgba(56, 189, 248, 0.6)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <RankNumberBadge rank={leaderboard.myEntry.rank} />
+                  <AvatarFrame
+                    frameId={leaderboard.myEntry.avatarFrameId}
+                    collectorAvatarId={leaderboard.myEntry.collectorAvatarId}
+                    sizeClass="h-9 w-9"
+                  >
+                    {leaderboard.myEntry.avatarHeroId || leaderboard.myEntry.fallbackHeroId ? (
+                      <SmoothImage
+                        src={getCharacterPortraitUrl(
+                          (leaderboard.myEntry.avatarHeroId || leaderboard.myEntry.fallbackHeroId)!,
+                        )}
+                        alt={leaderboard.myEntry.username}
+                        className="h-full w-full object-cover object-top"
+                        fallback={
+                          <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                            <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                        <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                      </div>
+                    )}
+                  </AvatarFrame>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold text-[#38BDF8] tracking-wide">
+                      جایگاه فعلی شما در تورنمنت
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0 mt-0.5">
+                      <span className="font-display text-sm text-[#F1EFEA] truncate leading-tight">
+                        {leaderboard.myEntry.username}
+                      </span>
+                      <LeagueBadge trophies={leaderboard.myEntry.trophies} compact />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#090B10]/85 border border-[#E6A83A]/55 text-[#FDE68A] text-xs font-bold game-num shrink-0">
+                  <GameIcon name="trophy" className="h-4 w-4 text-[#E6A83A]" />
+                  <span>{formatFaNumber(leaderboard.myEntry.bestWins)} برد</span>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       )}

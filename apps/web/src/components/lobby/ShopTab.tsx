@@ -457,21 +457,29 @@ export function ShopTab({ profile }: ShopTabProps) {
 
         {section === 'cosmetics' && cosmetics && (
           <div className="space-y-4 cosmetics-static-grid">
-            {/* فیلتر دسته‌بندی کازمتیک‌ها */}
-            <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-white/10">
-              {COSMETIC_FILTERS.map((f) => (
-                <GameButton
-                  key={f.key}
-                  variant={cosmeticFilter === f.key ? 'gold' : 'stone'}
-                  size="xs"
-                  onClick={() => {
-                    soundManager.playSfx('ui_click');
-                    setCosmeticFilter(f.key);
-                  }}
-                >
-                  {f.labelFa}
-                </GameButton>
-              ))}
+            {/* نوار فیلتر یکپارچه و سبک دسته‌بندی کازمتیک‌ها */}
+            <div className="bg-[#0B0F18]/90 border border-[#262F42] p-1 flex items-center gap-1 overflow-x-auto game-scroll">
+              {COSMETIC_FILTERS.map((f) => {
+                const active = cosmeticFilter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => {
+                      soundManager.playSfx('ui_click');
+                      setCosmeticFilter(f.key);
+                    }}
+                    className={[
+                      'h-[28px] px-2.5 inline-flex items-center justify-center whitespace-nowrap shrink-0 text-[10.5px] font-bold leading-none transition-colors cursor-pointer',
+                      active
+                        ? 'bg-[#2A1D0B] text-[#FDE68A] border border-[#E6A83A]/70 border-b-2 border-b-[#E6A83A]'
+                        : 'border border-transparent text-[#96A0B5] hover:text-[#F1EFEA] hover:bg-[#161D2B]',
+                    ].join(' ')}
+                  >
+                    <span className="pt-[1px]">{f.labelFa}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div key={cosmeticFilter} className="ui-tab-fade space-y-4">

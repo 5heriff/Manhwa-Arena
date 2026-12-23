@@ -118,18 +118,19 @@ export function GameButton({
       >
         <span
           className={[
-            'relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-none border-b-2',
+            'relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden font-bold leading-none',
             sz.pad,
             sz.text,
-            disabled ? (isReadableDisabled ? 'text-[#96A0B5] border-[#090B10]' : 'text-[#647087] border-[#090B10]') : pal.text,
+            disabled ? (isReadableDisabled ? 'text-[#96A0B5]' : 'text-[#647087]') : pal.text,
           ].join(' ')}
           style={{
             clipPath: clipInner,
             background: disabled
               ? 'linear-gradient(180deg, #181E2B 0%, #11151E 100%)'
               : pal.face,
-            borderBottomColor: disabled ? '#0B0E14' : pal.bottomLip,
-            boxShadow: disabled ? 'none' : `inset 0 1px 0 ${pal.topHighlight}`,
+            boxShadow: disabled
+              ? 'inset 0 -2px 0 #0B0E14'
+              : `inset 0 -2px 0 ${pal.bottomLip}, inset 0 1px 0 ${pal.topHighlight}`,
           }}
         >
           {/* انعکاس بسیار ظریف در بالای سطح دکمه */}
@@ -143,7 +144,7 @@ export function GameButton({
 
           <span
             className={[
-              'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold leading-none',
+              'relative z-10 inline-flex items-center justify-center gap-1.5 font-bold leading-none pt-[1px]',
               variant === 'gold' || variant === 'stone' ? '' : 'game-btn-colored-content',
             ].join(' ')}
             style={

@@ -11,7 +11,7 @@ import {
   type RarityId,
   type UserProfileDTO,
 } from '@manhwa-arena/shared';
-import { FACTION_VISUALS, RARITY_VISUALS, ROLE_LABELS_FA } from '../arena/constants';
+import { FACTION_VISUALS, ROLE_LABELS_FA } from '../arena/constants';
 import { GameButton, GameIcon, SmoothImage } from '../game-ui';
 import { useGameStore } from '../../store/gameStore';
 import { getCharacterPortraitUrl, getSkillIconUrl } from '../../utils/assets';
@@ -34,6 +34,13 @@ const RARITY_CARD_BORDER: Record<RarityId, string> = {
   rare: 'border-[#38BDF8]/55',
   epic: 'border-[#A855F7]/60',
   legendary: 'border-[#E6A83A]/75',
+};
+
+const RARITY_BADGE_STYLE: Record<RarityId, string> = {
+  common: 'bg-[#1E293B]/95 border-[#64748B]/80 text-[#E2E8F0]',
+  rare: 'bg-[#0C2D4D]/95 border-[#38BDF8]/80 text-[#BAE6FD]',
+  epic: 'bg-[#3B1764]/95 border-[#C084FC]/85 text-[#F3E8FF]',
+  legendary: 'bg-[#5C3409]/95 border-[#FBBF24]/90 text-[#FEF3C7]',
 };
 
 export function HeroesTab({ profile }: HeroesTabProps) {
@@ -218,7 +225,7 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                 onClick={() => toggleSelect(char.id)}
                 className={[
                   'relative p-2 flex flex-col justify-between bg-[#11151E] border transition-colors card-cv overflow-hidden',
-                  owned ? 'cursor-pointer hover:bg-[#161B27]' : 'opacity-50 grayscale-[70%] cursor-default',
+                  owned ? 'cursor-pointer hover:bg-[#161B27]' : 'opacity-80 cursor-default',
                   isPicked ? 'border-[#E6A83A]' : RARITY_CARD_BORDER[char.rarity],
                 ].join(' ')}
               >
@@ -236,14 +243,22 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                     <SmoothImage
                       src={getCharacterPortraitUrl(char.id)}
                       alt={char.nameFa}
-                      className="w-full h-full object-cover object-center pointer-events-none"
+                      className={[
+                        'w-full h-full object-cover object-center pointer-events-none',
+                        owned ? '' : 'grayscale opacity-70',
+                      ].join(' ')}
                       fallback={<GameIcon name={factionVis.icon} className="h-8 w-8 text-[#647087]" />}
                       overlay={
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-[#090B10]/95 via-[#090B10]/45 to-transparent" />
                       }
                     />
 
-                    <span className="absolute top-1 right-1 text-[8px] font-bold px-1.5 py-[1px] bg-[#090B10]/85 border border-[#38445C] text-[#F1EFEA]">
+                    <span
+                      className={[
+                        'absolute top-1 right-1 z-10 text-[8px] font-bold px-1.5 py-[1px] border leading-tight',
+                        RARITY_BADGE_STYLE[char.rarity],
+                      ].join(' ')}
+                    >
                       {rarityDef.nameFa}
                     </span>
 
@@ -340,8 +355,14 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                 )}
 
                 {isPicked && (
-                  <span className="absolute top-1 left-1/2 -translate-x-1/2 px-1.5 h-[16px] bg-[#E6A83A] text-[#1A1002] text-[8.5px] font-bold game-num flex items-center justify-center border border-[#090B10] z-30">
-                    در تیم ({formatFaNumber(selectedIds.indexOf(char.id) + 1)})
+                  <span
+                    className="absolute top-0 left-1/2 -translate-x-1/2 h-[20px] px-2 rounded-b-sm bg-gradient-to-b from-[#A96818] to-[#7C470B] border border-t-0 border-[#FDE68A]/75 text-[#FFF8E7] text-[10px] font-bold leading-none whitespace-nowrap flex items-center justify-center gap-0.5 z-30"
+                    style={{ textShadow: '0 1px 1px rgba(7,8,13,0.85)' }}
+                  >
+                    <span>در تیم</span>
+                    <span className="tabular-nums">
+                      ({formatFaNumber(selectedIds.indexOf(char.id) + 1)})
+                    </span>
                   </span>
                 )}
               </div>
@@ -393,7 +414,12 @@ export function HeroesTab({ profile }: HeroesTabProps) {
                       <span className="px-1.5 py-0.5 border border-[#38445C] bg-[#181E2B] text-[#F1EFEA]">
                         {factionDef?.nameFa}
                       </span>
-                      <span className={`px-1.5 py-0.5 ${RARITY_VISUALS[detailChar.rarity].badge}`}>
+                      <span
+                        className={[
+                          'px-1.5 py-0.5 border leading-tight',
+                          RARITY_BADGE_STYLE[detailChar.rarity],
+                        ].join(' ')}
+                      >
                         {rarityDef.nameFa}
                       </span>
                       <span className="px-1.5 py-0.5 bg-[#090B10] border border-[#E6A83A]/45 text-[#FDE68A] game-num">

@@ -27,7 +27,7 @@ import {
   ClanBadge,
   GameButton,
   GameIcon,
-  LeagueBadge,
+  LeagueEmblem,
   PlayerTitleBadge,
   ProfileBadgeChip,
   ShowcaseAuraBackground,
@@ -268,7 +268,6 @@ export function PlayerProfileModal() {
       ? profile.peakTrophies
       : safeTrophies;
   const safeLeague = profile?.league ?? getLeagueForTrophies(safeTrophies);
-  const safeLeagueName = safeLeague?.nameFa ?? 'رنک نامشخص';
   const safeClanRoleLabel = profile?.clanRole ? (CLAN_ROLE_LABELS_FA[profile.clanRole] ?? '') : '';
 
   const showcaseHeroDef = profile?.showcaseHeroId
@@ -407,77 +406,76 @@ export function PlayerProfileModal() {
         {/* محتوای اصلی پروفایل */}
         {profile && !editMode && (
           <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-            {/* هدر هویتی با بنر و لقب انتخابی */}
+            {/* هدر هویتی AAA (راست: آواتار و ۳ ردیف شفاف هویتی | چپ: پایگاه نشان بزرگ لیگ و کاپ زنده) */}
             <div
-              className="relative shrink-0 overflow-hidden flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5"
+              className="system-corners relative shrink-0 overflow-hidden flex items-center justify-between gap-4 rounded-xl border px-4 py-2.5"
               style={{
-                borderColor: 'var(--skin-card-border, rgba(217,175,92,0.35))',
-                boxShadow: 'inset 0 0 18px var(--skin-glow, transparent)',
+                borderColor: 'var(--skin-card-border, rgba(56,68,92,0.85))',
+                boxShadow: 'inset 0 0 22px var(--skin-glow, rgba(0,0,0,0.28))',
+                ['--corner-color' as string]: 'rgba(230, 168, 58, 0.45)',
               }}
             >
               <BannerBackground bannerId={profile.bannerId} />
-              <div className="relative z-10 flex items-center gap-3 min-w-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-[1]"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(9,11,16,0.88) 0%, rgba(9,11,16,0.52) 48%, rgba(9,11,16,0.82) 100%)',
+                }}
+              />
+
+              {/* سمت راست: آواتار بزرگ + ۳ ردیف منظم هویت */}
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0 flex-1">
                 <div className="relative shrink-0">
-                  <AvatarFrame
-                    frameId={profile.avatarFrameId}
-                    collectorAvatarId={profile.collectorAvatarId}
-                    sizeClass="h-12 w-12"
-                  >
-                    {profile.avatarHeroId ? (
-                      <SmoothImage
-                        src={getCharacterPortraitUrl(profile.avatarHeroId)}
-                        alt={profile.username}
-                        className="h-full w-full object-cover object-top"
-                        fallback={
-                          <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-                            <GameIcon name="crown" className="h-6 w-6" />
-                          </div>
-                        }
-                      />
-                    ) : (
-                      <div className="h-full w-full bg-[radial-gradient(circle_at_35%_30%,_#4c1d95,_#160b2c)] flex items-center justify-center">
-                        <GameIcon name="crown" className="h-6 w-6" />
-                      </div>
-                    )}
-                  </AvatarFrame>
+                  <div className="relative z-10">
+                    <AvatarFrame
+                      frameId={profile.avatarFrameId}
+                      collectorAvatarId={profile.collectorAvatarId}
+                      sizeClass="h-16 w-16"
+                    >
+                      {profile.avatarHeroId ? (
+                        <SmoothImage
+                          src={getCharacterPortraitUrl(profile.avatarHeroId)}
+                          alt={profile.username}
+                          className="h-full w-full object-cover object-top"
+                          fallback={
+                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                              <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                          <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                        </div>
+                      )}
+                    </AvatarFrame>
+                  </div>
                   {presence && (
                     <span
-                      className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#090910] ${presence.dot}`}
+                      className={`absolute -bottom-0.5 -right-0.5 z-40 h-3.5 w-3.5 rounded-full ring-2 ring-[#090B10] ${presence.dot}`}
                       title={presence.text}
                     />
                   )}
                 </div>
 
-                <div className="min-w-0 flex flex-col gap-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-base font-black text-amber-50 game-title-stroke truncate max-w-[200px]">
+                <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                  {/* ردیف ۱: نام بازیکن + تگ کد بازیکن + نشان و نام کلن هم‌ارتفاع (h-[24px]) */}
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="font-display text-xl text-[#F1EFEA] truncate max-w-[230px] leading-none pt-0.5">
                       {profile.username}
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyTag()}
                       dir="ltr"
-                      className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-1.5 py-0.5 text-[10px] latin-code font-bold text-amber-200 transition cursor-pointer"
-                      title="کپی تگ بازیکن"
+                      className="inline-flex items-center gap-1 h-[24px] bg-[#0B0F18]/85 border border-[#38445C] hover:border-[#E6A83A] text-[#CBD5E1] hover:text-[#FDE68A] text-[10px] latin-code font-semibold px-2 rounded transition-colors cursor-pointer shrink-0"
+                      title="کپی کد بازیکن"
                     >
                       <span>#{profile.playerTag}</span>
-                      <GameIcon name={copiedTag ? 'check' : 'card'} className="h-3 w-3" />
+                      <GameIcon name={copiedTag ? 'check' : 'card'} className="h-2.5 w-2.5 text-[#96A0B5]" />
                     </button>
-                    {presence && (
-                      <span className={`text-[10px] font-bold ${presence.textClass}`}>
-                        • {presence.text}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <PlayerTitleBadge titleId={profile.titleId} compact />
-                    {safeEquippedBadges.slice(0, 3).map((badgeId) => (
-                      <ProfileBadgeChip key={badgeId} badgeId={badgeId} compact />
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap text-[11px]">
                     {profile.clanName && profile.clanTag && profile.clanId ? (
                       <button
                         type="button"
@@ -487,117 +485,70 @@ export function PlayerProfileModal() {
                           closePlayerProfile();
                           openClanProfile(clanId);
                         }}
-                        className="inline-flex items-center gap-1 rounded bg-violet-950/70 hover:bg-violet-900/80 border border-violet-400/30 hover:border-violet-300/60 px-1.5 py-0.5 text-violet-100 cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 h-[24px] bg-[#0D111A]/90 hover:bg-[#181E2B] border border-[#38445C] hover:border-[#E6A83A]/70 px-2 rounded text-[10.5px] text-[#F1EFEA] cursor-pointer transition-colors shrink-0"
                         title="مشاهده پروفایل کلن"
                       >
                         <ClanBadge badgeId={profile.clanBadgeId ?? 'badge_shadow'} sizeClass="h-4 w-4" />
-                        <span className="font-bold">{profile.clanName}</span>
-                        <span className="text-[9px] text-amber-300 latin-code">
+                        <span className="font-bold leading-none">{profile.clanName}</span>
+                        <span className="text-[9.5px] text-[#96A0B5] latin-code leading-none">
                           [{profile.clanTag}]
                         </span>
                         {safeClanRoleLabel && (
-                          <span className="text-[9px] text-violet-300/90">
+                          <span className="text-[9px] text-[#E6A83A] font-semibold leading-none">
                             • {safeClanRoleLabel}
                           </span>
                         )}
                       </button>
                     ) : (
-                      <span className="text-[10px] text-slate-400 font-bold">بدون کلن</span>
+                      <span className="inline-flex items-center h-[24px] text-[10px] text-[#647087] font-semibold">
+                        بدون کلن
+                      </span>
                     )}
-                    <span className="text-[10px] text-slate-400">
-                      عضویت: {formatJoinDate(profile.createdAt)}
-                    </span>
                   </div>
 
+                  {/* ردیف ۲: لقب کلکسیونی + پین‌های افتخار */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <PlayerTitleBadge titleId={profile.titleId} compact />
+                    {safeEquippedBadges.length > 0 && (
+                      <>
+                        <span aria-hidden="true" className="h-3.5 w-px bg-[#38445C]/75 shrink-0" />
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {safeEquippedBadges.slice(0, 3).map((badgeId) => (
+                            <ProfileBadgeChip key={badgeId} badgeId={badgeId} compact />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* ردیف ۳: بیوگرافی کوتاه */}
                   {profile.bio && (
-                    <p className="text-[11px] text-amber-100/80 truncate max-w-[440px]">
+                    <p className="text-[11px] text-[#CBD5E1] truncate max-w-[460px] leading-snug">
                       {profile.bio}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* دکمه‌های اکشن هدر */}
-              <div className="flex items-center gap-2 shrink-0">
-                {profile.isSelf ? (
-                  <GameButton variant="gold" size="sm" onClick={openEditMode}>
-                    <GameIcon name="sparkle" className="h-3.5 w-3.5" />
-                    <span>ویرایش پروفایل</span>
-                  </GameButton>
-                ) : (
-                  <>
-                    {profile.friendshipStatus === 'none' && (
-                      <GameButton
-                        variant="emerald"
-                        size="sm"
-                        disabled={isFriendBusy}
-                        onClick={() => void sendFriendRequestToCurrent()}
-                      >
-                        <GameIcon name="plus" className="h-3.5 w-3.5" />
-                        <span>افزودن به دوستان</span>
-                      </GameButton>
-                    )}
-                    {profile.friendshipStatus === 'outgoing_pending' && (
-                      <GameButton variant="stone" size="sm" disabled>
-                        <GameIcon name="hourglass" className="h-3.5 w-3.5" />
-                        <span>درخواست ارسال شد</span>
-                      </GameButton>
-                    )}
-                    {profile.friendshipStatus === 'incoming_pending' && (
-                      <GameButton
-                        variant="emerald"
-                        size="sm"
-                        disabled={isFriendBusy}
-                        onClick={() => void acceptFriendRequestFromCurrent()}
-                      >
-                        <GameIcon name="check" className="h-3.5 w-3.5" />
-                        <span>پذیرش دوستی</span>
-                      </GameButton>
-                    )}
-                    {profile.friendshipStatus === 'friends' && (
-                      <>
-                        <GameButton
-                          variant="arcane"
-                          size="sm"
-                          onClick={() => {
-                            soundManager.playSfx('ui_click');
-                            useDmStore.getState().setActiveFriendId(profile.userId);
-                            useChatDrawerStore.getState().openToTab('friends');
-                            useProfileInspectStore.getState().closePlayerProfile();
-                          }}
-                        >
-                          <GameIcon name="chat" className="h-3.5 w-3.5" />
-                          <span>پیام</span>
-                        </GameButton>
-                        <GameButton
-                          variant="crimson"
-                          size="sm"
-                          onClick={handleFriendlyChallenge}
-                        >
-                          <GameIcon name="swords" className="h-3.5 w-3.5" />
-                          <span>نبرد دوستانه</span>
-                        </GameButton>
-                      </>
-                    )}
-
-                    {profile.canInviteToClan && (
-                      <GameButton
-                        variant={profile.hasPendingClanInvite ? 'stone' : 'arcane'}
-                        size="sm"
-                        disabled={isInvitingClan || Boolean(profile.hasPendingClanInvite)}
-                        onClick={() => void sendClanInviteToCurrent()}
-                      >
-                        <GameIcon
-                          name={profile.hasPendingClanInvite ? 'check' : 'users'}
-                          className="h-3.5 w-3.5"
-                        />
-                        <span>
-                          {profile.hasPendingClanInvite ? 'دعوت شده به کلن' : 'دعوت به کلن'}
-                        </span>
-                      </GameButton>
-                    )}
-                  </>
-                )}
+              {/* سمت چپ بنر: نشان آزاد لیگ با هاله نوری + کاپ زنده + تاریخ عضویت آرام در پایین-چپ */}
+              <div
+                className="relative z-10 shrink-0 flex flex-col items-center justify-center min-w-[96px] pl-1"
+                title={safeLeague.nameFa}
+              >
+                <LeagueEmblem
+                  leagueId={safeLeague.id}
+                  icon={safeLeague.icon}
+                  size="lg"
+                />
+                <div className="mt-1 flex items-center gap-1">
+                  <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                  <span className="text-sm game-num-lg text-[#FDE68A] leading-none">
+                    {safeFaNum(safeTrophies)}
+                  </span>
+                </div>
+                <span className="mt-1 text-[9.5px] text-[#96A0B5]/85 font-medium whitespace-nowrap leading-none">
+                  عضویت: {formatJoinDate(profile.createdAt)}
+                </span>
               </div>
             </div>
 
@@ -688,53 +639,115 @@ export function PlayerProfileModal() {
                 </div>
               </div>
 
-              {/* ستون چپ: لیگ، آمار حرفه‌ای و تیم فعال نبرد */}
-              <div className="col-span-8 min-h-0 flex flex-col justify-between gap-1.5 overflow-hidden pr-0.5">
-                {/* کارت لیگ و کاپ */}
+              {/* ستون چپ: نوار رکورد کاپ و اکشن‌ها، آمار حرفه‌ای و تیم فعال نبرد */}
+              <div className="col-span-8 min-h-0 flex flex-col gap-2 overflow-hidden pr-0.5">
+                {/* نوار متوازن رکورد تاریخی کاپ + دکمه‌های اکشن (بدون تکرار متن رنک) */}
                 <div
-                  className="shrink-0 rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-3"
+                  className="shrink-0 rounded-lg border px-3 py-2 flex items-center justify-between gap-3 flex-wrap"
                   style={{
-                    background: `linear-gradient(135deg, var(--skin-card-bg, rgba(18,16,32,0.92)), rgba(8,8,14,0.88))`,
-                    borderColor: 'var(--skin-card-border, rgba(251,191,36,0.35))',
-                    boxShadow: 'inset 0 0 18px var(--skin-glow, transparent)',
+                    background: `linear-gradient(135deg, var(--skin-card-bg, rgba(17,21,30,0.94)), rgba(9,11,16,0.9))`,
+                    borderColor: 'var(--skin-card-border, rgba(56,68,92,0.75))',
+                    boxShadow: 'inset 0 0 14px var(--skin-glow, transparent)',
                   }}
                 >
                   <div className="flex items-center gap-2.5">
-                    <LeagueBadge trophies={safeTrophies} />
-                    <div>
-                      <div
-                        className="text-[10px] font-bold opacity-85"
-                        style={{ color: 'var(--skin-accent, #fde68a)' }}
-                      >
-                        لیگ و کاپ فعلی
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <GameIcon name="trophy" className="h-5 w-5" />
-                        <span className="text-lg game-num text-amber-300 leading-none">
-                          {safeFaNum(safeTrophies)}
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-100/80">
-                          {safeLeagueName}
-                        </span>
+                    <span className="h-8 w-8 bg-[#090B10] border border-[#E6A83A]/45 flex items-center justify-center shrink-0">
+                      <GameIcon name="crown" className="h-4 w-4 text-[#E6A83A]" />
+                    </span>
+                    <div className="leading-tight">
+                      <div className="text-[10px] font-bold text-[#96A0B5]">بیشترین کاپ تاریخ</div>
+                      <div className="text-base game-num-lg text-[#FDE68A] leading-tight mt-0.5">
+                        {safeFaNum(safePeakTrophies)}
                       </div>
                     </div>
                   </div>
-                  <div
-                    className="text-left border-r pr-3"
-                    style={{ borderColor: 'var(--skin-divider, rgba(217,175,92,0.22))' }}
-                  >
-                    <div className="text-[10px] font-bold text-slate-300">بیشترین کاپ تاریخ</div>
-                    <div className="flex items-center justify-end gap-1 mt-0.5">
-                      <GameIcon name="crown" className="h-4 w-4" />
-                      <span className="text-base game-num text-amber-200">
-                        {safeFaNum(safePeakTrophies)}
-                      </span>
-                    </div>
+
+                  {/* دکمه‌های اکشن بازیکن */}
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    {profile.isSelf ? (
+                      <GameButton variant="gold" size="sm" onClick={openEditMode}>
+                        <GameIcon name="sparkle" className="h-3.5 w-3.5" />
+                        <span>ویرایش پروفایل</span>
+                      </GameButton>
+                    ) : (
+                      <>
+                        {profile.friendshipStatus === 'none' && (
+                          <GameButton
+                            variant="emerald"
+                            size="sm"
+                            disabled={isFriendBusy}
+                            onClick={() => void sendFriendRequestToCurrent()}
+                          >
+                            <GameIcon name="plus" className="h-3.5 w-3.5" />
+                            <span>افزودن به دوستان</span>
+                          </GameButton>
+                        )}
+                        {profile.friendshipStatus === 'outgoing_pending' && (
+                          <GameButton variant="stone" size="sm" disabled>
+                            <GameIcon name="hourglass" className="h-3.5 w-3.5" />
+                            <span>درخواست ارسال شد</span>
+                          </GameButton>
+                        )}
+                        {profile.friendshipStatus === 'incoming_pending' && (
+                          <GameButton
+                            variant="emerald"
+                            size="sm"
+                            disabled={isFriendBusy}
+                            onClick={() => void acceptFriendRequestFromCurrent()}
+                          >
+                            <GameIcon name="check" className="h-3.5 w-3.5" />
+                            <span>پذیرش دوستی</span>
+                          </GameButton>
+                        )}
+                        {profile.friendshipStatus === 'friends' && (
+                          <>
+                            <GameButton
+                              variant="arcane"
+                              size="sm"
+                              onClick={() => {
+                                soundManager.playSfx('ui_click');
+                                useDmStore.getState().setActiveFriendId(profile.userId);
+                                useChatDrawerStore.getState().openToTab('friends');
+                                useProfileInspectStore.getState().closePlayerProfile();
+                              }}
+                            >
+                              <GameIcon name="chat" className="h-3.5 w-3.5" />
+                              <span>پیام</span>
+                            </GameButton>
+                            <GameButton
+                              variant="crimson"
+                              size="sm"
+                              onClick={handleFriendlyChallenge}
+                            >
+                              <GameIcon name="swords" className="h-3.5 w-3.5" />
+                              <span>نبرد دوستانه</span>
+                            </GameButton>
+                          </>
+                        )}
+
+                        {profile.canInviteToClan && (
+                          <GameButton
+                            variant={profile.hasPendingClanInvite ? 'stone' : 'arcane'}
+                            size="sm"
+                            disabled={isInvitingClan || Boolean(profile.hasPendingClanInvite)}
+                            onClick={() => void sendClanInviteToCurrent()}
+                          >
+                            <GameIcon
+                              name={profile.hasPendingClanInvite ? 'check' : 'users'}
+                              className="h-3.5 w-3.5"
+                            />
+                            <span>
+                              {profile.hasPendingClanInvite ? 'دعوت شده به کلن' : 'دعوت به کلن'}
+                            </span>
+                          </GameButton>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
 
-                {/* شبکه آمار حرفه‌ای */}
-                <div className="grid grid-cols-2 gap-1.5">
+                {/* شبکه متقارن آمار حرفه‌ای (۳ ردیف × ۲ ستون با ارتفاع یکنواخت) */}
+                <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-3 gap-2">
                   <StatCard
                     icon="swords"
                     label="برد / باخت و نرخ برد"
@@ -903,7 +916,7 @@ export function PlayerProfileModal() {
                   </div>
                   <div
                     dir="ltr"
-                    className="inline-flex items-center rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] latin-code font-bold text-amber-200"
+                    className="inline-flex items-center bg-[#0B0F18]/85 border border-[#38445C] px-2 py-0.5 text-[10px] latin-code font-semibold text-[#CBD5E1]"
                   >
                     #{profile.playerTag}
                   </div>
@@ -1128,24 +1141,33 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-bold text-[#96A0B5]">بنر پروفایل و رویارویی</div>
                       <div className="grid grid-cols-5 gap-1.5">
-                        {(cosmetics.banners ?? []).filter((b) => b.owned || b.unlockedByDefault).map((b) => (
-                          <button
-                            key={b.id}
-                            type="button"
-                            onClick={() => {
-                              soundManager.playSfx('ui_click');
-                              setDraftBannerId(b.id);
-                            }}
-                            className={`relative h-9 overflow-hidden border cursor-pointer transition-colors ${
-                              draftBannerId === b.id
-                                ? 'border-[#E6A83A]'
-                                : 'border-[#262F42] hover:border-[#38445C]'
-                            }`}
-                            title={b.nameFa}
-                          >
-                            <BannerBackground bannerId={b.id} />
-                          </button>
-                        ))}
+                        {(cosmetics.banners ?? []).filter((b) => b.owned || b.unlockedByDefault).map((b) => {
+                          const isSelected = draftBannerId === b.id;
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() => {
+                                soundManager.playSfx('ui_click');
+                                setDraftBannerId(b.id);
+                              }}
+                              className={`relative h-9 overflow-hidden rounded-md border cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
+                                  : 'border-[#262F42] hover:border-[#38445C]'
+                              }`}
+                              title={b.nameFa}
+                            >
+                              <BannerBackground bannerId={b.id} />
+                              {isSelected && (
+                                <span className="absolute top-1 left-1 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                  <GameIcon name="check" className="h-2.5 w-2.5 text-[#052016]" />
+                                  <span>فعال</span>
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1153,23 +1175,32 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-bold text-[#38BDF8]">لقب زیر نام</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {(cosmetics.titles ?? []).filter((t) => t.owned || t.unlockedByDefault).map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => {
-                              soundManager.playSfx('ui_click');
-                              setDraftTitleId(t.id);
-                            }}
-                            className={`p-0.5 border cursor-pointer transition-colors ${
-                              draftTitleId === t.id
-                                ? 'border-[#38BDF8] bg-[#0F1D2E]'
-                                : 'border-transparent opacity-80 hover:opacity-100'
-                            }`}
-                          >
-                            <PlayerTitleBadge titleId={t.id} compact />
-                          </button>
-                        ))}
+                        {(cosmetics.titles ?? []).filter((t) => t.owned || t.unlockedByDefault).map((t) => {
+                          const isSelected = draftTitleId === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                soundManager.playSfx('ui_click');
+                                setDraftTitleId(t.id);
+                              }}
+                              className={`relative p-0.5 rounded-lg border cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'border-[#10B981] ring-2 ring-[#10B981]/80 bg-[#07261C]/60'
+                                  : 'border-transparent opacity-80 hover:opacity-100'
+                              }`}
+                            >
+                              <PlayerTitleBadge titleId={t.id} compact />
+                              {isSelected && (
+                                <span className="absolute -top-1.5 -left-1.5 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                  <GameIcon name="check" className="h-2 w-2 text-[#052016]" />
+                                  <span>فعال</span>
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1177,21 +1208,32 @@ export function PlayerProfileModal() {
                     <div className="space-y-1">
                       <div className="text-[10px] font-bold text-[#FDE68A]">هاله نام و استایل چت</div>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {(cosmetics.chatStyles ?? []).filter((c) => c.owned || c.unlockedByDefault).map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              soundManager.playSfx('ui_click');
-                              setDraftChatStyleId(c.id);
-                            }}
-                            className={`border cursor-pointer transition-colors ${
-                              draftChatStyleId === c.id ? 'border-[#E6A83A]' : 'border-[#262F42] hover:border-[#38445C]'
-                            }`}
-                          >
-                            <ChatStylePreview chatStyleId={c.id} sampleName={profile.username} sampleText={c.nameFa} compact />
-                          </button>
-                        ))}
+                        {(cosmetics.chatStyles ?? []).filter((c) => c.owned || c.unlockedByDefault).map((c) => {
+                          const isSelected = draftChatStyleId === c.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                soundManager.playSfx('ui_click');
+                                setDraftChatStyleId(c.id);
+                              }}
+                              className={`relative rounded-lg overflow-hidden border cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
+                                  : 'border-[#262F42] hover:border-[#38445C]'
+                              }`}
+                            >
+                              <ChatStylePreview chatStyleId={c.id} sampleName={profile.username} sampleText={c.nameFa} compact />
+                              {isSelected && (
+                                <span className="absolute top-1.5 left-1.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#10B981] text-[#052016] text-[9px] font-extrabold leading-none shadow">
+                                  <GameIcon name="check" className="h-2.5 w-2.5 text-[#052016]" />
+                                  <span>فعال</span>
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1207,50 +1249,42 @@ export function PlayerProfileModal() {
                               setShowFinisherPreview(true);
                               setFinisherPreviewKey((k) => k + 1);
                             }}
-                            className="border border-[#38BDF8]/50 bg-[#0F1D2E] px-2 py-0.5 text-[9.5px] font-bold text-[#E0F2FE] hover:border-[#38BDF8] cursor-pointer transition-colors"
+                            className="border border-[#38BDF8]/50 bg-[#0F1D2E] px-2 py-0.5 text-[9.5px] font-bold text-[#E0F2FE] hover:border-[#38BDF8] rounded cursor-pointer transition-colors"
                           >
                             پخش پیش‌نمایش
                           </button>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
-                          {(cosmetics.finisherVfxs ?? []).filter((v) => v.owned || v.unlockedByDefault).map((v) => (
-                            <button
-                              key={v.id}
-                              type="button"
-                              onClick={() => {
-                                soundManager.playSfx('ui_click');
-                                setDraftFinisherVfxId(v.id);
-                                setShowFinisherPreview(true);
-                                setFinisherPreviewKey((k) => k + 1);
-                              }}
-                              className={`relative h-10 overflow-hidden border bg-[#090B10] cursor-pointer transition-colors ${
-                                draftFinisherVfxId === v.id
-                                  ? 'border-[#E6A83A]'
-                                  : 'border-[#262F42] hover:border-[#38445C]'
-                              }`}
-                              title={v.nameFa}
-                            >
-                              <FinisherVfxOverlay vfxId={v.id} staticPreview label="ضربه نهایی" className="!z-10" />
-                            </button>
-                          ))}
+                          {(cosmetics.finisherVfxs ?? []).filter((v) => v.owned || v.unlockedByDefault).map((v) => {
+                            const isSelected = draftFinisherVfxId === v.id;
+                            return (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playSfx('ui_click');
+                                  setDraftFinisherVfxId(v.id);
+                                  setShowFinisherPreview(true);
+                                  setFinisherPreviewKey((k) => k + 1);
+                                }}
+                                className={`relative h-10 overflow-hidden rounded-lg border bg-[#090B10] cursor-pointer transition-colors ${
+                                  isSelected
+                                    ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
+                                    : 'border-[#262F42] hover:border-[#38445C]'
+                                }`}
+                                title={v.nameFa}
+                              >
+                                <FinisherVfxOverlay vfxId={v.id} staticPreview label="ضربه نهایی" className="!z-10" />
+                                {isSelected && (
+                                  <span className="absolute top-1 left-1 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                    <GameIcon name="check" className="h-2.5 w-2.5 text-[#052016]" />
+                                    <span>فعال</span>
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
-                        {showFinisherPreview && (
-                          <div className="relative h-24 w-full overflow-hidden border border-[#38BDF8]/50 bg-[#090B10]">
-                            <FinisherVfxOverlay
-                              key={`${draftFinisherVfxId}_${finisherPreviewKey}`}
-                              vfxId={draftFinisherVfxId}
-                              intensity="ko"
-                              label="ضربه نهایی!"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowFinisherPreview(false)}
-                              className="absolute top-1 left-1 z-50 bg-[#0D111A] border border-[#38445C] px-1.5 py-0.5 text-[8.5px] font-bold text-[#F1EFEA] hover:border-[#E6A83A] cursor-pointer"
-                            >
-                              بستن
-                            </button>
-                          </div>
-                        )}
                       </div>
 
                       <div className="space-y-1.5">
@@ -1268,17 +1302,18 @@ export function PlayerProfileModal() {
                                     soundManager.playSfx('ui_click');
                                     setDraftArenaThemeId(a.id);
                                   }}
-                                  className={`relative h-[52px] overflow-hidden border bg-[#090B10] cursor-pointer text-right transition-colors ${
+                                  className={`relative h-[52px] overflow-hidden rounded-lg border bg-[#090B10] cursor-pointer text-right transition-colors ${
                                     isSelected
-                                      ? 'border-[#E6A83A]'
+                                      ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
                                       : 'border-[#262F42] hover:border-[#38445C]'
                                   }`}
                                   title={a.nameFa}
                                 >
                                   <ArenaThemeOverlay themeId={a.id} className="!z-10" />
                                   {isSelected && (
-                                    <span className="absolute top-1 left-1 z-20 px-1 py-[1px] bg-[#E6A83A] text-[#1A1002] text-[8.5px] font-bold leading-none">
-                                      فعال
+                                    <span className="absolute top-1.5 left-1.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#10B981] text-[#052016] text-[8.5px] font-extrabold leading-none shadow">
+                                      <GameIcon name="check" className="h-2.5 w-2.5 text-[#052016]" />
+                                      <span>فعال</span>
                                     </span>
                                   )}
                                   <div className="absolute inset-x-0 bottom-0 z-20 px-1.5 py-1 bg-[#090B10]/85 border-t border-[#262F42]/70">
@@ -1345,7 +1380,9 @@ export function PlayerProfileModal() {
                         <div className="grid grid-cols-3 gap-1.5">
                           {(cosmetics.showcaseAuras ?? [])
                             .filter((au) => au.owned || au.unlockedByDefault)
-                            .map((au) => (
+                            .map((au) => {
+                              const isSelected = draftShowcaseAuraId === au.id;
+                              return (
                                 <button
                                   key={au.id}
                                   type="button"
@@ -1353,14 +1390,20 @@ export function PlayerProfileModal() {
                                     soundManager.playSfx('ui_click');
                                     setDraftShowcaseAuraId(au.id);
                                   }}
-                                  className={`relative min-h-[42px] flex items-center justify-center overflow-hidden border p-1 cursor-pointer transition-colors ${
-                                    draftShowcaseAuraId === au.id
-                                      ? 'border-[#38BDF8]'
+                                  className={`relative min-h-[42px] flex items-center justify-center overflow-hidden rounded-lg border p-1 cursor-pointer transition-colors ${
+                                    isSelected
+                                      ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
                                       : 'border-[#262F42] opacity-85 hover:opacity-100'
                                   }`}
                                   title={au.nameFa}
                                 >
                                   <ShowcaseAuraBackground auraId={au.id} className="rounded-none" />
+                                  {isSelected && (
+                                    <span className="absolute top-1 left-1 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                      <GameIcon name="check" className="h-2 w-2 text-[#052016]" />
+                                      <span>فعال</span>
+                                    </span>
+                                  )}
                                   <span
                                     className="relative z-10 text-[10px] font-bold text-[#F1EFEA] whitespace-normal break-words leading-snug text-center px-1"
                                     style={{ textShadow: '0 1px 0 #07080d' }}
@@ -1368,7 +1411,8 @@ export function PlayerProfileModal() {
                                     {au.nameFa}
                                   </span>
                                 </button>
-                            ))}
+                              );
+                            })}
                         </div>
                       </div>
 
@@ -1399,14 +1443,20 @@ export function PlayerProfileModal() {
                                         return [...prev, bd.id];
                                       });
                                     }}
-                                    className={`inline-flex items-center border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors ${
+                                    className={`relative inline-flex items-center rounded-lg border p-0.5 text-[10px] font-bold cursor-pointer transition-colors ${
                                       selected
-                                        ? 'border-[#E6A83A] bg-[#1E1A11]'
-                                        : 'border-[#262F42] bg-[#0D111A] opacity-70 hover:opacity-100 hover:border-[#38445C]'
+                                        ? 'border-[#10B981] ring-2 ring-[#10B981]/80 bg-[#07261C]/60'
+                                        : 'border-[#262F42] bg-[#0D111A] opacity-75 hover:opacity-100 hover:border-[#38445C]'
                                     }`}
                                     title={bd.nameFa}
                                   >
                                     <ProfileBadgeChip badgeId={bd.id} compact />
+                                    {selected && (
+                                      <span className="absolute -top-1.5 -left-1.5 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                        <GameIcon name="check" className="h-2 w-2 text-[#052016]" />
+                                        <span>فعال</span>
+                                      </span>
+                                    )}
                                   </button>
                                 );
                               })}
@@ -1420,25 +1470,34 @@ export function PlayerProfileModal() {
                         <div className="grid grid-cols-3 gap-1.5">
                           {(cosmetics.profileSkins ?? [])
                             .filter((sk) => sk.owned || sk.unlockedByDefault)
-                            .map((sk) => (
-                              <button
-                                key={sk.id}
-                                type="button"
-                                onClick={() => {
-                                  soundManager.playSfx('ui_click');
-                                  setDraftProfileSkinId(sk.id);
-                                }}
-                                className={`min-h-[44px] flex items-center justify-center border px-1.5 py-1.5 text-[10.5px] font-bold text-[#F1EFEA] whitespace-normal break-words leading-snug text-center cursor-pointer transition-colors ${
-                                  draftProfileSkinId === sk.id
-                                    ? 'border-[#E6A83A]'
-                                    : 'border-[#262F42] opacity-85 hover:opacity-100'
-                                }`}
-                                style={{ background: sk.previewGradient }}
-                                title={sk.nameFa}
-                              >
-                                {sk.nameFa}
-                              </button>
-                            ))}
+                            .map((sk) => {
+                              const isSelected = draftProfileSkinId === sk.id;
+                              return (
+                                <button
+                                  key={sk.id}
+                                  type="button"
+                                  onClick={() => {
+                                    soundManager.playSfx('ui_click');
+                                    setDraftProfileSkinId(sk.id);
+                                  }}
+                                  className={`relative min-h-[44px] flex items-center justify-center overflow-hidden rounded-lg border px-1.5 py-1.5 text-[10.5px] font-bold text-[#F1EFEA] whitespace-normal break-words leading-snug text-center cursor-pointer transition-colors ${
+                                    isSelected
+                                      ? 'border-[#10B981] ring-2 ring-[#10B981]/85'
+                                      : 'border-[#262F42] opacity-85 hover:opacity-100'
+                                  }`}
+                                  style={{ background: sk.previewGradient }}
+                                  title={sk.nameFa}
+                                >
+                                  {isSelected && (
+                                    <span className="absolute top-1 left-1 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-[#10B981] text-[#052016] text-[8px] font-extrabold leading-none shadow">
+                                      <GameIcon name="check" className="h-2 w-2 text-[#052016]" />
+                                      <span>فعال</span>
+                                    </span>
+                                  )}
+                                  <span>{sk.nameFa}</span>
+                                </button>
+                              );
+                            })}
                         </div>
                       </div>
                     </div>
@@ -1450,6 +1509,53 @@ export function PlayerProfileModal() {
         )}
         </ProfileModalErrorBoundary>
         </div>
+
+        {/* پنجره متمرکز بزرگ پیش‌نمایش افکت ضربه نهایی (بدون بریدگی متن و انیمیشن) */}
+        {showFinisherPreview && (
+          <div
+            className="absolute inset-0 z-[80] bg-[#090B10]/92 rounded-xl flex items-center justify-center p-4"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowFinisherPreview(false);
+            }}
+          >
+            <div
+              className="system-corners relative w-full max-w-[560px] h-[280px] rounded-xl border-2 border-[#38BDF8]/60 bg-[#090B10] overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <FinisherVfxOverlay
+                key={`${draftFinisherVfxId}_${finisherPreviewKey}`}
+                vfxId={draftFinisherVfxId}
+                intensity="ko"
+                label="ضربه نهایی!"
+              />
+              <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
+                <GameButton
+                  variant="gold"
+                  size="xs"
+                  onClick={() => {
+                    soundManager.playSfx('ui_click');
+                    setFinisherPreviewKey((k) => k + 1);
+                  }}
+                >
+                  <GameIcon name="play" className="h-3.5 w-3.5" />
+                  <span>پخش مجدد</span>
+                </GameButton>
+                <GameButton
+                  variant="stone"
+                  size="xs"
+                  onClick={() => {
+                    soundManager.playSfx('ui_click');
+                    setShowFinisherPreview(false);
+                  }}
+                >
+                  <GameIcon name="close" className="h-3.5 w-3.5" />
+                  <span>بستن</span>
+                </GameButton>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1465,23 +1571,23 @@ interface StatCardProps {
 function StatCard({ icon, label, value, sub }: StatCardProps) {
   return (
     <div
-      className="rounded-lg border px-2.5 py-1 flex items-center gap-2.5"
+      className="h-full rounded-lg border px-3 py-2 flex items-center gap-3"
       style={{
-        backgroundColor: 'var(--skin-card-bg, rgba(17,15,31,0.9))',
-        borderColor: 'var(--skin-card-border, rgba(217,175,92,0.28))',
+        backgroundColor: 'var(--skin-card-bg, rgba(17,21,30,0.92))',
+        borderColor: 'var(--skin-card-border, rgba(56,68,92,0.65))',
         boxShadow: 'inset 0 0 14px var(--skin-glow, transparent)',
       }}
     >
       <div
-        className="h-7 w-7 rounded-md bg-black/45 border flex items-center justify-center shrink-0"
-        style={{ borderColor: 'var(--skin-divider, rgba(255,255,255,0.12))' }}
+        className="h-9 w-9 rounded-md bg-[#090B10]/85 border flex items-center justify-center shrink-0"
+        style={{ borderColor: 'var(--skin-divider, rgba(56,68,92,0.75))' }}
       >
-        <GameIcon name={icon} className="h-4 w-4" />
+        <GameIcon name={icon} className="h-4.5 w-4.5" />
       </div>
       <div className="min-w-0 leading-tight">
-        <div className="text-[9px] font-bold text-slate-300 truncate">{label}</div>
-        <div className="text-[13px] game-num text-amber-100 leading-tight">{value}</div>
-        <div className="text-[8px] font-bold text-slate-400 truncate leading-tight">{sub}</div>
+        <div className="text-[10px] font-bold text-[#96A0B5] truncate">{label}</div>
+        <div className="text-sm game-num text-[#F1EFEA] leading-tight mt-0.5">{value}</div>
+        <div className="text-[9px] font-semibold text-[#647087] truncate leading-tight mt-0.5">{sub}</div>
       </div>
     </div>
   );

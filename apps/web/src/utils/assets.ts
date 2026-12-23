@@ -26,6 +26,10 @@ export function getEmoteUrl(emoteId: string): string {
   return `${ASSETS_BASE}/emotes/${emoteId}.webp`;
 }
 
+export function getLeagueEmblemUrl(leagueId: string): string {
+  return `${ASSETS_BASE}/leagues/${leagueId}.webp`;
+}
+
 export type BackgroundName = 'arena_default' | 'lobby_bg';
 
 export function getBackgroundUrl(name: BackgroundName): string {

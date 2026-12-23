@@ -8,7 +8,7 @@ export const PLAYER_TAG_ESCALATED_LENGTH = 6;
 export const PLAYER_TAG_ESCALATION_ATTEMPTS = 8;
 export const PLAYER_TAG_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const PLAYER_TAG_LOOKUP_REGEX = /^[0-9A-Z]{4,8}$/;
-export const PROFILE_BIO_MAX_LEN = 80;
+export const PROFILE_BIO_MAX_LEN = 70;
 
 export type ProfileFriendshipStatus =
   | 'none'

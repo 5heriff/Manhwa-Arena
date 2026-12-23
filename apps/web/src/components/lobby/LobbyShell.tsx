@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { UserProfileDTO } from '@manhwa-arena/shared';
+import { getLeagueForTrophies, type UserProfileDTO } from '@manhwa-arena/shared';
 import { useAdminStore } from '../../store/adminStore';
 import { useClanInspectStore } from '../../store/clanInspectStore';
 import { useDmStore } from '../../store/dmStore';
@@ -21,7 +21,7 @@ import {
   GameButton,
   GameIcon,
   GamePanel,
-  LeagueBadge,
+  LeagueEmblem,
   ResourceIcon,
   ResourcePill,
 } from '../game-ui';
@@ -315,7 +315,7 @@ export function LobbyShell({
       {/* هدر بالای لابی */}
       <header
         className={[
-          'absolute inset-x-0 px-4 flex items-start justify-between gap-3 z-30 pointer-events-none',
+          'absolute inset-x-0 px-4 flex items-start justify-between gap-3 z-30 pointer-events-none overflow-visible',
           headerTopClass,
         ].join(' ')}
       >
@@ -326,14 +326,20 @@ export function LobbyShell({
             soundManager.playSfx('ui_click');
             if (profile?.id) openPlayerProfile(profile.id);
           }}
-          className="flex items-center pointer-events-auto cursor-pointer group text-right focus:outline-none"
+          className="flex items-center w-fit pr-2.5 overflow-visible pointer-events-auto cursor-pointer group text-right focus:outline-none"
           title="مشاهده و ویرایش پروفایل"
         >
-          <div className="relative z-20 -ml-2.5 shrink-0 transition-transform duration-150 group-hover:scale-105">
+          <div className="relative z-20 shrink-0 overflow-visible transition-transform duration-150 group-hover:scale-105">
+            {/* دیسک تیره پشت قاب آواتار برای مهار کامل خط پلاک زیر حلقه چرخان */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-[2px] rounded-full bg-[#090B10] z-0"
+            />
             <AvatarFrame
               frameId={profile.equippedFrameId}
               collectorAvatarId={profile.collectorAvatarId}
               sizeClass="h-12 w-12"
+              className="relative z-10"
             >
               {fallbackHeroId ? (
                 <SmartImage
@@ -355,52 +361,69 @@ export function LobbyShell({
             </AvatarFrame>
             <span
               className={[
-                'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#090B10] z-20',
+                'absolute bottom-[3px] right-[3px] h-2.5 w-2.5 rounded-full ring-2 ring-[#090B10] z-30',
                 connected ? 'bg-[#10B981]' : 'bg-[#E6A83A] animate-pulse',
               ].join(' ')}
               title={connected ? 'متصل به سرور' : 'در حال اتصال...'}
             />
           </div>
 
-          <div
-            className="p-[1px] transition-colors group-hover:bg-[#E6A83A]/70"
-            style={{
-              clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%)',
-              backgroundColor: '#38445C',
-            }}
-          >
-            <div
-              className="relative pr-5 pl-4 py-1.5 min-w-[172px] bg-[#0E121B]/92 overflow-hidden"
-              style={{
-                clipPath: 'polygon(0 0, calc(100% - 11px) 0, 100% 100%, 0 100%)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-              }}
-            >
-              {/* نوار کناری برنجی باریک */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 inset-y-0 w-[2px] bg-[#E6A83A]"
-              />
-              <div className="flex items-center gap-1.5">
-                <div className="text-xs font-bold text-[#F1EFEA] truncate max-w-[122px] group-hover:text-[#FDE68A] transition-colors">
-                  {profile.username}
+          {(() => {
+            const currentLeague = getLeagueForTrophies(profile.trophies);
+            return (
+              <div
+                className="relative z-10 -mr-6 w-fit py-[1px] pl-[1px] pr-0 border-r-0 transition-colors bg-[#2B354B] group-hover:bg-[#E6A83A]"
+                style={{
+                  clipPath: 'polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px)',
+                }}
+              >
+                <div
+                  className="relative w-fit pr-8 pl-3 py-1.5 bg-[#0E121B]/94 overflow-hidden flex items-center gap-2.5"
+                  style={{
+                    clipPath: 'polygon(5px 0, 100% 0, 100% 100%, 0 100%, 0 5px)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                  }}
+                >
+                  {/* سمت راست: نام + کد بازیکن و کاپ زیر نام */}
+                  <div className="flex flex-col justify-center gap-0.5">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[13px] font-bold text-[#F1EFEA] leading-tight truncate max-w-[140px] group-hover:text-[#FDE68A] transition-colors">
+                        {profile.username}
+                      </span>
+                      {profile.playerTag && (
+                        <span className="text-[10px] latin-code font-medium text-[#7D8AA2] shrink-0">
+                          #{profile.playerTag}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <ResourceIcon kind="trophies" className="h-3.5 w-3.5" />
+                      <span className="text-[11px] game-num text-[#F1EFEA] leading-none">
+                        {formatFaNumber(profile.trophies)}
+                      </span>
+                      <span className="text-[9.5px] font-medium text-[#96A0B5]">کاپ</span>
+                    </div>
+                  </div>
+
+                  {/* جداکننده عمودی ظریف */}
+                  <span aria-hidden="true" className="h-7 w-[1px] bg-[#262F42] shrink-0" />
+
+                  {/* سمت چپ: نشان رده‌بندی بدون فضای خالی اضافه */}
+                  <div
+                    className="flex items-center justify-center shrink-0"
+                    title={`${currentLeague.nameFa} (${formatFaNumber(profile.trophies)} کاپ)`}
+                  >
+                    <LeagueEmblem
+                      leagueId={currentLeague.id}
+                      icon={currentLeague.icon}
+                      size="md"
+                      className="!h-9 !w-9"
+                    />
+                  </div>
                 </div>
-                <LeagueBadge trophies={profile.trophies} compact />
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <ResourceIcon kind="trophies" className="h-3.5 w-3.5" />
-                <span className="text-[11px] game-num text-[#F1EFEA] leading-none">
-                  {profile.trophies.toLocaleString('fa-IR')}
-                </span>
-                <span className="text-[9.5px] font-medium text-[#96A0B5]">کاپ</span>
-                {profile.playerTag && (
-                  <span className="mr-auto text-[9px] latin-code font-medium text-[#647087]">
-                    #{profile.playerTag}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </button>
 
         {/* بالا-چپ: کپسول‌های سکه و کریستال + دکمه‌های یکدست مدیریت و تنظیمات */}
@@ -438,7 +461,7 @@ export function LobbyShell({
                 aria-hidden="true"
                 className="h-2 w-2 rotate-45 bg-[#E6A83A] shrink-0"
               />
-              <span className="text-[11px] leading-none translate-y-[1px]">مدیریت</span>
+              <span className="text-[11px] leading-none">مدیریت</span>
             </GameButton>
           )}
           <GameButton
@@ -452,7 +475,7 @@ export function LobbyShell({
             className="h-[32px]"
           >
             <GameIcon name="settings" className="h-3.5 w-3.5 text-[#96A0B5]" />
-            <span className="text-[11px] leading-none translate-y-[1px]">تنظیمات</span>
+            <span className="text-[11px] leading-none">تنظیمات</span>
           </GameButton>
         </div>
       </header>
