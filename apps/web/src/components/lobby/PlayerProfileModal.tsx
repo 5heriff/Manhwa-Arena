@@ -1264,8 +1264,6 @@ export function PlayerProfileModal() {
                                 onClick={() => {
                                   soundManager.playSfx('ui_click');
                                   setDraftFinisherVfxId(v.id);
-                                  setShowFinisherPreview(true);
-                                  setFinisherPreviewKey((k) => k + 1);
                                 }}
                                 className={`relative h-10 overflow-hidden rounded-lg border bg-[#090B10] cursor-pointer transition-colors ${
                                   isSelected
