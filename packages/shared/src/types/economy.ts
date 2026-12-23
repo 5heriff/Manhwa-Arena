@@ -57,6 +57,7 @@ export interface PveStageDef {
   enemyNameFa: string;
   enemyLevel: number;
   isBoss: boolean;
+  botDifficulty?: 'novice' | 'intermediate' | 'skilled' | 'master';
   enemies: PveStageEnemyDef[];
   rewards: PveStageRewardDef;
 }

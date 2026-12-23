@@ -575,6 +575,41 @@ export function registerSocketHandlers(
   const matchmaking = new MatchmakingService(
     {
       onPvpMatched: (p1, p2) => {
+        const p1Valid =
+          Boolean(io.sockets.sockets.get(p1.socketId)?.connected) &&
+          !matchManager.getActiveMatchByUserId(p1.userId);
+        const p2Valid =
+          Boolean(io.sockets.sockets.get(p2.socketId)?.connected) &&
+          !matchManager.getActiveMatchByUserId(p2.userId);
+        if (!p1Valid || !p2Valid) {
+          if (p1Valid) {
+            matchmaking.enqueue({
+              socketId: p1.socketId,
+              dbUserId: p1.dbUserId,
+              userId: p1.userId,
+              username: p1.username,
+              trophies: p1.trophies,
+              team: p1.team,
+              totalMatchesPlayed: p1.totalMatchesPlayed,
+              recentLossStreak: p1.recentLossStreak,
+              clientIp: p1.clientIp,
+            });
+          }
+          if (p2Valid) {
+            matchmaking.enqueue({
+              socketId: p2.socketId,
+              dbUserId: p2.dbUserId,
+              userId: p2.userId,
+              username: p2.username,
+              trophies: p2.trophies,
+              team: p2.team,
+              totalMatchesPlayed: p2.totalMatchesPlayed,
+              recentLossStreak: p2.recentLossStreak,
+              clientIp: p2.clientIp,
+            });
+          }
+          return;
+        }
         const { match } = matchManager.createPvpMatch(
           {
             socketId: p1.socketId,
@@ -612,6 +647,12 @@ export function registerSocketHandlers(
         });
       },
       onBotMatched: (player, bot) => {
+        if (
+          !io.sockets.sockets.get(player.socketId)?.connected ||
+          matchManager.getActiveMatchByUserId(player.userId)
+        ) {
+          return;
+        }
         const { match } = matchManager.createBotMatch(
           player.socketId,
           player.userId,
@@ -642,6 +683,39 @@ export function registerSocketHandlers(
 
   const tournamentMatchmaking = new TournamentMatchmakingService({
     onPvpMatched: (p1, p2) => {
+      const p1Valid =
+        Boolean(io.sockets.sockets.get(p1.socketId)?.connected) &&
+        !matchManager.getActiveMatchByUserId(p1.userId);
+      const p2Valid =
+        Boolean(io.sockets.sockets.get(p2.socketId)?.connected) &&
+        !matchManager.getActiveMatchByUserId(p2.userId);
+      if (!p1Valid || !p2Valid) {
+        if (p1Valid) {
+          tournamentMatchmaking.enqueue({
+            socketId: p1.socketId,
+            dbUserId: p1.dbUserId,
+            userId: p1.userId,
+            username: p1.username,
+            trophies: p1.trophies,
+            team: p1.team,
+            currentWins: p1.currentWins,
+            clientIp: p1.clientIp,
+          });
+        }
+        if (p2Valid) {
+          tournamentMatchmaking.enqueue({
+            socketId: p2.socketId,
+            dbUserId: p2.dbUserId,
+            userId: p2.userId,
+            username: p2.username,
+            trophies: p2.trophies,
+            team: p2.team,
+            currentWins: p2.currentWins,
+            clientIp: p2.clientIp,
+          });
+        }
+        return;
+      }
       io.to(p1.socketId).emit('tournament:queue_status', {
         status: 'matched',
         messageFa: 'حریف تورنمنت پیدا شد! ورود به آرنا...',
@@ -687,6 +761,12 @@ export function registerSocketHandlers(
       });
     },
     onBotMatched: (player, bot) => {
+      if (
+        !io.sockets.sockets.get(player.socketId)?.connected ||
+        matchManager.getActiveMatchByUserId(player.userId)
+      ) {
+        return;
+      }
       io.to(player.socketId).emit('tournament:queue_status', {
         status: 'matched',
         messageFa: 'حریف تورنمنت پیدا شد! ورود به آرنا...',
@@ -1193,7 +1273,9 @@ export function registerSocketHandlers(
         }
 
         matchmaking.cancel(socket.id);
+        matchmaking.cancelByUserId(socket.data.dbUserId);
         tournamentMatchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancelByUserId(socket.data.dbUserId);
         const userInfo = await loadAuthorizedTeam(socket, payload?.team);
 
         const { match } = matchManager.createBotMatch(
@@ -1376,7 +1458,9 @@ export function registerSocketHandlers(
         }
 
         matchmaking.cancel(socket.id);
+        matchmaking.cancelByUserId(socket.data.dbUserId);
         tournamentMatchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancelByUserId(socket.data.dbUserId);
         const { match } = matchManager.createPveMatch(
           socket.id,
           socket.data.userId,
@@ -1433,6 +1517,10 @@ export function registerSocketHandlers(
     socket.on('match:leave', (payload, ack) => {
       matchmaking.cancel(socket.id);
       tournamentMatchmaking.cancel(socket.id);
+      if (socket.data.dbUserId) {
+        matchmaking.cancelByUserId(socket.data.dbUserId);
+        tournamentMatchmaking.cancelByUserId(socket.data.dbUserId);
+      }
       const targetMatchId = payload?.matchId ?? socket.data.matchId;
 
       if (!targetMatchId || !socket.data.side || socket.data.matchId !== targetMatchId) {
@@ -1729,8 +1817,12 @@ export function registerSocketHandlers(
 
         matchmaking.cancel(challengerSocket.id);
         matchmaking.cancel(socket.id);
+        matchmaking.cancelByUserId(preview.userId);
+        matchmaking.cancelByUserId(socket.data.dbUserId);
         tournamentMatchmaking.cancel(challengerSocket.id);
         tournamentMatchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancelByUserId(preview.userId);
+        tournamentMatchmaking.cancelByUserId(socket.data.dbUserId);
 
         const [p1Info, p2Info] = await Promise.all([
           loadAuthorizedTeam(challengerSocket),
@@ -2474,8 +2566,12 @@ export function registerSocketHandlers(
         clearPendingChallenge(challengeId, 'accepted', socket.data.dbUserId);
         matchmaking.cancel(challengerSocket.id);
         matchmaking.cancel(socket.id);
+        matchmaking.cancelByUserId(challenge.challengerDbUserId);
+        matchmaking.cancelByUserId(socket.data.dbUserId);
         tournamentMatchmaking.cancel(challengerSocket.id);
         tournamentMatchmaking.cancel(socket.id);
+        tournamentMatchmaking.cancelByUserId(challenge.challengerDbUserId);
+        tournamentMatchmaking.cancelByUserId(socket.data.dbUserId);
 
         const [p1Info, p2Info] = await Promise.all([
           loadAuthorizedTeam(challengerSocket),
@@ -2650,7 +2746,7 @@ export function registerSocketHandlers(
         socket.emit('tournament:queue_status', {
           status: 'searching',
           waitSeconds: 0,
-          messageFa: 'در حال جستجوی حریف تورنمنت (لول برابر ۵)...',
+          messageFa: 'در حال جستجوی حریف تورنمنت (سطح برابر ۵)...',
         });
 
         tournamentMatchmaking.enqueue({

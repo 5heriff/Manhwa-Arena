@@ -218,8 +218,9 @@ export class MatchManager {
       mode: 'pve',
       pveStage: stageDef.stage,
       playerMeta,
-      botName: stageDef.titleFa,
+      botName: stageDef.enemyNameFa || stageDef.titleFa,
       botTrophies: 0,
+      botDifficulty: stageDef.botDifficulty,
     });
   }
 
@@ -256,10 +257,11 @@ export class MatchManager {
       mode === 'tournament'
         ? rawPlayerTeam.map((m) => ({ characterId: m.characterId, level: TOURNAMENT_STANDARD_LEVEL }))
         : rawPlayerTeam;
-    const botClampMode = mode === 'practice' || mode === 'pve' ? 'matched_bot' : 'player';
+    const botClampMode =
+      mode === 'bot' || mode === 'practice' || mode === 'pve' ? 'matched_bot' : 'player';
     const rawBotTeam =
       mode === 'practice' && !botTeamInput
-        ? this.buildPracticeBotTeam(playerTeam, ['jin_muwon', 'arthur_leywin', 'jin_taekyung'])
+        ? this.buildPracticeBotTeam(playerTeam)
         : this.normalizeTeam(
             botTeamInput,
             ['jin_muwon', 'arthur_leywin', 'jin_taekyung'],
@@ -1125,7 +1127,6 @@ export class MatchManager {
    */
   private buildPracticeBotTeam(
     playerTeam: TeamMemberSelection[],
-    botCharacterIds: string[],
   ): TeamMemberSelection[] {
     const avgPlayerLevel =
       playerTeam.length > 0
@@ -1135,9 +1136,51 @@ export class MatchManager {
           )
         : 1;
 
-    return botCharacterIds.map((id) => {
-      const def = CHARACTER_BY_ID.get(id) ?? CHARACTERS[0];
-      if (!def) throw new Error('Character catalog is empty');
+    const eligible = CHARACTERS.filter(
+      (c) => CHARACTERS_CATALOG.rarities[c.rarity].startLevel <= avgPlayerLevel,
+    );
+    const pool =
+      eligible.length >= TEAM_SIZE
+        ? eligible
+        : CHARACTERS.filter((c) => c.rarity === 'common');
+
+    // شافل Fisher-Yates
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+    }
+
+    const isDamage = (role: string) => role === 'dps' || role === 'bruiser';
+    const isSustain = (role: string) => role === 'healer' || role === 'support';
+    const picked: (typeof CHARACTERS)[number][] = [];
+    let sustainCount = 0;
+
+    // حداقل ۱ قهرمان دمیج‌زن (dps/bruiser)
+    const firstDamage = shuffled.find((c) => isDamage(c.role));
+    if (firstDamage) {
+      picked.push(firstDamage);
+    }
+
+    // حداکثر ۱ قهرمان هیلر/ساپورت
+    for (const candidate of shuffled) {
+      if (picked.length >= TEAM_SIZE) break;
+      if (picked.some((p) => p.id === candidate.id)) continue;
+      if (isSustain(candidate.role) && sustainCount >= 1) continue;
+      picked.push(candidate);
+      if (isSustain(candidate.role)) sustainCount += 1;
+    }
+
+    // تکمیل تا TEAM_SIZE در صورت کوچک بودن استخر
+    if (picked.length < TEAM_SIZE) {
+      for (const candidate of shuffled) {
+        if (picked.length >= TEAM_SIZE) break;
+        if (picked.some((p) => p.id === candidate.id)) continue;
+        picked.push(candidate);
+      }
+    }
+
+    return picked.map((def) => {
       const rarity = CHARACTERS_CATALOG.rarities[def.rarity];
       const jitter = avgPlayerLevel <= 1 ? 0 : Math.floor(Math.random() * 3) - 1;
       const level = Math.max(1, Math.min(rarity.maxLevel, avgPlayerLevel + jitter));

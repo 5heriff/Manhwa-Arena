@@ -10,6 +10,7 @@
       "enemyNameFa": "نگهبانان دروازه E",
       "enemyLevel": 1,
       "isBoss": false,
+      "botDifficulty": "novice",
       "enemies": [
         { "characterId": "han_yoojin", "level": 1 },
         { "characterId": "jin_taekyung", "level": 1 },
@@ -28,6 +29,7 @@
       "enemyNameFa": "شاگردان برتر موریم",
       "enemyLevel": 2,
       "isBoss": false,
+      "botDifficulty": "intermediate",
       "enemies": [
         { "characterId": "jin_muwon", "level": 2 },
         { "characterId": "yang_kai", "level": 2 },
@@ -46,6 +48,7 @@
       "enemyNameFa": "شورای برج جادو",
       "enemyLevel": 3,
       "isBoss": false,
+      "botDifficulty": "intermediate",
       "enemies": [
         { "characterId": "arthur_leywin", "level": 3 },
         { "characterId": "khun_aguero", "level": 3 },
@@ -65,6 +68,7 @@
       "enemyNameFa": "دربار امپراتور شیطانی",
       "enemyLevel": 4,
       "isBoss": false,
+      "botDifficulty": "skilled",
       "enemies": [
         { "characterId": "zhuo_fan", "level": 4 },
         { "characterId": "cheon_yeowoon", "level": 4 },
@@ -84,6 +88,7 @@
       "enemyNameFa": "پادشاهان آرنا",
       "enemyLevel": 5,
       "isBoss": true,
+      "botDifficulty": "master",
       "enemies": [
         { "characterId": "sung_jinwoo", "level": 5 },
         { "characterId": "chung_myung", "level": 5 },

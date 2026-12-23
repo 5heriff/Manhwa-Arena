@@ -155,7 +155,11 @@ function pickBalancedBotCharacters(
   const nonHealers =
     options?.allowHealer === false ? pool.filter((c) => c.role !== 'healer') : pool;
   const effectivePool = nonHealers.length >= TEAM_SIZE ? nonHealers : pool;
-  const shuffled = [...effectivePool].sort(() => rng() - 0.5);
+  const shuffled = [...effectivePool];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.max(0, Math.floor(rng() * (i + 1))));
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+  }
   const picked: (typeof CHARACTERS)[number][] = [];
   const isSustain = (role: string) => role === 'healer' || role === 'support';
   const isDamage = (role: string) => role === 'dps' || role === 'bruiser';
@@ -332,6 +336,7 @@ export class MatchmakingService {
     immediateBot: boolean;
     botFallbackDelayMs: number;
   } {
+    this.cancelByUserId(entry.dbUserId);
     this.cancel(entry.socketId);
 
     const teamLevelSum = entry.team.reduce((sum, m) => sum + m.level, 0);
@@ -407,6 +412,21 @@ export class MatchmakingService {
       void this.syncRedisSnapshot();
     }
     return existed;
+  }
+
+  public cancelByUserId(dbUserId: string): boolean {
+    let removed = false;
+    for (const [socketId, entry] of [...this.queue.entries()]) {
+      if (entry.dbUserId === dbUserId) {
+        if (this.removeFromQueue(socketId)) {
+          removed = true;
+        }
+      }
+    }
+    if (removed) {
+      void this.syncRedisSnapshot();
+    }
+    return removed;
   }
 
   public getQueueSize(): number {
@@ -609,6 +629,7 @@ export function buildTournamentBot(
   playerTrophies: number,
   rng: () => number = Math.random,
   excludeUsername?: string,
+  currentWins = 0,
 ): GeneratedBotOpponent {
   const picked = pickBalancedBotCharacters(CHARACTERS, rng);
   const team: TeamMemberSelection[] = picked.map((def) => ({
@@ -618,6 +639,8 @@ export function buildTournamentBot(
   const trophyJitter = Math.floor(rng() * 61) - 30;
   const botTrophies = Math.max(0, playerTrophies + trophyJitter);
   const cosmetics = pickBotCosmeticsByTrophies(botTrophies, team, rng);
+  const difficulty: BotDifficulty =
+    currentWins <= 1 ? 'intermediate' : currentWins >= 5 ? 'master' : 'skilled';
   return {
     username: pickNaturalBotName(rng, excludeUsername),
     trophies: botTrophies,
@@ -625,7 +648,7 @@ export function buildTournamentBot(
     avatarHeroId: cosmetics.avatarHeroId,
     frameId: cosmetics.frameId,
     bannerId: cosmetics.bannerId,
-    difficulty: 'skilled',
+    difficulty,
   };
 }
 
@@ -674,6 +697,7 @@ export class TournamentMatchmakingService {
   }
 
   public enqueue(entry: Omit<TournamentQueueEntry, 'joinedAt'>): void {
+    this.cancelByUserId(entry.dbUserId);
     this.cancel(entry.socketId);
 
     const now = this.nowFn();
@@ -695,7 +719,12 @@ export class TournamentMatchmakingService {
       const stillWaiting = this.queue.get(fullEntry.socketId);
       if (!stillWaiting) return;
       this.remove(fullEntry.socketId);
-      const bot = buildTournamentBot(stillWaiting.trophies, Math.random, stillWaiting.username);
+      const bot = buildTournamentBot(
+        stillWaiting.trophies,
+        Math.random,
+        stillWaiting.username,
+        stillWaiting.currentWins,
+      );
       this.callbacks.onBotMatched(stillWaiting, bot);
     }, this.botFallbackMs);
 
@@ -704,6 +733,18 @@ export class TournamentMatchmakingService {
 
   public cancel(socketId: string): boolean {
     return this.remove(socketId);
+  }
+
+  public cancelByUserId(dbUserId: string): boolean {
+    let removed = false;
+    for (const [socketId, entry] of [...this.queue.entries()]) {
+      if (entry.dbUserId === dbUserId) {
+        if (this.remove(socketId)) {
+          removed = true;
+        }
+      }
+    }
+    return removed;
   }
 
   public getQueueSize(): number {

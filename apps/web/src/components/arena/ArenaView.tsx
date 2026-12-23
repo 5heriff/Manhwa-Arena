@@ -617,30 +617,30 @@ export function ArenaView({
           {/* بافت خطی مورب پس‌زمینه */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 surface-hatch opacity-85" />
 
-          {/* نوار نورانی قطری سبز-سیان سمت بازیکن (راست در RTL) */}
+          {/* نوار نورانی قطری سبز-سیان سمت بازیکن (چپ صحنه، هم‌راستا با تیم خودی) */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'linear-gradient(235deg, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.14) 24%, transparent 52%)',
+                'linear-gradient(125deg, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.14) 24%, transparent 52%)',
             }}
           />
 
-          {/* نوار نورانی قطری سرخ سمت حریف (چپ در RTL) */}
+          {/* نوار نورانی قطری سرخ سمت حریف (راست صحنه، هم‌راستا با تیم حریف) */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'linear-gradient(55deg, rgba(225, 29, 72, 0.26) 0%, rgba(190, 18, 60, 0.10) 26%, transparent 54%)',
+                'linear-gradient(305deg, rgba(225, 29, 72, 0.26) 0%, rgba(190, 18, 60, 0.10) 26%, transparent 54%)',
             }}
           />
 
           {/* هاله قطری نرم پشت خط برش مرکزی */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[78px] h-[160%] rotate-[15deg]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[78px] h-[160%] -rotate-[15deg]"
             style={{
               background:
                 'linear-gradient(90deg, transparent 0%, rgba(230, 168, 58, 0.22) 50%, transparent 100%)',
@@ -650,7 +650,7 @@ export function ArenaView({
           {/* خط برش مورب طلایی-سرخ در مرکز صحنه */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[3px] h-[160%] rotate-[15deg]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[3px] h-[160%] -rotate-[15deg]"
             style={{
               background:
                 'linear-gradient(180deg, transparent 0%, #E11D48 26%, #FDE68A 50%, #E6A83A 64%, #10B981 82%, transparent 100%)',
@@ -659,140 +659,39 @@ export function ArenaView({
           />
 
           <div className="relative z-10 w-full max-w-[920px] flex items-center justify-center">
-            {/* کارت بازیکن (راست در RTL) با برش مورب تهاجمی */}
+            {/* کارت حریف (اولین فرزند در RTL => سمت راست، هم‌راستا با تیم حریف) با برش مورب تهاجمی */}
             <div
               className="vs-card-right relative flex-1 min-w-0 p-[2px]"
               style={{
-                clipPath: 'polygon(44px 0, 100% 0, calc(100% - 20px) 100%, 0 100%)',
-                background: 'linear-gradient(135deg, #10B981 0%, #38BDF8 58%, #1E293B 100%)',
+                clipPath: 'polygon(0 0, calc(100% - 20px) 0, 100% 100%, 44px 100%)',
+                background: 'linear-gradient(135deg, #E11D48 0%, #9F1239 58%, #1E293B 100%)',
               }}
             >
               <div
                 className="relative min-h-[168px] overflow-hidden bg-[#0D111A] pr-7 pl-14 py-6 flex items-center"
                 style={{
-                  clipPath: 'polygon(43px 0, 100% 0, calc(100% - 20px) 100%, 1px 100%)',
-                }}
-              >
-                <BannerBackground bannerId={playerBannerId} />
-
-                {/* واترمارک قدی قهرمان اول تیم بازیکن */}
-                {vsPlayerHeroId && (
-                  <SmartImage
-                    src={getCharacterStandUrl(vsPlayerHeroId)}
-                    alt=""
-                    className="pointer-events-none absolute -bottom-2 left-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 select-none"
-                    fallback={null}
-                  />
-                )}
-
-                {/* نوار سبز تفکیک لبه داخلی */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-gradient-to-b from-[#10B981] via-[#38BDF8] to-[#10B981]"
-                />
-
-                <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-                  <div className="shrink-0 rounded-full ring-2 ring-[#10B981]/80">
-                    <AvatarFrame
-                      frameId={playerFrameId}
-                      collectorAvatarId={playerCollectorAvatarId}
-                      sizeClass="h-16 w-16"
-                    >
-                      {vsPlayerHeroId ? (
-                        <SmartImage
-                          src={getCharacterPortraitUrl(vsPlayerHeroId)}
-                          alt={playerName}
-                          className="h-full w-full object-cover object-top"
-                          fallback={
-                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
-                              <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
-                            </div>
-                          }
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
-                          <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
-                        </div>
-                      )}
-                    </AvatarFrame>
-                  </div>
-                  <div className="min-w-0 flex flex-col items-start gap-1.5">
-                    <span className="text-[9.5px] font-bold tracking-wide text-[#38BDF8] px-1.5 py-[1px] bg-[#0F1D2E] border border-[#38BDF8]/45">
-                      شما
-                    </span>
-                    <div className="font-display text-2xl text-[#F1EFEA] truncate leading-none pt-0.5 max-w-[210px]">
-                      {playerName}
-                    </div>
-                    <PlayerTitleBadge titleId={playerTitleId} compact className="w-fit" />
-                    <div className="text-[11px] font-bold text-[#E6A83A] flex items-center gap-1 num-live">
-                      <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
-                      <span>{formatFaNumber(playerTrophies)}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* نشان برخورد هندسی مرکز صحنه (Hex Clash Crest) */}
-            <div className="vs-badge-slam relative z-20 shrink-0 -mx-7 flex items-center justify-center">
-              <div
-                className="w-[122px] h-[116px] p-[2.5px]"
-                style={{
-                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
-                  background: 'linear-gradient(155deg, #FDE68A 0%, #E6A83A 46%, #E11D48 100%)',
-                }}
-              >
-                <div
-                  className="h-full w-full flex flex-col items-center justify-center gap-0.5 px-2"
-                  style={{
-                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
-                    background: 'radial-gradient(circle at 50% 42%, #241914 0%, #11151E 58%, #090B10 100%)',
-                  }}
-                >
-                  <GameIcon name="swords" className="h-7 w-7 text-[#E6A83A]" />
-                  <span
-                    className="font-display text-[26px] text-[#FFF8E7] leading-none whitespace-nowrap pt-0.5"
-                    style={{ textShadow: '0 2px 0 #472404' }}
-                  >
-                    در برابر
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* کارت حریف (چپ در RTL) با برش مورب تهاجمی */}
-            <div
-              className="vs-card-left relative flex-1 min-w-0 p-[2px]"
-              style={{
-                clipPath: 'polygon(20px 0, 100% 0, calc(100% - 44px) 100%, 0 100%)',
-                background: 'linear-gradient(225deg, #E11D48 0%, #9F1239 58%, #1E293B 100%)',
-              }}
-            >
-              <div
-                className="relative min-h-[168px] overflow-hidden bg-[#0D111A] pl-7 pr-14 py-6 flex items-center justify-end"
-                style={{
-                  clipPath: 'polygon(20px 0, calc(100% - 1px) 0, calc(100% - 43px) 100%, 0 100%)',
+                  clipPath: 'polygon(1px 0, calc(100% - 20px) 0, 100% 100%, 43px 100%)',
                 }}
               >
                 <BannerBackground bannerId={opponentBannerId} />
 
-                {/* واترمارک قدی قهرمان اول تیم حریف */}
+                {/* واترمارک قدی قهرمان اول تیم حریف (رو به چپ به‌سمت بازیکن) */}
                 {vsOpponentHeroId && (
                   <SmartImage
                     src={getCharacterStandUrl(vsOpponentHeroId)}
                     alt=""
-                    className="pointer-events-none absolute -bottom-2 right-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 scale-x-[-1] select-none"
+                    className="pointer-events-none absolute -bottom-2 left-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 scale-x-[-1] select-none"
                     fallback={null}
                   />
                 )}
 
-                {/* نوار سرخ تفکیک لبه داخلی */}
+                {/* نوار سرخ تفکیک لبه خارجی */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-[#E11D48] via-[#FB7185] to-[#E11D48]"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-gradient-to-b from-[#E11D48] via-[#FB7185] to-[#E11D48]"
                 />
 
-                <div className="relative z-10 flex flex-row-reverse items-center gap-3.5 text-left min-w-0">
+                <div className="relative z-10 flex items-center gap-3.5 min-w-0">
                   <div className="shrink-0 rounded-full ring-2 ring-[#E11D48]/80">
                     <AvatarFrame
                       frameId={opponentFrameId}
@@ -817,7 +716,7 @@ export function ArenaView({
                       )}
                     </AvatarFrame>
                   </div>
-                  <div className="min-w-0 flex flex-col items-end gap-1.5">
+                  <div className="min-w-0 flex flex-col items-start gap-1.5">
                     <span className="text-[9.5px] font-bold tracking-wide text-[#FDA4AF] px-1.5 py-[1px] bg-[#260D15] border border-[#E11D48]/45">
                       {matchMode === 'pve' ? 'باس مرحله' : 'حریف'}
                     </span>
@@ -828,6 +727,107 @@ export function ArenaView({
                     <div className="text-[11px] font-bold text-[#FDA4AF] flex items-center gap-1 num-live">
                       <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E11D48]" />
                       <span>{formatFaNumber(opponentTrophies)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* نشان برخورد هندسی مرکز صحنه (Hex Clash Crest) */}
+            <div className="vs-badge-slam relative z-20 shrink-0 -mx-7 flex items-center justify-center">
+              <div
+                className="w-[122px] h-[116px] p-[2.5px]"
+                style={{
+                  clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                  background: 'linear-gradient(205deg, #FDE68A 0%, #E6A83A 46%, #E11D48 100%)',
+                }}
+              >
+                <div
+                  className="h-full w-full flex flex-col items-center justify-center gap-0.5 px-2"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
+                    background: 'radial-gradient(circle at 50% 42%, #241914 0%, #11151E 58%, #090B10 100%)',
+                  }}
+                >
+                  <GameIcon name="swords" className="h-7 w-7 text-[#E6A83A]" />
+                  <span
+                    className="font-display text-[26px] text-[#FFF8E7] leading-none whitespace-nowrap pt-0.5"
+                    style={{ textShadow: '0 2px 0 #472404' }}
+                  >
+                    در برابر
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* کارت بازیکن (سومین فرزند در RTL => سمت چپ، هم‌راستا با تیم خودی) با برش مورب تهاجمی */}
+            <div
+              className="vs-card-left relative flex-1 min-w-0 p-[2px]"
+              style={{
+                clipPath: 'polygon(0 0, calc(100% - 44px) 0, 100% 100%, 20px 100%)',
+                background: 'linear-gradient(225deg, #10B981 0%, #38BDF8 58%, #1E293B 100%)',
+              }}
+            >
+              <div
+                className="relative min-h-[168px] overflow-hidden bg-[#0D111A] pl-7 pr-14 py-6 flex items-center justify-end"
+                style={{
+                  clipPath: 'polygon(0 0, calc(100% - 43px) 0, calc(100% - 1px) 100%, 20px 100%)',
+                }}
+              >
+                <BannerBackground bannerId={playerBannerId} />
+
+                {/* واترمارک قدی قهرمان اول تیم بازیکن (رو به راست به‌سمت حریف) */}
+                {vsPlayerHeroId && (
+                  <SmartImage
+                    src={getCharacterStandUrl(vsPlayerHeroId)}
+                    alt=""
+                    className="pointer-events-none absolute -bottom-2 right-8 h-[196px] w-[150px] object-contain object-bottom opacity-20 select-none"
+                    fallback={null}
+                  />
+                )}
+
+                {/* نوار سبز تفکیک لبه خارجی */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-[#10B981] via-[#38BDF8] to-[#10B981]"
+                />
+
+                <div className="relative z-10 flex flex-row-reverse items-center gap-3.5 text-left min-w-0">
+                  <div className="shrink-0 rounded-full ring-2 ring-[#10B981]/80">
+                    <AvatarFrame
+                      frameId={playerFrameId}
+                      collectorAvatarId={playerCollectorAvatarId}
+                      sizeClass="h-16 w-16"
+                    >
+                      {vsPlayerHeroId ? (
+                        <SmartImage
+                          src={getCharacterPortraitUrl(vsPlayerHeroId)}
+                          alt={playerName}
+                          className="h-full w-full object-cover object-top"
+                          fallback={
+                            <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                              <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-[#181E2B] flex items-center justify-center">
+                          <GameIcon name="crown" className="h-7 w-7 text-[#E6A83A]" />
+                        </div>
+                      )}
+                    </AvatarFrame>
+                  </div>
+                  <div className="min-w-0 flex flex-col items-end gap-1.5">
+                    <span className="text-[9.5px] font-bold tracking-wide text-[#38BDF8] px-1.5 py-[1px] bg-[#0F1D2E] border border-[#38BDF8]/45">
+                      شما
+                    </span>
+                    <div className="font-display text-2xl text-[#F1EFEA] truncate leading-none pt-0.5 max-w-[210px]">
+                      {playerName}
+                    </div>
+                    <PlayerTitleBadge titleId={playerTitleId} compact className="w-fit" />
+                    <div className="text-[11px] font-bold text-[#E6A83A] flex items-center gap-1 num-live">
+                      <GameIcon name="trophy" className="h-3.5 w-3.5 text-[#E6A83A]" />
+                      <span>{formatFaNumber(playerTrophies)}</span>
                     </div>
                   </div>
                 </div>

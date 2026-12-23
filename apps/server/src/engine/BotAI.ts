@@ -170,6 +170,8 @@ export class BotAI {
           taunters,
           params.randomTargetRate,
           rng,
+          slot,
+          difficulty,
         );
         if (skill.target === 'single_enemy' && !targetId) continue;
 
@@ -195,9 +197,10 @@ export class BotAI {
       }
     }
 
-    if (candidates.length === 0) return null;
+    const usefulCandidates = candidates.filter((c) => c.score > 0);
+    if (usefulCandidates.length === 0) return null;
 
-    const hasUltimateCandidate = candidates.some((c) => c.action.skillSlot === 'ultimate');
+    const hasUltimateCandidate = usefulCandidates.some((c) => c.action.skillSlot === 'ultimate');
     const canEarlyEnd = options?.actionsTakenThisTurn !== 0;
     if (canEarlyEnd && !hasUltimateCandidate) {
       if (
@@ -216,14 +219,14 @@ export class BotAI {
       }
     }
 
-    candidates.sort((a, b) => b.score - a.score);
+    usefulCandidates.sort((a, b) => b.score - a.score);
 
-    let selectionPool = candidates;
+    let selectionPool = usefulCandidates;
     if (
-      candidates[0]?.action.skillSlot === 'ultimate' &&
+      usefulCandidates[0]?.action.skillSlot === 'ultimate' &&
       params.delayUltimateChance > 0
     ) {
-      const nonUltCandidates = candidates.filter((c) => c.action.skillSlot !== 'ultimate');
+      const nonUltCandidates = usefulCandidates.filter((c) => c.action.skillSlot !== 'ultimate');
       if (nonUltCandidates.length > 0 && rng() < params.delayUltimateChance) {
         selectionPool = nonUltCandidates;
       }
@@ -312,6 +315,8 @@ export class BotAI {
     taunters: BattleUnit[],
     randomTargetRate: number,
     rng: () => number,
+    slot?: SkillSlot,
+    difficulty?: BotDifficulty,
   ): string | undefined {
     if (skill.target === 'single_enemy') {
       // قانون Taunt: اگر دشمنی Taunt دارد، فقط از بین Tauntها انتخاب کن
@@ -345,6 +350,22 @@ export class BotAI {
         if (Math.abs(aScore - bScore) > 0.01) return aScore - bScore;
         return a.hp - b.hp;
       });
+
+      // جلوگیری از اورکیل اولتیمیت تک‌هدف در سطوح skilled/master
+      if (
+        slot === 'ultimate' &&
+        (difficulty === 'skilled' || difficulty === 'master') &&
+        aliveEnemies.length > 1
+      ) {
+        const lowestEnemyHpRatio = Math.min(...aliveEnemies.map((e) => e.hp / e.maxHp));
+        if (lowestEnemyHpRatio < 0.12) {
+          const viableTargets = sorted.filter((e) => e.hp / e.maxHp > 0.25);
+          if (viableTargets.length > 0) {
+            return viableTargets[0]?.instanceId;
+          }
+        }
+      }
+
       return sorted[0]?.instanceId;
     }
 
@@ -403,20 +424,24 @@ export class BotAI {
     if (hasHeal && !hasDamage) {
       if (slot === 'ultimate' && lowestAllyRatio >= 0.72 && avgAllyRatio > 0.8) {
         // تیم سالم است؛ آلتیمیت هیل را هدر نده
-        score -= 950;
+        return -100;
       } else if (lowestAllyRatio < 0.5) {
         score += 350;
       } else if (lowestAllyRatio < 0.75) {
         score += 120;
       } else {
         // تیم تقریباً پر است، انرژی را برای هیل هدر نده
-        score -= 220;
+        return -100;
       }
     }
 
     if (hasShield && !hasDamage) {
-      const casterShield = caster.shields.reduce((sum, s) => sum + s.amount, 0);
-      if (lowestAllyRatio < 0.65 || casterShield === 0) {
+      const shieldTarget =
+        skill.target === 'single_ally' && targetId
+          ? (aliveAllies.find((a) => a.instanceId === targetId) ?? caster)
+          : caster;
+      const targetShield = shieldTarget.shields.reduce((sum, s) => sum + s.amount, 0);
+      if (lowestAllyRatio < 0.65 || targetShield === 0) {
         score += 110;
       } else {
         score -= 100;
@@ -424,7 +449,22 @@ export class BotAI {
     }
 
     // ۳. ارزش کنترل دشمن (Stun / Freeze) و Taunt
-    if (hasControl) score += 90;
+    if (hasControl) {
+      const canApplyNewControl =
+        skill.target === 'all_enemies'
+          ? aliveEnemies.some((e) => !this.hasStatus(e, 'stun') && !this.hasStatus(e, 'freeze'))
+          : skill.target === 'single_enemy' && targetId
+            ? (() => {
+                const target = aliveEnemies.find((e) => e.instanceId === targetId);
+                return Boolean(
+                  target && !this.hasStatus(target, 'stun') && !this.hasStatus(target, 'freeze'),
+                );
+              })()
+            : aliveEnemies.some((e) => !this.hasStatus(e, 'stun') && !this.hasStatus(e, 'freeze'));
+      if (canApplyNewControl) {
+        score += 90;
+      }
+    }
     if (hasTaunt && !this.hasStatus(caster, 'taunt')) score += 80;
 
     // ۴. ارزش هدف‌گیری دشمن کم‌جان و AoE

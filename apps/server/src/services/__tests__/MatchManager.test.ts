@@ -647,4 +647,55 @@ describe('MatchManager', () => {
     mm.cleanupMatch(match.matchId);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('applies tiered botDifficulty across all 5 PvE stages', () => {
+    vi.useFakeTimers();
+    const expectedDifficulties = ['novice', 'intermediate', 'intermediate', 'skilled', 'master'];
+    expect(PVE_STAGES.map((s) => s.botDifficulty)).toEqual(expectedDifficulties);
+
+    const mm = new MatchManager({ onEvents: vi.fn() });
+    for (let i = 0; i < PVE_STAGES.length; i += 1) {
+      const stage = PVE_STAGES[i]!;
+      const { match } = mm.createPveMatch(
+        `sock_pve_diff_${i}`,
+        `user_pve_diff_${i}`,
+        [
+          { characterId: 'han_yoojin', level: 1 },
+          { characterId: 'jin_taekyung', level: 1 },
+          { characterId: 'ryu_hanbin', level: 1 },
+        ],
+        stage,
+      );
+      expect(match.botDifficulty).toBe(expectedDifficulties[i]);
+      expect(match.participants.p2.username).toBe(stage.enemyNameFa || stage.titleFa);
+      mm.cleanupMatch(match.matchId);
+    }
+  });
+
+  it('preserves avgPlayerLevel - 1 reduction for novice bots in ranked bot mode even for rare/epic heroes', () => {
+    vi.useFakeTimers();
+    const mm = new MatchManager({ onEvents: vi.fn() });
+
+    const { match } = mm.createBotMatch(
+      'sock_novice_bot',
+      'user_novice_bot',
+      [
+        { characterId: 'han_yoojin', level: 3 },
+        { characterId: 'jin_taekyung', level: 3 },
+        { characterId: 'ryu_hanbin', level: 3 },
+      ],
+      [
+        { characterId: 'jin_muwon', level: 2 }, // rare (startLevel 3)
+        { characterId: 'arthur_leywin', level: 2 }, // epic (startLevel 5)
+        { characterId: 'khun_aguero', level: 2 }, // rare (startLevel 3)
+      ],
+      {
+        mode: 'bot',
+        botDifficulty: 'novice',
+      },
+    );
+
+    expect(match.state.players.p2.units.map((u) => u.level)).toEqual([2, 2, 2]);
+    mm.cleanupMatch(match.matchId);
+  });
 });

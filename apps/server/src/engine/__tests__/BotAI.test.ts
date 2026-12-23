@@ -295,4 +295,62 @@ describe('BotAI', () => {
     expect(action).not.toBeNull();
     expect(!(action?.casterId === healer.instanceId && action?.skillSlot === 'ultimate')).toBe(true);
   });
+
+  it('returns null at 0 energy when the only available action is a pure-heal ultimate on a 100%-HP team', () => {
+    const state = createTestState();
+    state.players.p2.energy = 0;
+    for (const u of state.players.p2.units) {
+      u.hp = u.maxHp;
+      u.aura = 0;
+    }
+    const healer = state.players.p2.units[2]!; // bai_xiaochun (pure-heal ultimate)
+    healer.aura = 100;
+
+    const action = botAI.decideNextAction(state, 'p2', 'master', noMistakeRng);
+    expect(action).toBeNull();
+  });
+
+  it('does not grant the +90 control bonus when the selected single-enemy target is already stunned', () => {
+    const state = createTestState();
+    const arthur = state.players.p2.units[1]!; // arthur_leywin (tactical: single_enemy freeze)
+    const target = state.players.p1.units[0]!;
+    const arthurDef = CHARACTER_BY_ID.get(arthur.characterId)!;
+    const scoreAction = (
+      botAI as unknown as {
+        scoreAction: (
+          slot: 'basic' | 'tactical' | 'ultimate',
+          skill: typeof arthurDef.skills.tactical,
+          caster: typeof arthur,
+          teamEnergy: number,
+          aliveAllies: typeof state.players.p2.units,
+          aliveEnemies: typeof state.players.p1.units,
+          targetId?: string,
+        ) => number;
+      }
+    ).scoreAction.bind(botAI);
+
+    const scoreUnstunned = scoreAction(
+      'tactical',
+      arthurDef.skills.tactical,
+      arthur,
+      state.players.p2.energy,
+      state.players.p2.units,
+      state.players.p1.units,
+      target.instanceId,
+    );
+
+    target.statuses.push({ id: 'stun', value: 1, duration: 1 });
+
+    const scoreStunned = scoreAction(
+      'tactical',
+      arthurDef.skills.tactical,
+      arthur,
+      state.players.p2.energy,
+      state.players.p2.units,
+      state.players.p1.units,
+      target.instanceId,
+    );
+
+    expect(scoreUnstunned - scoreStunned).toBe(90);
+  });
 });

@@ -8,7 +8,9 @@ import {
   MatchmakingService,
   NATURAL_BOT_NAMES,
   PVP_REMATCH_COOLDOWN_MS,
+  TournamentMatchmakingService,
   buildLevelMatchedBot,
+  buildTournamentBot,
   computeBotFallbackDelayMs,
   computeMatchmakingRating,
   pickNaturalBotName,
@@ -507,5 +509,82 @@ describe('MatchmakingService', () => {
         process.env.ALLOW_SAME_IP_PVP = prevAllow;
       }
     }
+  });
+
+  it('scales buildTournamentBot difficulty by currentWins', () => {
+    expect(buildTournamentBot(500, () => 0.5, undefined, 0).difficulty).toBe('intermediate');
+    expect(buildTournamentBot(500, () => 0.5, undefined, 3).difficulty).toBe('skilled');
+    expect(buildTournamentBot(500, () => 0.5, undefined, 5).difficulty).toBe('master');
+  });
+
+  it('removes previous queue entry via cancelByUserId when same user queues from a second tab', () => {
+    vi.useFakeTimers();
+    const onBotMatched = vi.fn();
+    const mm = new MatchmakingService({ onPvpMatched: vi.fn(), onBotMatched }, { botFallbackMs: 10_000 });
+    const team = [
+      { characterId: 'han_yoojin', level: 3 },
+      { characterId: 'jin_taekyung', level: 3 },
+      { characterId: 'ryu_hanbin', level: 3 },
+    ];
+
+    mm.enqueue({
+      socketId: 'tab_1',
+      dbUserId: 'same_user',
+      userId: 'ext_same',
+      username: 'Player',
+      trophies: 500,
+      team,
+      totalMatchesPlayed: 5,
+    });
+    expect(mm.getQueueSize()).toBe(1);
+
+    mm.enqueue({
+      socketId: 'tab_2',
+      dbUserId: 'same_user',
+      userId: 'ext_same',
+      username: 'Player',
+      trophies: 500,
+      team,
+      totalMatchesPlayed: 5,
+    });
+    expect(mm.getQueueSize()).toBe(1);
+    expect(mm.getEntry('tab_1')).toBeUndefined();
+    expect(mm.getEntry('tab_2')).toBeDefined();
+
+    vi.advanceTimersByTime(10_500);
+    expect(onBotMatched).toHaveBeenCalledTimes(1);
+    expect(onBotMatched.mock.calls[0]?.[0]?.socketId).toBe('tab_2');
+    mm.dispose();
+
+    const onTournBotMatched = vi.fn();
+    const tm = new TournamentMatchmakingService(
+      { onPvpMatched: vi.fn(), onBotMatched: onTournBotMatched },
+      { botFallbackMs: 10_000 },
+    );
+    tm.enqueue({
+      socketId: 't_tab_1',
+      dbUserId: 'same_user',
+      userId: 'ext_same',
+      username: 'Player',
+      trophies: 500,
+      team,
+      currentWins: 0,
+    });
+    tm.enqueue({
+      socketId: 't_tab_2',
+      dbUserId: 'same_user',
+      userId: 'ext_same',
+      username: 'Player',
+      trophies: 500,
+      team,
+      currentWins: 3,
+    });
+    expect(tm.getQueueSize()).toBe(1);
+
+    vi.advanceTimersByTime(10_500);
+    expect(onTournBotMatched).toHaveBeenCalledTimes(1);
+    expect(onTournBotMatched.mock.calls[0]?.[0]?.socketId).toBe('t_tab_2');
+    expect(onTournBotMatched.mock.calls[0]?.[1]?.difficulty).toBe('skilled');
+    tm.dispose();
   });
 });
