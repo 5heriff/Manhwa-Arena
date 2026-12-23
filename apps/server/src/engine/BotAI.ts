@@ -53,7 +53,7 @@ export const BOT_DIFFICULTY_PARAMS: Readonly<Record<BotDifficulty, BotDifficulty
     delayUltimateChance: 0,
   },
   master: {
-    mistakeRate: 0.04,
+    mistakeRate: 0,
     mistakePoolDepth: 2,
     randomTargetRate: 0,
     earlyEndChanceAt1Energy: 0,
@@ -63,12 +63,15 @@ export const BOT_DIFFICULTY_PARAMS: Readonly<Record<BotDifficulty, BotDifficulty
 };
 
 /**
- * تعیین سطح سختی ربات بر اساس کاپ بازیکن و تعداد باخت متوالی اخیر.
- * سقف سختی قفل شده روی 'master' است و پس از ۲ باخت متوالی یک پله کاهش می‌یابد.
+ * تعیین سطح سختی ربات بر اساس کاپ بازیکن، نوار باخت و نوار برد متوالی اخیر.
+ * سقف سختی قفل شده روی 'master' است:
+ * - با ۳+ برد متوالی، سختی یک پله افزایش می‌یابد.
+ * - با ۲+ باخت متوالی، فقط در کاپ زیر ۱۰۰۰ سختی یک پله کاهش می‌یابد.
  */
 export function resolveBotDifficulty(
   trophies: number,
   recentLossStreak = 0,
+  recentWinStreak = 0,
 ): BotDifficulty {
   let index = 0;
   if (trophies >= 1400) {
@@ -81,7 +84,9 @@ export function resolveBotDifficulty(
     index = 0; // novice
   }
 
-  if (recentLossStreak >= 2) {
+  if (recentWinStreak >= 3) {
+    index = Math.min(BOT_DIFFICULTY_ORDER.length - 1, index + 1);
+  } else if (recentLossStreak >= 2 && trophies < 1000) {
     index = Math.max(0, index - 1);
   }
 

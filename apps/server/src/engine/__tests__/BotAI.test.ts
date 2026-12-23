@@ -49,12 +49,22 @@ describe('BotAI', () => {
     expect(resolveBotDifficulty(5000)).toBe('master');
   });
 
-  it('lowers bot difficulty by one step after 2+ consecutive losses', () => {
+  it('lowers bot difficulty by one step after 2+ consecutive losses only below 1000 trophies', () => {
     expect(resolveBotDifficulty(1600, 1)).toBe('master');
-    expect(resolveBotDifficulty(1600, 2)).toBe('skilled');
+    expect(resolveBotDifficulty(1600, 2)).toBe('master');
+    expect(resolveBotDifficulty(1000, 3)).toBe('skilled');
+    expect(resolveBotDifficulty(999, 2)).toBe('intermediate');
     expect(resolveBotDifficulty(900, 2)).toBe('intermediate');
     expect(resolveBotDifficulty(400, 3)).toBe('novice');
     expect(resolveBotDifficulty(100, 5)).toBe('novice');
+  });
+
+  it('raises bot difficulty by one step on a 3+ win streak and caps at master', () => {
+    expect(resolveBotDifficulty(0, 0, 2)).toBe('novice');
+    expect(resolveBotDifficulty(0, 0, 3)).toBe('intermediate');
+    expect(resolveBotDifficulty(300, 0, 3)).toBe('skilled');
+    expect(resolveBotDifficulty(800, 0, 4)).toBe('master');
+    expect(resolveBotDifficulty(1500, 0, 5)).toBe('master');
   });
 
   it('defines exact difficulty tuning parameters', () => {
@@ -83,7 +93,7 @@ describe('BotAI', () => {
       delayUltimateChance: 0,
     });
     expect(BOT_DIFFICULTY_PARAMS.master).toEqual({
-      mistakeRate: 0.04,
+      mistakeRate: 0,
       mistakePoolDepth: 2,
       randomTargetRate: 0,
       earlyEndChanceAt1Energy: 0,
@@ -182,7 +192,7 @@ describe('BotAI', () => {
     botUnit.aura = 100;
     state.players.p2.energy = 4;
 
-    // 0.05 < novice.delayUltimateChance (0.35), and >= master.mistakeRate (0.04)
+    // 0.05 < novice.delayUltimateChance (0.35), and master has mistakeRate 0
     const noviceDecision = botAI.decideNextAction(state, 'p2', 'novice', () => 0.05);
     expect(noviceDecision).not.toBeNull();
     expect(noviceDecision?.skillSlot).not.toBe('ultimate');
@@ -235,8 +245,8 @@ describe('BotAI', () => {
       u.aura = 0;
     }
 
-    // Zero randomTargetRate: even with rng = 0.05 (above mistakeRate 0.04), focuses lowest-HP enemy
-    const focusedAction = botAI.decideNextAction(state, 'p2', 'master', () => 0.05);
+    // Zero randomTargetRate and zero mistakeRate: focuses lowest-HP enemy even at rng = 0
+    const focusedAction = botAI.decideNextAction(state, 'p2', 'master', () => 0);
     expect(focusedAction).not.toBeNull();
     expect(focusedAction?.targetId).toBe(lowEnemy.instanceId);
 

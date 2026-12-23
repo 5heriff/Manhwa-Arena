@@ -46,10 +46,12 @@ export interface MatchmakingPlayerEntry {
   trophies: number;
   team: TeamMemberSelection[];
   avgTeamLevel: number;
+  effectiveTeamLevel: number;
   teamLevelSum: number;
   rating: number;
   totalMatchesPlayed: number;
   recentLossStreak?: number;
+  recentWinStreak?: number;
   clientIp?: string;
   botFallbackDelayMs: number;
   joinedAt: number;
@@ -82,6 +84,28 @@ export function computeMatchmakingRating(trophies: number, teamLevelSum: number)
 export function computeAvgTeamLevel(team: readonly TeamMemberSelection[]): number {
   if (team.length === 0) return 1;
   return team.reduce((sum, m) => sum + m.level, 0) / team.length;
+}
+
+/**
+ * سطح مؤثر تیم برای جلوگیری از سندبگینگ (مثلاً ترکیب [7, 1, 1]):
+ * max(avg, max - 1) گرد شده به عدد صحیح با حداقل ۱.
+ */
+export function computeEffectiveTeamLevel(team: readonly TeamMemberSelection[]): number {
+  if (team.length === 0) return 1;
+  const avg = computeAvgTeamLevel(team);
+  const max = Math.max(...team.map((m) => m.level));
+  return Math.max(1, Math.round(Math.max(avg, max - 1)));
+}
+
+/**
+ * کف قدرت ربات بر اساس ۵ لیگ کاپ بازی (هم‌تراز با سقف maxLevel کاتالوگ characters.json).
+ */
+export function resolveLeagueBotFloorLevel(trophies: number): number {
+  if (trophies >= 2000) return 8; // پادشاه سایه‌ها
+  if (trophies >= 1000) return 6; // رنک S — استاد
+  if (trophies >= 500) return 4;  // رنک A — طلا
+  if (trophies >= 200) return 2;  // رنک C — نقره
+  return 1;                       // رنک E — برنز
 }
 
 /**
@@ -150,7 +174,7 @@ function pickBotCosmeticsByTrophies(
 function pickBalancedBotCharacters(
   pool: readonly (typeof CHARACTERS)[number][],
   rng: () => number,
-  options?: { allowHealer?: boolean },
+  options?: { allowHealer?: boolean; preferSynergy?: boolean; requireHighRarity?: boolean },
 ): (typeof CHARACTERS)[number][] {
   const nonHealers =
     options?.allowHealer === false ? pool.filter((c) => c.role !== 'healer') : pool;
@@ -163,13 +187,82 @@ function pickBalancedBotCharacters(
   const picked: (typeof CHARACTERS)[number][] = [];
   const isSustain = (role: string) => role === 'healer' || role === 'support';
   const isDamage = (role: string) => role === 'dps' || role === 'bruiser';
+  const isHighRarity = (c: (typeof CHARACTERS)[number]) =>
+    c.rarity === 'epic' || c.rarity === 'legendary';
 
   let sustainCount = 0;
 
+  const tryPick = (candidate: (typeof CHARACTERS)[number] | undefined): void => {
+    if (!candidate) return;
+    if (picked.length >= TEAM_SIZE) return;
+    if (picked.some((p) => p.id === candidate.id)) return;
+    picked.push(candidate);
+    if (isSustain(candidate.role)) sustainCount += 1;
+  };
+
+  // چیدمان سینرژی‌دار: انتخاب ۲ قهرمان هم‌جناح (ترجیحاً شامل ۱ دمیج‌دیلر)
+  if (options?.preferSynergy) {
+    const byFaction = new Map<string, (typeof CHARACTERS)[number][]>();
+    for (const candidate of shuffled) {
+      const list = byFaction.get(candidate.faction) ?? [];
+      list.push(candidate);
+      byFaction.set(candidate.faction, list);
+    }
+    const eligibleFactions = [...byFaction.entries()].filter(([, list]) => list.length >= 2);
+    if (eligibleFactions.length > 0) {
+      const chosenMembers = pickFromList(eligibleFactions, rng, eligibleFactions[0]!)[1];
+      const firstInFaction =
+        (options.requireHighRarity
+          ? chosenMembers.find((c) => isHighRarity(c) && isDamage(c.role))
+          : undefined) ??
+        chosenMembers.find((c) => isDamage(c.role)) ??
+        (options.requireHighRarity ? chosenMembers.find(isHighRarity) : undefined) ??
+        chosenMembers[0];
+      tryPick(firstInFaction);
+
+      const remainingInFaction = chosenMembers.filter(
+        (c) => !picked.some((p) => p.id === c.id) && !(isSustain(c.role) && sustainCount >= 1),
+      );
+      const secondInFaction =
+        (!picked.some((p) => isDamage(p.role))
+          ? remainingInFaction.find((c) => isDamage(c.role))
+          : undefined) ??
+        (options.requireHighRarity && !picked.some(isHighRarity)
+          ? remainingInFaction.find(isHighRarity)
+          : undefined) ??
+        remainingInFaction[0];
+      tryPick(secondInFaction);
+    }
+  }
+
+  // تضمین حداقل ۱ قهرمان epic/legendary در لیگ‌های بالا (اگر در استخر موجود باشد)
+  if (
+    options?.requireHighRarity &&
+    picked.length < TEAM_SIZE &&
+    !picked.some(isHighRarity)
+  ) {
+    const highCandidates = shuffled.filter(
+      (c) =>
+        isHighRarity(c) &&
+        !picked.some((p) => p.id === c.id) &&
+        !(isSustain(c.role) && sustainCount >= 1),
+    );
+    const chosenHigh =
+      (!picked.some((p) => isDamage(p.role))
+        ? highCandidates.find((c) => isDamage(c.role))
+        : undefined) ?? highCandidates[0];
+    tryPick(chosenHigh);
+  }
+
   // اول حداقل ۱ قهرمان دمیج‌زن (dps/bruiser) انتخاب کن
-  const firstDamage = shuffled.find((c) => isDamage(c.role));
-  if (firstDamage) {
-    picked.push(firstDamage);
+  if (picked.length < TEAM_SIZE && !picked.some((p) => isDamage(p.role))) {
+    const firstDamage = shuffled.find(
+      (c) =>
+        isDamage(c.role) &&
+        !picked.some((p) => p.id === c.id) &&
+        !(isSustain(c.role) && sustainCount >= 1),
+    );
+    tryPick(firstDamage);
   }
 
   // بقیه اعضا با رعایت سقف ۱ هیلر/ساپورت
@@ -177,8 +270,7 @@ function pickBalancedBotCharacters(
     if (picked.length >= TEAM_SIZE) break;
     if (picked.some((p) => p.id === candidate.id)) continue;
     if (isSustain(candidate.role) && sustainCount >= 1) continue;
-    picked.push(candidate);
-    if (isSustain(candidate.role)) sustainCount += 1;
+    tryPick(candidate);
   }
 
   // اگر به هر دلیلی استخر کوچک بود و ۳ نفر پر نشد، باقیمانده را تکمیل کن
@@ -196,12 +288,12 @@ function pickBalancedBotCharacters(
 export interface BuildBotOptions {
   difficulty?: BotDifficulty;
   recentLossStreak?: number;
+  recentWinStreak?: number;
   excludeUsername?: string;
 }
 
 /**
- * ساخت تیم ربات هم‌سطح با تیم بازیکن بر اساس کاتالوگ characters.json
- * و بدون هیچ برتری ناعادلانه در سطح قهرمانان.
+ * ساخت تیم ربات با کف قدرت لیگ و فرمول ضدسندبگینگ بر اساس کاتالوگ characters.json.
  */
 export function buildLevelMatchedBot(
   playerTrophies: number,
@@ -209,45 +301,55 @@ export function buildLevelMatchedBot(
   rng: () => number = Math.random,
   options?: BuildBotOptions,
 ): GeneratedBotOpponent {
-  const avgPlayerLevel = Math.max(1, Math.round(computeAvgTeamLevel(playerTeam)));
+  const effectivePlayerLevel = computeEffectiveTeamLevel(playerTeam);
+  const leagueFloor = resolveLeagueBotFloorLevel(playerTrophies);
+  const baseTargetLevel = Math.max(effectivePlayerLevel, leagueFloor);
+  const recentLossStreak = options?.recentLossStreak ?? 0;
+  const recentWinStreak = options?.recentWinStreak ?? 0;
   const difficulty =
     options?.difficulty ??
-    resolveBotDifficulty(playerTrophies, options?.recentLossStreak ?? 0);
+    resolveBotDifficulty(playerTrophies, recentLossStreak, recentWinStreak);
 
-  // فقط کاراکترهایی انتخاب می‌شوند که startLevel آن‌ها از میانگین لول بازیکن بالاتر نباشد
+  // تعیین استخر قهرمانان ربات بر اساس baseTargetLevel (نه avg خام)
   const eligible = CHARACTERS.filter(
-    (c) => CHARACTERS_CATALOG.rarities[c.rarity].startLevel <= avgPlayerLevel,
+    (c) => CHARACTERS_CATALOG.rarities[c.rarity].startLevel <= baseTargetLevel,
   );
   const pool =
     eligible.length >= TEAM_SIZE
       ? eligible
       : CHARACTERS.filter((c) => c.rarity === 'common');
 
+  const preferSynergy =
+    difficulty === 'master' ? true : difficulty === 'skilled' ? rng() < 0.6 : false;
+
   const picked = pickBalancedBotCharacters(pool, rng, {
     allowHealer: difficulty !== 'novice',
+    preferSynergy,
+    requireHighRarity: leagueFloor >= 6,
   });
+
+  const minAllowedLevel = Math.max(leagueFloor, baseTargetLevel - 1);
 
   const team: TeamMemberSelection[] = picked.map((def) => {
     const rarity = CHARACTERS_CATALOG.rarities[def.rarity];
-    let desiredLevel = avgPlayerLevel;
+    let desiredLevel = baseTargetLevel;
 
-    if (avgPlayerLevel <= 1) {
+    if (baseTargetLevel <= 1) {
       desiredLevel = 1;
     } else if (difficulty === 'novice') {
-      // شانس بیشتر روی avgPlayerLevel - 1 (حداقل ۱)
-      desiredLevel = rng() < 0.85 ? avgPlayerLevel - 1 : avgPlayerLevel;
+      // شانس بیشتر روی پله پایین‌تر (ولی هرگز زیر کف لیگ نیاید)
+      desiredLevel = rng() < 0.85 ? minAllowedLevel : baseTargetLevel;
     } else if (difficulty === 'intermediate') {
-      // ترکیب avgPlayerLevel - 1 و avgPlayerLevel
-      desiredLevel = rng() < 0.5 ? avgPlayerLevel - 1 : avgPlayerLevel;
+      // ترکیب ۵۰/۵۰ بین پله پایین‌تر و baseTargetLevel (هرگز زیر کف لیگ نیاید)
+      desiredLevel = rng() < 0.5 ? minAllowedLevel : baseTargetLevel;
+    } else if (difficulty === 'skilled') {
+      desiredLevel = baseTargetLevel;
     } else {
-      // skilled و master: هم‌سطح دقیق avgPlayerLevel (هرگز بالاتر نرود)
-      desiredLevel = avgPlayerLevel;
+      // master: برابر baseTargetLevel، و با نوار برد ۳+ برابر baseTargetLevel + 1
+      desiredLevel = recentWinStreak >= 3 ? baseTargetLevel + 1 : baseTargetLevel;
     }
 
-    const clampedLevel = Math.max(
-      1,
-      Math.min(avgPlayerLevel, Math.min(rarity.maxLevel, desiredLevel)),
-    );
+    const clampedLevel = Math.max(1, Math.min(rarity.maxLevel, desiredLevel));
     return {
       characterId: def.id,
       level: clampedLevel,
@@ -330,7 +432,7 @@ export class MatchmakingService {
   public enqueue(
     entry: Omit<
       MatchmakingPlayerEntry,
-      'avgTeamLevel' | 'teamLevelSum' | 'rating' | 'botFallbackDelayMs' | 'joinedAt'
+      'avgTeamLevel' | 'effectiveTeamLevel' | 'teamLevelSum' | 'rating' | 'botFallbackDelayMs' | 'joinedAt'
     >,
   ): {
     immediateBot: boolean;
@@ -341,6 +443,7 @@ export class MatchmakingService {
 
     const teamLevelSum = entry.team.reduce((sum, m) => sum + m.level, 0);
     const avgTeamLevel = computeAvgTeamLevel(entry.team);
+    const effectiveTeamLevel = computeEffectiveTeamLevel(entry.team);
     const rating = computeMatchmakingRating(entry.trophies, teamLevelSum);
     const botFallbackDelayMs =
       this.fixedBotFallbackMs !== undefined
@@ -350,6 +453,7 @@ export class MatchmakingService {
     const fullEntry: MatchmakingPlayerEntry = {
       ...entry,
       avgTeamLevel,
+      effectiveTeamLevel,
       teamLevelSum,
       rating,
       botFallbackDelayMs,
@@ -392,11 +496,16 @@ export class MatchmakingService {
       const difficulty: BotDifficulty =
         stillWaiting.totalMatchesPlayed === 0
           ? 'novice'
-          : resolveBotDifficulty(stillWaiting.trophies, stillWaiting.recentLossStreak ?? 0);
+          : resolveBotDifficulty(
+              stillWaiting.trophies,
+              stillWaiting.recentLossStreak ?? 0,
+              stillWaiting.recentWinStreak ?? 0,
+            );
 
       const bot = buildLevelMatchedBot(stillWaiting.trophies, stillWaiting.team, this.rng, {
         difficulty,
         recentLossStreak: stillWaiting.recentLossStreak ?? 0,
+        recentWinStreak: stillWaiting.recentWinStreak ?? 0,
         excludeUsername: stillWaiting.username,
       });
       this.callbacks.onBotMatched(stillWaiting, bot);
@@ -498,12 +607,13 @@ export class MatchmakingService {
     const waitSec = Math.max(waitA, waitB);
 
     const trophyDiff = Math.abs(a.trophies - b.trophies);
-    const levelDiff = Math.abs(a.avgTeamLevel - b.avgTeamLevel);
+    const levelDiff = Math.abs(a.effectiveTeamLevel - b.effectiveTeamLevel);
+    const isHighTrophyMatch = Math.max(a.trophies, b.trophies) >= 1000;
     const hasNewbie =
-      a.avgTeamLevel <= MATCHMAKING_NEWBIE_LEVEL_THRESHOLD ||
-      b.avgTeamLevel <= MATCHMAKING_NEWBIE_LEVEL_THRESHOLD;
+      (a.effectiveTeamLevel <= MATCHMAKING_NEWBIE_LEVEL_THRESHOLD && a.trophies < 300) ||
+      (b.effectiveTeamLevel <= MATCHMAKING_NEWBIE_LEVEL_THRESHOLD && b.trophies < 300);
 
-    // سقف سخت دائمی برای تازه‌کارها (میانگین لول <= 2.0)
+    // سقف سخت دائمی فقط برای تازه‌کارهای واقعی (میانگین لول <= 2.0 و کاپ < 300)
     if (
       hasNewbie &&
       (levelDiff > MATCHMAKING_NEWBIE_MAX_LEVEL_DIFF ||
@@ -512,26 +622,26 @@ export class MatchmakingService {
       return false;
     }
 
-    // از ۳۸ ثانیه به بعد: سقف سخت اختلاف لول <= 2.5 و کاپ <= 450
+    // از ۳۸ ثانیه به بعد: سقف سخت اختلاف کاپ <= 450 (در زیر ۱۰۰۰ کاپ، اختلاف لول <= 2.5)
     if (waitSec >= MATCHMAKING_WINDOW_MEDIUM_SEC) {
       return (
         trophyDiff <= MATCHMAKING_LATE_MAX_TROPHY_DIFF &&
-        levelDiff <= MATCHMAKING_LATE_MAX_LEVEL_DIFF
+        (isHighTrophyMatch || levelDiff <= MATCHMAKING_LATE_MAX_LEVEL_DIFF)
       );
     }
 
-    // ۱۸ تا ۳۸ ثانیه: اختلاف کاپ <= 280 و اختلاف لول <= 2.5
+    // ۱۸ تا ۳۸ ثانیه: اختلاف کاپ <= 280 (در زیر ۱۰۰۰ کاپ، اختلاف لول <= 2.5)
     if (waitSec >= MATCHMAKING_WINDOW_TIGHT_SEC) {
       return (
         trophyDiff <= MATCHMAKING_TROPHY_DIFF_MEDIUM &&
-        levelDiff <= MATCHMAKING_LEVEL_DIFF_MEDIUM
+        (isHighTrophyMatch || levelDiff <= MATCHMAKING_LEVEL_DIFF_MEDIUM)
       );
     }
 
-    // ۰ تا ۱۸ ثانیه: اختلاف کاپ <= 120 و اختلاف میانگین لول تیم <= 1.5
+    // ۰ تا ۱۸ ثانیه: اختلاف کاپ <= 120 (در زیر ۱۰۰۰ کاپ، اختلاف میانگین لول تیم <= 1.5)
     return (
       trophyDiff <= MATCHMAKING_TROPHY_DIFF_TIGHT &&
-      levelDiff <= MATCHMAKING_LEVEL_DIFF_TIGHT
+      (isHighTrophyMatch || levelDiff <= MATCHMAKING_LEVEL_DIFF_TIGHT)
     );
   }
 

@@ -12,8 +12,10 @@ import {
   buildLevelMatchedBot,
   buildTournamentBot,
   computeBotFallbackDelayMs,
+  computeEffectiveTeamLevel,
   computeMatchmakingRating,
   pickNaturalBotName,
+  resolveLeagueBotFloorLevel,
 } from '../Matchmaking.js';
 
 describe('botNames', () => {
@@ -104,8 +106,257 @@ describe('MatchmakingService', () => {
     expect(bot.frameId).toBeTruthy();
     expect(bot.bannerId).toBeTruthy();
     expect(bot.difficulty).toBe('master');
-    // سقف منصفانه در master: هرگز بالاتر از میانگین لول بازیکن نرود
-    expect(bot.team.every((m) => m.level === 5)).toBe(true);
+    // کف لیگ در ۱۵۰۰ کاپ (رنک S) سطح ۶ است
+    expect(bot.team.every((m) => m.level === 6)).toBe(true);
+  });
+
+  it('computes effective team level to stop sandbagging ([7, 1, 1] -> 6)', () => {
+    expect(
+      computeEffectiveTeamLevel([
+        { characterId: 'han_yoojin', level: 5 },
+        { characterId: 'jin_taekyung', level: 5 },
+        { characterId: 'ryu_hanbin', level: 5 },
+      ]),
+    ).toBe(5);
+    expect(
+      computeEffectiveTeamLevel([
+        { characterId: 'sung_jinwoo', level: 7 },
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+      ]),
+    ).toBe(6);
+    expect(computeEffectiveTeamLevel([])).toBe(1);
+  });
+
+  it('resolves league bot floor levels across all 5 trophy tiers', () => {
+    expect(resolveLeagueBotFloorLevel(0)).toBe(1);
+    expect(resolveLeagueBotFloorLevel(199)).toBe(1);
+    expect(resolveLeagueBotFloorLevel(200)).toBe(2);
+    expect(resolveLeagueBotFloorLevel(499)).toBe(2);
+    expect(resolveLeagueBotFloorLevel(500)).toBe(4);
+    expect(resolveLeagueBotFloorLevel(999)).toBe(4);
+    expect(resolveLeagueBotFloorLevel(1000)).toBe(6);
+    expect(resolveLeagueBotFloorLevel(1999)).toBe(6);
+    expect(resolveLeagueBotFloorLevel(2000)).toBe(8);
+    expect(resolveLeagueBotFloorLevel(3500)).toBe(8);
+  });
+
+  it('pitted against 2000+ trophy low-level players, builds at least lv8 synergistic bot with epic/legendary hero', () => {
+    let seed = 424242;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const lowTeam = [
+      { characterId: 'han_yoojin', level: 1 },
+      { characterId: 'jin_taekyung', level: 2 },
+      { characterId: 'ryu_hanbin', level: 1 },
+    ];
+
+    for (let i = 0; i < 30; i += 1) {
+      const bot = buildLevelMatchedBot(2100, lowTeam, seededRng);
+      expect(bot.difficulty).toBe('master');
+      expect(bot.team).toHaveLength(3);
+      expect(bot.team.every((m) => m.level >= 8)).toBe(true);
+
+      const defs = bot.team.map((m) => CHARACTER_BY_ID.get(m.characterId)!);
+      const hasHighRarity = defs.some((d) => d.rarity === 'epic' || d.rarity === 'legendary');
+      expect(hasHighRarity).toBe(true);
+
+      const factionCounts = new Map<string, number>();
+      for (const d of defs) {
+        factionCounts.set(d.faction, (factionCounts.get(d.faction) ?? 0) + 1);
+      }
+      expect(Math.max(...factionCounts.values())).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('escalates difficulty on 3+ win streak, adds +1 level in master, and blocks loss-streak downgrade at 1000+', () => {
+    const teamLv5 = [
+      { characterId: 'han_yoojin', level: 5 },
+      { characterId: 'jin_taekyung', level: 5 },
+      { characterId: 'ryu_hanbin', level: 5 },
+    ];
+
+    // 700 کاپ: پایه skilled -> با ۳ برد متوالی به master ارتقا و سطح ربات +۱ می‌شود (۶)
+    const winStreakBot = buildLevelMatchedBot(700, teamLv5, () => 0.4, {
+      recentWinStreak: 3,
+    });
+    expect(winStreakBot.difficulty).toBe('master');
+    expect(winStreakBot.team.every((m) => m.level === 6)).toBe(true);
+
+    // سقف maxLevel کاتالوگ (۱۲) نباید شکسته شود
+    const lv12Team = [
+      { characterId: 'han_yoojin', level: 12 },
+      { characterId: 'jin_taekyung', level: 12 },
+      { characterId: 'ryu_hanbin', level: 12 },
+    ];
+    const cappedBot = buildLevelMatchedBot(2200, lv12Team, () => 0.4, {
+      recentWinStreak: 4,
+    });
+    expect(cappedBot.team.every((m) => m.level === 12)).toBe(true);
+
+    // ۲+ باخت متوالی در ۱۵۰۰ کاپ نباید سختی را پایین بیاورد
+    const noDowngradeBot = buildLevelMatchedBot(1500, teamLv5, () => 0.4, {
+      recentLossStreak: 3,
+    });
+    expect(noDowngradeBot.difficulty).toBe('master');
+    expect(noDowngradeBot.team.every((m) => m.level === 6)).toBe(true);
+  });
+
+  it('does not protect high-trophy lv1 players with newbie shield and ignores levelDiff at 1000+ trophies', () => {
+    const onPvpMatched = vi.fn();
+    const mm = new MatchmakingService(
+      { onPvpMatched, onBotMatched: vi.fn() },
+      { botFallbackMs: 60_000 },
+    );
+
+    mm.enqueue({
+      socketId: 's_sandbag',
+      dbUserId: 'u_sandbag',
+      userId: 'e_sandbag',
+      username: 'سندبگ',
+      trophies: 1500,
+      team: [
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+        { characterId: 'ryu_hanbin', level: 1 },
+      ],
+      totalMatchesPlayed: 40,
+    });
+
+    mm.enqueue({
+      socketId: 's_real',
+      dbUserId: 'u_real',
+      userId: 'e_real',
+      username: 'حریف_واقعی',
+      trophies: 1450,
+      team: [
+        { characterId: 'sung_jinwoo', level: 7 },
+        { characterId: 'chung_myung', level: 7 },
+        { characterId: 'kim_dokja', level: 7 },
+      ],
+      totalMatchesPlayed: 80,
+    });
+
+    expect(onPvpMatched).toHaveBeenCalledTimes(1);
+    expect(mm.getQueueSize()).toBe(0);
+    mm.dispose();
+  });
+
+  it('blocks [4, 1, 1] sandbagger from matching [1, 1, 1] newbie even after 40 seconds', () => {
+    vi.useFakeTimers();
+    const onPvpMatched = vi.fn();
+    const mm = new MatchmakingService(
+      { onPvpMatched, onBotMatched: vi.fn() },
+      { botFallbackMs: 60_000, scanIntervalMs: 2_000 },
+    );
+
+    mm.enqueue({
+      socketId: 's_sandbag_411',
+      dbUserId: 'u_sandbag_411',
+      userId: 'e_sandbag_411',
+      username: 'سندبگ_۴۱۱',
+      trophies: 150,
+      team: [
+        { characterId: 'han_yoojin', level: 4 },
+        { characterId: 'jin_taekyung', level: 1 },
+        { characterId: 'ryu_hanbin', level: 1 },
+      ],
+      totalMatchesPlayed: 15,
+    });
+
+    mm.enqueue({
+      socketId: 's_newbie_111',
+      dbUserId: 'u_newbie_111',
+      userId: 'e_newbie_111',
+      username: 'تازه‌وارد_۱۱۱',
+      trophies: 100,
+      team: [
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+        { characterId: 'ryu_hanbin', level: 1 },
+      ],
+      totalMatchesPlayed: 3,
+    });
+
+    vi.advanceTimersByTime(40_000);
+    expect(onPvpMatched).not.toHaveBeenCalled();
+    expect(mm.getQueueSize()).toBe(2);
+    mm.dispose();
+  });
+
+  it('blocks [7, 1, 1] sandbagger (effective 6) from matching [3, 3, 3] (effective 3) even after 40 seconds', () => {
+    vi.useFakeTimers();
+    const onPvpMatched = vi.fn();
+    const mm = new MatchmakingService(
+      { onPvpMatched, onBotMatched: vi.fn() },
+      { botFallbackMs: 60_000, scanIntervalMs: 2_000 },
+    );
+
+    mm.enqueue({
+      socketId: 's_sandbag_711',
+      dbUserId: 'u_sandbag_711',
+      userId: 'e_sandbag_711',
+      username: 'سندبگ_۷۱۱',
+      trophies: 500,
+      team: [
+        { characterId: 'sung_jinwoo', level: 7 },
+        { characterId: 'han_yoojin', level: 1 },
+        { characterId: 'jin_taekyung', level: 1 },
+      ],
+      totalMatchesPlayed: 25,
+    });
+
+    mm.enqueue({
+      socketId: 's_fair_333',
+      dbUserId: 'u_fair_333',
+      userId: 'e_fair_333',
+      username: 'متعادل_۳۳۳',
+      trophies: 500,
+      team: [
+        { characterId: 'han_yoojin', level: 3 },
+        { characterId: 'jin_taekyung', level: 3 },
+        { characterId: 'ryu_hanbin', level: 3 },
+      ],
+      totalMatchesPlayed: 20,
+    });
+
+    vi.advanceTimersByTime(40_000);
+    expect(onPvpMatched).not.toHaveBeenCalled();
+    expect(mm.getQueueSize()).toBe(2);
+    mm.dispose();
+  });
+
+  it('passes recentWinStreak from queue entry into bot fallback', () => {
+    vi.useFakeTimers();
+    const onBotMatched = vi.fn();
+    const mm = new MatchmakingService(
+      { onPvpMatched: vi.fn(), onBotMatched },
+      { botFallbackMs: 5_000, rng: () => 0.4 },
+    );
+
+    mm.enqueue({
+      socketId: 's_streak',
+      dbUserId: 'u_streak',
+      userId: 'e_streak',
+      username: 'وین‌استریک',
+      trophies: 750,
+      team: [
+        { characterId: 'han_yoojin', level: 5 },
+        { characterId: 'jin_taekyung', level: 5 },
+        { characterId: 'ryu_hanbin', level: 5 },
+      ],
+      totalMatchesPlayed: 20,
+      recentWinStreak: 3,
+    });
+
+    vi.advanceTimersByTime(5_100);
+    expect(onBotMatched).toHaveBeenCalledTimes(1);
+    const bot = onBotMatched.mock.calls[0]?.[1];
+    expect(bot?.difficulty).toBe('master');
+    expect(bot?.team.every((m: { level: number }) => m.level === 6)).toBe(true);
+    mm.dispose();
   });
 
   it('builds a strictly level-1 common bot against a level-1 player team', () => {

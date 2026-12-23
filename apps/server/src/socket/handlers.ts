@@ -592,6 +592,7 @@ export function registerSocketHandlers(
               team: p1.team,
               totalMatchesPlayed: p1.totalMatchesPlayed,
               recentLossStreak: p1.recentLossStreak,
+              recentWinStreak: p1.recentWinStreak,
               clientIp: p1.clientIp,
             });
           }
@@ -605,6 +606,7 @@ export function registerSocketHandlers(
               team: p2.team,
               totalMatchesPlayed: p2.totalMatchesPlayed,
               recentLossStreak: p2.recentLossStreak,
+              recentWinStreak: p2.recentWinStreak,
               clientIp: p2.clientIp,
             });
           }
@@ -952,7 +954,9 @@ export function registerSocketHandlers(
     }
   });
 
-  const getRecentLossStreak = async (dbUserId: string): Promise<number> => {
+  const getRecentRankedStreaks = async (
+    dbUserId: string,
+  ): Promise<{ recentLossStreak: number; recentWinStreak: number }> => {
     try {
       const logs = await deps.prisma.matchLog.findMany({
         where: {
@@ -963,16 +967,22 @@ export function registerSocketHandlers(
         take: 5,
         select: { player1Id: true, winnerSide: true },
       });
-      let streak = 0;
+      let recentLossStreak = 0;
+      let recentWinStreak = 0;
       for (const log of logs) {
         const isP1 = log.player1Id === dbUserId;
         const won = (isP1 && log.winnerSide === 'p1') || (!isP1 && log.winnerSide === 'p2');
-        if (won) break;
-        streak += 1;
+        if (won) {
+          if (recentLossStreak > 0) break;
+          recentWinStreak += 1;
+        } else {
+          if (recentWinStreak > 0) break;
+          recentLossStreak += 1;
+        }
       }
-      return streak;
+      return { recentLossStreak, recentWinStreak };
     } catch {
-      return 0;
+      return { recentLossStreak: 0, recentWinStreak: 0 };
     }
   };
 
@@ -985,6 +995,7 @@ export function registerSocketHandlers(
     trophies: number;
     totalMatchesPlayed: number;
     recentLossStreak: number;
+    recentWinStreak: number;
     pveMaxStageUnlocked: number;
     team: TeamMemberSelection[];
     frameId?: string;
@@ -1001,14 +1012,15 @@ export function registerSocketHandlers(
         trophies: 0,
         totalMatchesPlayed: 0,
         recentLossStreak: 0,
+        recentWinStreak: 0,
         pveMaxStageUnlocked: 1,
         team: fallbackTeam ?? [],
       };
     }
 
-    const [profile, recentLossStreak] = await Promise.all([
+    const [profile, streaks] = await Promise.all([
       deps.economyService.getUserProfile(socket.data.dbUserId),
-      getRecentLossStreak(socket.data.dbUserId),
+      getRecentRankedStreaks(socket.data.dbUserId),
     ]);
     const charById = new Map(profile.characters.map((c) => [c.characterId, c]));
     const serverDeck: TeamMemberSelection[] = profile.deck.map((id) => ({
@@ -1036,7 +1048,8 @@ export function registerSocketHandlers(
       username: profile.username,
       trophies: profile.trophies,
       totalMatchesPlayed: profile.totalMatchesPlayed,
-      recentLossStreak,
+      recentLossStreak: streaks.recentLossStreak,
+      recentWinStreak: streaks.recentWinStreak,
       pveMaxStageUnlocked: profile.pveMaxStageUnlocked,
       team: serverDeck.length === 3 ? serverDeck : (fallbackTeam ?? []),
       ...cosm,
@@ -1213,6 +1226,7 @@ export function registerSocketHandlers(
           team: userInfo.team,
           totalMatchesPlayed: userInfo.totalMatchesPlayed,
           recentLossStreak: userInfo.recentLossStreak,
+          recentWinStreak: userInfo.recentWinStreak,
           clientIp: resolveSocketClientIp(socket),
         });
 
